@@ -10,6 +10,15 @@ function test_per_zpoint(output_dir_base)
 % T7: 输入含 NaN, 删除后仍 ≥ N_min, 正常输出
 % T8: algorithm_gate_warning 当 sigma > 0.02 触发 (不删 z 点)
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = fileparts(fileparts(pwd));
+else
+    proj_root = fileparts(fileparts(fileparts(this_file)));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+
 if nargin < 1
     output_dir_base = 'output/test_artifacts';
 end

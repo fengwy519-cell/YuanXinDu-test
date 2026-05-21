@@ -22,12 +22,13 @@ function demo_fit_A2_on_synthetic(output_dir_base)
 
     this_file = mfilename('fullpath');
     if isempty(this_file)
-        proj_root = fileparts(pwd);
+        proj_root = pwd;
     else
         proj_root = fileparts(fileparts(this_file));
     end
     addpath(fullfile(proj_root, 'cfg'));
     addpath(genpath(fullfile(proj_root, 'src')));
+    addpath(fullfile(proj_root, 'viz'));
     addpath(genpath(fullfile(proj_root, 'tests')));
 
     cfg = cfg_default();

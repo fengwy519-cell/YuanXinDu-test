@@ -9,6 +9,15 @@ function test_compute_uncertainty(output_dir_base)
 % T6: budget_table 总和与单分量合成一致 (相对误差 < 1e-9)
 % T7: 量级合理 (U_raw_k2 < 1 mrad)
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = fileparts(fileparts(pwd));
+else
+    proj_root = fileparts(fileparts(fileparts(this_file)));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+
 if nargin < 1
     output_dir_base = 'output/test_artifacts';
 end

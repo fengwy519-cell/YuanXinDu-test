@@ -10,6 +10,16 @@ function demo_simulate_A2(output_dir_base)
 % 输入:
 %   output_dir_base   char (可选), 默认 'output'
 
+    this_file = mfilename('fullpath');
+    if isempty(this_file)
+        proj_root = pwd;
+    else
+        proj_root = fileparts(fileparts(this_file));
+    end
+    addpath(fullfile(proj_root, 'cfg'));
+    addpath(genpath(fullfile(proj_root, 'src')));
+    addpath(fullfile(proj_root, 'viz'));
+
     if nargin < 1, output_dir_base = 'output'; end
     output_dir = ensure_output_dir(output_dir_base, 'sim_demos');
 

@@ -16,6 +16,15 @@ function test_simulate_A2_patch(test_output_dir_base)
 % 输入:
 %   test_output_dir_base   char (可选), 输出基目录, 默认 'output/test_artifacts'
 
+    this_file = mfilename('fullpath');
+    if isempty(this_file)
+        proj_root = fileparts(fileparts(pwd));
+    else
+        proj_root = fileparts(fileparts(fileparts(this_file)));
+    end
+    addpath(fullfile(proj_root, 'cfg'));
+    addpath(genpath(fullfile(proj_root, 'src')));
+
     if nargin < 1, test_output_dir_base = 'output/test_artifacts'; end
     output_dir = ensure_output_dir(test_output_dir_base, 'simulate_A2_patch');
 

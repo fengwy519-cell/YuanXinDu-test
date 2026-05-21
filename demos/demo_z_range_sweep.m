@@ -18,6 +18,16 @@ function T = demo_z_range_sweep(output_dir_base)
 %   qc_pass_rate_pct, mean_center_err_pix, rms_resid_u_pix,
 %   theta_x_bias_mrad, theta_x_scatter_mrad, U_raw_k2_mrad
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = pwd;
+else
+    proj_root = fileparts(fileparts(this_file));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+addpath(fullfile(proj_root, 'viz'));
+
 if nargin < 1
     output_dir_base = 'output';
 end

@@ -13,6 +13,15 @@ function test_compute_psf_sigma(test_output_dir_base)
 %
 % 全部数值断言, 禁止目视检查 (硬性规则 #13).
 
+    this_file = mfilename('fullpath');
+    if isempty(this_file)
+        proj_root = fileparts(fileparts(pwd));
+    else
+        proj_root = fileparts(fileparts(fileparts(this_file)));
+    end
+    addpath(fullfile(proj_root, 'cfg'));
+    addpath(genpath(fullfile(proj_root, 'src')));
+
     if nargin < 1, test_output_dir_base = 'output/test_artifacts'; end
     output_dir = ensure_output_dir(test_output_dir_base, 'compute_psf_sigma');
 

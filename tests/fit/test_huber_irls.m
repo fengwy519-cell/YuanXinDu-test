@@ -8,6 +8,15 @@ function test_huber_irls(test_output_dir_base)
 %
 % v0.1.1.
 
+    this_file = mfilename('fullpath');
+    if isempty(this_file)
+        proj_root = fileparts(fileparts(pwd));
+    else
+        proj_root = fileparts(fileparts(fileparts(this_file)));
+    end
+    addpath(fullfile(proj_root, 'cfg'));
+    addpath(genpath(fullfile(proj_root, 'src')));
+
     if nargin < 1, test_output_dir_base = 'output/test_artifacts'; end
     output_dir = ensure_output_dir(test_output_dir_base, 'huber_irls'); %#ok<NASGU>
 

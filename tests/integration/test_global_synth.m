@@ -10,6 +10,15 @@ function test_global_synth(output_dir_base)
 % T7: 多 round, u_rep_* = std(theta_rounds)
 % T8: 单 round, u_rep_* = 0
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = fileparts(fileparts(pwd));
+else
+    proj_root = fileparts(fileparts(fileparts(this_file)));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+
 if nargin < 1
     output_dir_base = 'output/test_artifacts';
 end

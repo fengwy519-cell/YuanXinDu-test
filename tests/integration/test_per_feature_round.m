@@ -13,6 +13,15 @@ function test_per_feature_round(output_dir_base)
 % T10: sigma=0 (强制), sigma_floor 生效, 不崩溃
 % T11: chi2_red 大时 warning + cov scaling
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = fileparts(fileparts(pwd));
+else
+    proj_root = fileparts(fileparts(fileparts(this_file)));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+
 if nargin < 1
     output_dir_base = 'output/test_artifacts';
 end

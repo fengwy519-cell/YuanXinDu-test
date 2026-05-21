@@ -12,9 +12,12 @@ function test_end_to_end_C1()
 
 % 准备路径
 this_file = mfilename('fullpath');
-proj_root = fileparts(fileparts(fileparts(this_file)));
+if isempty(this_file)
+    proj_root = fileparts(fileparts(pwd));
+else
+    proj_root = fileparts(fileparts(fileparts(this_file)));
+end
 addpath(fullfile(proj_root, 'cfg'));
-
 addpath(genpath(fullfile(proj_root, 'src')));
 addpath(fullfile(proj_root, 'viz'));
 addpath(fullfile(proj_root, 'demos'));

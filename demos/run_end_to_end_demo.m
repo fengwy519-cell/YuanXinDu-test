@@ -25,6 +25,16 @@ function final = run_end_to_end_demo(output_dir_base)
 % 依赖: simulate_A2_patch (仿真侧), fit_A2_center (拟合侧).
 %   若不可用, 整个 demo 跳过并打印警告.
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = pwd;
+else
+    proj_root = fileparts(fileparts(this_file));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+addpath(fullfile(proj_root, 'viz'));
+
 if nargin < 1
     output_dir_base = 'output';
 end

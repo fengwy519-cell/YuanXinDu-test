@@ -21,6 +21,16 @@ function results = run_validation_C0_C1_C4(output_dir_base)
 %
 % 数值断言, 不做目视检查.
 
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = pwd;
+else
+    proj_root = fileparts(fileparts(this_file));
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+addpath(fullfile(proj_root, 'viz'));
+
 if nargin < 1
     output_dir_base = 'output';
 end
