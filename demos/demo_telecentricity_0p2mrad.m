@@ -1,26 +1,29 @@
 function final = demo_telecentricity_0p2mrad(theta_x_mrad, theta_y_mrad, output_dir_base)
 % demo_telecentricity_0p2mrad  注入指定远心角, 仿真 + 拟合 + 全流程可视化演示.
 %
-%   demo_telecentricity_0p2mrad()                     % 默认: theta_x=0.20, theta_y=0.00 mrad
+%   demo_telecentricity_0p2mrad()
 %   demo_telecentricity_0p2mrad(0.20, 0.00)
 %   demo_telecentricity_0p2mrad(0.20, 0.00, 'output')
 %
-% 输出目录结构 (<output>/demo_0p2mrad/):
+% 输出目录 (<output>/demo_0p2mrad/):
 %   01_synthetic/
-%     z{i}_raw.png        各 z 点第 1 帧原始图象 (8-bit 灰度, 无坐标轴)
-%     z{i}_annot.png      同帧带质心 + 理论环叠加的标注图
+%     z{i}_raw.png        各 z 点第 1 帧 16-bit 灰度原图 (无坐标轴/颜色条)
+%     z{i}_annot.png      同帧标注图 (质心 + 理论环), 存为 8-bit PNG
+%     z_all_raw.png       全 7 z 点原图行拼图 (弹窗同步显示)
+%     z_all_annot.png     全 7 z 点标注图行拼图 (弹窗同步显示)
 %   02_fit_diagnostics/
-%     edge_detect_z0.png  z=0 mm 边缘检测可视化 (720 角度检测点按环上色)
-%     centroid_traj.png   u-v 平面质心轨迹 (配色按 z 渐变)
+%     edge_detect_z0.png  z=0 mm 边缘检测可视化 (按环染色)
+%     centroid_traj.png   u-v 平面质心轨迹
 %   03_final/
-%     uz_vz.png           u(z)/v(z) WLS 拟合曲线
-%     residuals.png       拟合残差 vs z
-%     budget.png          不确定度预算条形图
-%   summary.mat           全部中间结果与最终 verdict
+%     uz_vz.png / residuals.png / budget.png
+%   summary.mat
 %
-% 所有图均弹窗显示 (Visible='on') 并保存 PNG, 运行结束后 figure 仍在屏幕.
+% 弹窗策略:
+%   - 原图 / 标注图: 各 1 个行拼图弹窗 (7 z 点并排, 按离焦顺序)
+%   - 边缘检测 / 质心轨迹 / uz_vz / 残差 / 不确定度: 各 1 个独立弹窗
+%   - 所有弹窗在运行结束后保留在屏幕
 %
-% v0.2.0, 2026-05-21.
+% v0.2.1, 2026-05-21.
 
 if nargin < 1 || isempty(theta_x_mrad), theta_x_mrad = 0.20; end
 if nargin < 2 || isempty(theta_y_mrad), theta_y_mrad = 0.00; end
@@ -61,19 +64,26 @@ truth.stage_apparent_x_mrad  = 0.00;
 truth.stage_apparent_y_mrad  = 0.00;
 test_mode_str = 'object';
 
-all_fres = struct([]);
-final_zres = struct([]);   % 保存最后一轮的 zres, 供质心轨迹图使用
+n_z = numel(cfg.z_nominal_mm);
 
 % z=0 对应索引
 [~, iz0] = min(abs(cfg.z_nominal_mm));
 
+% 第 1 帧数据收集 (用于行拼图弹窗, 仅 round 1)
+first_patches = cell(n_z, 1);
+first_results = cell(n_z, 1);
+z_labels = arrayfun(@(z) sprintf('z=%+.1fmm', z), ...
+    cfg.z_nominal_mm(:), 'UniformOutput', false);
+
+all_fres   = struct([]);
+final_zres = struct([]);
+
 for round_id = 1:cfg.N_round
     all_zres = struct([]);
 
-    for iz = 1:numel(cfg.z_nominal_mm)
+    for iz = 1:n_z
         z = cfg.z_nominal_mm(iz);
 
-        % 真中心位置
         dx_sensor_um = cfg.M_dimless * (truth.theta_x_obj_truth_mrad * z);
         dy_sensor_um = cfg.M_dimless * (truth.theta_y_obj_truth_mrad * z);
         [dxr_um, dyr_um] = compute_stage_runout_truth(truth, z);
@@ -106,28 +116,33 @@ for round_id = 1:cfg.N_round
             fr.round_id      = round_id;
             fr.test_mode_str = test_mode_str;
 
-            % ---- 第 1 帧: 原始图象 + 标注图 ----
-            if fid == 1
-                raw_path   = fullfile(dir_syn, sprintf('z%d_raw.png', iz));
-                annot_path = fullfile(dir_syn, sprintf('z%d_annot.png', iz));
+            % ---- 第 1 帧: 保存文件 (不弹窗) ----
+            if fid == 1 && round_id == 1
+                first_patches{iz} = patch.I_DN;
+                first_results{iz} = fr;
+
+                % 16-bit 原始 PNG
+                save_raw_image(patch.I_DN, ...
+                    fullfile(dir_syn, sprintf('z%d_raw.png', iz)));
+
+                % 标注图 (8-bit, 无弹窗)
                 t_str = sprintf('z=%+.1f mm  sigma_PSF=%.2f pix  frame 1', ...
                     z, patch.psf_sigma_used_pix);
+                plot_patch_with_centroid(patch.I_DN, fr, cfg, t_str, ...
+                    fullfile(dir_syn, sprintf('z%d_annot.png', iz)), false);
 
-                save_raw_image(patch.I_DN, raw_path, true);
-
-                plot_patch_with_centroid(patch.I_DN, fr, cfg, t_str, annot_path, true);
-
-                % ---- z=0 第 1 帧: 边缘检测可视化 ----
+                % z=0: 边缘检测可视化 (弹窗)
                 if iz == iz0 && isfield(fr, 'diagnostics') && ...
                         isfield(fr.diagnostics, 'edges')
-                    ed_path = fullfile(dir_diag, 'edge_detect_z0.png');
-                    ed_title = sprintf('Edge detection  z=0 mm  frame 1  (theta_x=%.2f mrad)', ...
+                    ed_title = sprintf(...
+                        'Edge detection  z=0 mm  frame 1  (theta_x=%.2f mrad)', ...
                         theta_x_mrad);
                     plot_edge_detection(patch.I_DN, fr.diagnostics.edges, ...
-                        fr, cfg, ed_title, ed_path, true);
+                        fr, cfg, ed_title, ...
+                        fullfile(dir_diag, 'edge_detect_z0.png'), true);
                 end
 
-                fprintf('  [z=%+.1f frame1] u_fit=%.4f  v_fit=%.4f pix  n_rings=%d  qc=%d\n', ...
+                fprintf('  [z=%+.1f frame1] u_fit=%.4f  v_fit=%.4f  n_rings=%d  qc=%d\n', ...
                     z, fr.u_c_pix, fr.v_c_pix, fr.n_rings_detected, fr.qc_pass);
             end
 
@@ -146,11 +161,32 @@ for round_id = 1:cfg.N_round
 
     fres = per_feature_round(all_zres, test_mode_str, cfg);
     all_fres = append_struct(all_fres, fres);
-    final_zres = all_zres;   % 保留最后一轮
+    final_zres = all_zres;
 end
 
 summary = global_synth(all_fres, cfg);
 final   = combine_object_image_verdict(summary, [], cfg);
+
+% ---- 行拼图弹窗 (原图 + 标注图各 1 个窗口) ----
+plot_raw_row(first_patches, z_labels, ...
+    fullfile(dir_syn, 'z_all_raw.png'), true);
+plot_annot_row(first_patches, first_results, cfg, z_labels, ...
+    fullfile(dir_syn, 'z_all_annot.png'), true);
+
+% ---- 质心轨迹 (弹窗) ----
+plot_centroid_trajectory(final_zres, ...
+    fullfile(dir_diag, 'centroid_traj.png'), true);
+
+% ---- 最终可视化 (弹窗) ----
+if all_fres(1).qc_pass
+    plot_uz_vz_fit(all_fres(1), fullfile(dir_final, 'uz_vz.png'), true);
+    plot_residuals(all_fres(1), fullfile(dir_final, 'residuals.png'), true);
+    if isfield(summary, 'uncertainty_budget') && ...
+            isfield(summary.uncertainty_budget, 'budget_table')
+        plot_uncertainty_budget(summary.uncertainty_budget, ...
+            fullfile(dir_final, 'budget.png'), true);
+    end
+end
 
 % ---- 最终报告 ----
 fprintf('\n========== 远心度反算结果 ==========\n');
@@ -169,35 +205,22 @@ fprintf('规格  theta_spec = %.2f mrad\n', cfg.theta_spec_mrad);
 fprintf('最大  theta_raw_max = %.4f mrad,  U_k2 = %.4f mrad\n', ...
     summary.theta_raw_max_mrad, summary.U_raw_k2_mrad);
 fprintf('判决  %s\n', final.final_verdict_str);
-fprintf('=====================================\n');
-
-% ---- 质心轨迹图 ----
-plot_centroid_trajectory(final_zres, ...
-    fullfile(dir_diag, 'centroid_traj.png'), true);
-
-% ---- 最终可视化 (uz_vz / 残差 / 不确定度) ----
-if all_fres(1).qc_pass
-    plot_uz_vz_fit(all_fres(1), fullfile(dir_final, 'uz_vz.png'), true);
-    plot_residuals(all_fres(1), fullfile(dir_final, 'residuals.png'), true);
-    if isfield(summary, 'uncertainty_budget') && ...
-            isfield(summary.uncertainty_budget, 'budget_table')
-        plot_uncertainty_budget(summary.uncertainty_budget, ...
-            fullfile(dir_final, 'budget.png'), true);
-    end
-end
+fprintf('=====================================\n\n');
 
 save(fullfile(base_dir, 'summary.mat'), ...
     'summary', 'final', 'truth', 'all_fres', 'final_zres');
 
-fprintf('\n生成文件:\n');
-fprintf('  原始图象  -> %s/z*_raw.png\n',        dir_syn);
-fprintf('  标注图    -> %s/z*_annot.png\n',       dir_syn);
-fprintf('  边缘检测  -> %s/edge_detect_z0.png\n', dir_diag);
-fprintf('  质心轨迹  -> %s/centroid_traj.png\n',  dir_diag);
-fprintf('  uz/vz拟合 -> %s/uz_vz.png\n',          dir_final);
-fprintf('  残差      -> %s/residuals.png\n',       dir_final);
-fprintf('  不确定度  -> %s/budget.png\n',          dir_final);
-fprintf('  MAT数据   -> %s/summary.mat\n',         base_dir);
+fprintf('生成文件:\n');
+fprintf('  16-bit 原图  -> %s/z*_raw.png\n',         dir_syn);
+fprintf('  标注图(单帧) -> %s/z*_annot.png\n',        dir_syn);
+fprintf('  原图行拼图   -> %s/z_all_raw.png\n',       dir_syn);
+fprintf('  标注图行拼图 -> %s/z_all_annot.png\n',     dir_syn);
+fprintf('  边缘检测     -> %s/edge_detect_z0.png\n',  dir_diag);
+fprintf('  质心轨迹     -> %s/centroid_traj.png\n',   dir_diag);
+fprintf('  uz/vz 拟合   -> %s/uz_vz.png\n',           dir_final);
+fprintf('  残差         -> %s/residuals.png\n',        dir_final);
+fprintf('  不确定度预算 -> %s/budget.png\n',           dir_final);
+fprintf('  MAT 数据     -> %s/summary.mat\n',          base_dir);
 fprintf('[demo_telecentricity_0p2mrad] done\n');
 end
 
