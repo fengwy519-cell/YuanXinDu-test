@@ -156,15 +156,21 @@ function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg, z_mm)
     % ============================================================
     % Step 6: lsqnonlin 主拟合
     % 变量: x = [u_c, v_c, scale_pix_per_um]
+    % 几何含义: 对每个边缘点, 残差 = 点到中心距离 (pix) 减去 scale*R_m_um (pix);
+    %          所有 7 环共享同一中心 (u_c, v_c) 和同一标定 scale;
+    %          weight 来自 paired_resolved 折减或 single 路径全权重.
     % ============================================================
+    % 初值: 中心用调用方传入的初值, scale 用 |M|/p 标定值
     x0 = [u_init_pix; v_init_pix; abs(cfg.M_dimless) / cfg.p_um_per_pix];
 
+    % 把 edges struct array 拍成列向量, 便于一次性向量化残差计算
     u_e    = [edges.u_pix]';
     v_e    = [edges.v_pix]';
     R_m_um = cfg.A2_R_um([edges.edge_idx])';
     w_e    = [edges.weight]';
 
     % 残差函数: sqrt(w) * (radial_dist - scale * R_m_um)
+    % 取 sqrt(w) 是为了把权重并入 lsqnonlin 内部的最小二乘 || r ||^2 (= sum w_k * e_k^2)
     residual_fn = @(x) sqrt(w_e) .* ( ...
         sqrt((u_e - x(1)).^2 + (v_e - x(2)).^2) - x(3) * R_m_um);
 
@@ -246,7 +252,9 @@ function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg, z_mm)
         return;
     end
 
-    % (J'J)^-1 = inv(R'R) = Rinv * Rinv'    (R 上三角)
+    % 协方差 cov_x = (J'J)^-1 * sigma_r^2.
+    % 因 J = Q*R (经济型 QR), 故 J'J = R'R, 即 (J'J)^-1 = R^-1 * (R')^-1 = Rinv * Rinv'.
+    % 用左除 (R \ eye) 求 Rinv, 全程不调用 inv() (硬性规则 §11-9).
     Rinv_eye = R_mat \ eye(size(R_mat, 2));
     cov_x    = (Rinv_eye * Rinv_eye') * sigma_r2;
 

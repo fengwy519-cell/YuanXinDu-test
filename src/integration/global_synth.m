@@ -141,7 +141,9 @@ summary.theta_raw_max_mrad = theta_max;
 summary.U_raw_k2_mrad      = per_feature(idx_global_max).U.U_raw_k2_mrad;
 summary.uncertainty_budget = per_feature(idx_global_max).U;
 
-% verdict (用 if/else, 不用三元)
+% verdict 判定: 用 "θ_max + U_k2 ≤ θ_spec" 作为保守的合格判据
+% (扩展不确定度 k=2 对应约 95% 包含概率, 故落到 spec 内才算确定合格).
+% 用 if/else, 不用三元.
 if summary.theta_raw_max_mrad + summary.U_raw_k2_mrad <= cfg.theta_spec_mrad
     summary.verdict_mode_str = 'PASS';
 else

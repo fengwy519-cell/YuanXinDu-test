@@ -146,8 +146,10 @@ elseif max_u > cfg.max_resid_gate_pix || max_v > cfg.max_resid_gate_pix
 end
 
 % ---------- (11) 远心度换算 (核心公式) ----------
-% object-side: θ_x_obj_mrad = (p / M) × k_x_pix_per_mm
-% image-side:  θ_x_img_mrad = p × k_x_pix_per_mm
+% 灵敏度 sens 将 k (pix/mm) 转换为 θ (mrad), 量纲上利用 1 μm/mm = 1 mrad:
+%   object-side: θ_x_obj_mrad = (p_um_per_pix / M) × k_x_pix_per_mm
+%   image-side : θ_x_img_mrad =  p_um_per_pix       × k_x_pix_per_mm
+% M=-1 时 object 模式 sens 为负, 但 θ 符号反映物理方向, 不需取绝对值.
 switch test_mode_str
     case 'object'
         sens = cfg.p_um_per_pix / cfg.M_dimless;
@@ -156,6 +158,7 @@ switch test_mode_str
 end
 theta_x_raw_mrad = sens * k_x;
 theta_y_raw_mrad = sens * k_y;
+% θ_raw 是 (θ_x, θ_y) 的矢量幅值, 用于后续与 spec/不确定度比较
 theta_raw_mrad = hypot(theta_x_raw_mrad, theta_y_raw_mrad);
 
 Szz_used_mm2 = sum((z_mm - mean(z_mm)).^2);
@@ -301,6 +304,8 @@ end
 % ---- 8. 协方差 (禁 inv) ----
 %   cov_unscaled = (Xw' * Xw)^-1 = (R' * R)^-1 = R \ (R' \ I)
 %   解释: 设 A = R'*R, 求 A^-1*B. 先 R'*Y = B 解 Y, 再 R*Z = Y 解 Z. Z = A^-1*B.
+% external scatter scaling: 若 chi2_red > 1, 说明误差棒被低估, 乘 chi2_red 放大方差;
+% chi2_red < 1 时不缩小 (保守, 不夸大精度), 故用 max(1, chi2_red).
 I_p = eye(size(R, 2));
 cov_beta_unscaled = R \ (R' \ I_p);
 scale_factor = max(1, chi2_red);

@@ -231,6 +231,10 @@ function N_eff = estimate_N_eff(x, N_min, rho_gate)
 % rho1 = sum(x_c(1:N-1) .* x_c(2:N)) / sum(x_c^2),  x_c = x - mean(x)
 % |rho1| < gate → N_eff = N
 % 否则 N_eff = N * (1 - |rho1|) / (1 + |rho1|)
+%
+% 物理意义: 若相邻帧不独立 (例如温漂/机械漂移), 直接用 N 会低估 σ_mean.
+% AR(1) 假设下, 自相关 ρ 越大, 有效样本数越少; 公式 (1-ρ)/(1+ρ) 是
+% 单参数 AR(1) 的渐近 N_eff/N 近似. 下限 1 避免 N_eff → 0 导致除零.
 
 N = numel(x);
 if N < N_min

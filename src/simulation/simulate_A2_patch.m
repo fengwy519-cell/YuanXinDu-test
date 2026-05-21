@@ -61,14 +61,18 @@ function patch = simulate_A2_patch(params, cfg)
     %% =====================================================================
     %% Step 1: 超采样画布解析渲染
     %% =====================================================================
+    % 画布总尺寸: 每个图像像素拆成 S = sim_oversample 个 sub-pix
     N_canvas = N_pix * cfg.sim_oversample;
 
     % 1-based 图像像素中心 → 1-based 画布像素中心
     % 图像 pixel k 的中心覆盖画布 pix [(k-1)*S+1, k*S], 几何中心在 k*S - (S-1)/2
     % 即 (k-0.5)*S + 0.5, 这里 S = sim_oversample
+    % 该映射保证: 子像素位移 (u_true 非整数) 完全在解析渲染阶段精确表达,
+    % 不依赖任何后续插值, 避免锯齿伪迹.
     u_c_canvas = (params.u_true_pix - 0.5) * cfg.sim_oversample + 0.5;
     v_c_canvas = (params.v_true_pix - 0.5) * cfg.sim_oversample + 0.5;
 
+    % 在画布上按 A2 7 段半径硬比较生成 0/1 二值图 (亮 = 1, 暗 = 0)
     I_canvas = render_A2_analytical(N_canvas, u_c_canvas, v_c_canvas, cfg);
 
     %% =====================================================================
@@ -84,6 +88,7 @@ function patch = simulate_A2_patch(params, cfg)
     %% =====================================================================
     %% Step 4: 10×10 box-average 下采样
     %% =====================================================================
+    % 物理意义: 模拟相机像素积分采样, 把 S×S sub-pix 块求均值得到 1 个输出像素.
     % 矢量化实现, 避免 imresize 实现细节依赖.
     % reshape(A, S, N, S, N) 然后对 dim 1 和 dim 3 求均值.
     % 注意 MATLAB column-major: dim 1 = 第一维快变, 对应 super-pixel 内沿行.

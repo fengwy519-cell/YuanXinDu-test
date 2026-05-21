@@ -224,6 +224,8 @@ function edges = extract_radial_edges(S, u_c_init, v_c_init, R_nominal_pix, cfg)
 
         % 寻找符合条件的 (inner: -1, outer: +1) 对, 距离 ∈ [min_gap, max_gap].
         % 在所有相邻和近邻对中, 找最强 (两峰 |val| 之和最大) 的合法配对.
+        % 这里采用 O(n_p^2) 双循环, 因 n_p 通常 <= 4 (E5/E6 联合窗内峰数极少),
+        % 计算开销可忽略, 且实现直接, 避免引入额外排序假设带来的边界 bug.
         n_p = numel(pair_cand_r);
         best_pair_inner = 0;
         best_pair_outer = 0;

@@ -26,6 +26,8 @@ function I_shifted = fourier_shift2(I, du_pix, dv_pix)
 
     % 频率坐标 (循环排列, 与 fft2 输出一致)
     %   k = [0:floor(N/2)-1, -floor(N/2):-1] / N
+    % 用 ifftshift 把中心化频率向量 (-N/2 .. N/2-1) 翻成 fft 默认的循环顺序,
+    % 与 fft2(I) 的频率索引对齐, 避免出现整数频率偏移.
     kx_vec = ifftshift((-floor(N/2):ceil(N/2)-1)) / N;
     ky_vec = ifftshift((-floor(M/2):ceil(M/2)-1)) / M;
     [KX, KY] = meshgrid(kx_vec, ky_vec);

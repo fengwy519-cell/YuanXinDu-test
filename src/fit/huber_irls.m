@@ -135,7 +135,9 @@ function [beta, info] = huber_irls(X, y, c_factor, max_iter, tol, add_intercept)
 
         c = c_factor * sigma;
 
-        % 计算 Huber 权重: |r| <= c → 1; |r| > c → c/|r|
+        % Huber 权重: |r| <= c → 1 (二次损失区, 正常样本);
+        %             |r| > c  → c/|r| (线性损失区, 抑制离群点的影响)
+        % c_factor = 1.345 是高斯样本 95% 渐近相对效率的经典取值.
         abs_r = abs(r);
         w     = ones(n_rows, 1);
         out_mask = abs_r > c;

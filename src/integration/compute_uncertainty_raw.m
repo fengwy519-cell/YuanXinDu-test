@@ -82,6 +82,8 @@ else
 end
 
 % ---- k=2 扩展不确定度 ----
+% k=2 对应正态分布约 95% 包含概率, 行业惯例的报告口径;
+% 与 cfg.U_raw_target_k2_mrad、cfg.theta_spec_mrad 一致, 便于直接判通否.
 U.U_raw_k2_mrad = 2 * sqrt(U.u2_theta_raw_mrad2);
 
 % ---- 预算 table ----
