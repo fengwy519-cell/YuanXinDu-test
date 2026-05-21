@@ -1,4 +1,4 @@
-function plot_uz_vz_fit(fres, save_path)
+function plot_uz_vz_fit(fres, save_path, show_fig)
 % plot_uz_vz_fit  绘制 u(z), v(z) 数据与 WLS 拟合直线
 %
 % 用法:

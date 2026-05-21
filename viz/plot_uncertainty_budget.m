@@ -1,4 +1,4 @@
-function plot_uncertainty_budget(U, save_path)
+function plot_uncertainty_budget(U, save_path, show_fig)
 % plot_uncertainty_budget  绘制不确定度预算条形图
 %
 % 用法:

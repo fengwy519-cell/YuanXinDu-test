@@ -1,4 +1,4 @@
-function plot_residuals(fres, save_path)
+function plot_residuals(fres, save_path, show_fig)
 % plot_residuals  绘制 u/v 残差 vs z
 %
 % 用法:
