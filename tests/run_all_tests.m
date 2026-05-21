@@ -1,0 +1,110 @@
+function results = run_all_tests(verbose)
+% run_all_tests  统一跑全部测试: 静态检查 / 仿真 / 拟合 / 集成 / 端到端
+%
+% 用法:
+%   run_all_tests()          % verbose = true (默认)
+%   run_all_tests(false)     % 安静模式
+%   results = run_all_tests();  % 返回结果 struct array
+%
+% 输出 results struct array, 每项含:
+%   .name       测试函数名
+%   .passed     logical
+%   .elapsed_s  运行秒数
+%   .err_msg    失败原因 (通过则为 '')
+
+if nargin < 1, verbose = true; end
+
+% 设置路径 (从 tests/ 回到项目根)
+this_file = mfilename('fullpath');
+if isempty(this_file)
+    proj_root = fileparts(pwd);
+else
+    proj_root = fileparts(this_file);
+end
+addpath(fullfile(proj_root, 'cfg'));
+addpath(genpath(fullfile(proj_root, 'src')));
+addpath(genpath(fullfile(proj_root, 'tests')));
+addpath(fullfile(proj_root, 'demos'));
+addpath(fullfile(proj_root, 'viz'));
+addpath(fullfile(proj_root, 'octave_compat'));
+
+% Octave 兼容
+if exist('OCTAVE_VERSION', 'builtin') ~= 0
+    try, pkg load image;  catch, end
+    try, pkg load signal; catch, end
+    addpath(fullfile(proj_root, 'octave_compat'), '-begin');
+    try, graphics_toolkit('gnuplot'); catch, end
+end
+
+test_names = { ...
+    % --- 静态检查 ---
+    'test_no_inv_usage', ...
+    % --- 仿真侧 ---
+    'test_compute_psf_sigma', ...
+    'test_simulate_A2_patch', ...
+    % --- 拟合侧 ---
+    'test_huber_irls', ...
+    'test_fit_background_plane', ...
+    'test_extract_radial_edges', ...
+    'test_fit_A2_center_V0', ...
+    'test_fit_A2_center_V1', ...
+    'test_fit_A2_center_V2', ...
+    'test_fit_A2_center_V3', ...
+    % --- 集成侧单元测试 ---
+    'test_validate_cfg', ...
+    'test_per_zpoint', ...
+    'test_per_feature_round', ...
+    'test_compute_uncertainty', ...
+    'test_global_synth', ...
+    'test_combine_verdict', ...
+    % --- 端到端 (依赖仿真+拟合侧, 缺失则跳过) ---
+    'test_end_to_end_C0', ...
+    'test_end_to_end_C1', ...
+    'test_end_to_end_C4', ...
+};
+
+n = numel(test_names);
+results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), n, 1);
+
+if verbose
+    fprintf('\n========================================\n');
+    fprintf('  LS Telecentricity — All Tests (%d)\n', n);
+    fprintf('========================================\n\n');
+end
+
+for i = 1:n
+    name = test_names{i};
+    results(i).name = name;
+    t0 = tic;
+    if verbose, fprintf('[%2d/%2d] %s ...\n', i, n, name); end
+    try
+        feval(name);
+        results(i).passed = true;
+    catch ME
+        results(i).passed = false;
+        results(i).err_msg = sprintf('%s: %s', ME.identifier, ME.message);
+        if verbose, fprintf('   FAILED: %s\n', results(i).err_msg); end
+    end
+    results(i).elapsed_s = toc(t0);
+end
+
+n_pass = sum([results.passed]);
+n_fail = n - n_pass;
+if verbose
+    fprintf('\n========================================\n');
+    fprintf('  %d passed, %d failed (of %d)\n', n_pass, n_fail, n);
+    fprintf('========================================\n');
+    for i = 1:n
+        if results(i).passed, status = 'PASS'; else, status = 'FAIL'; end
+        fprintf('  [%s] %-35s (%.2fs)\n', status, results(i).name, results(i).elapsed_s);
+        if ~results(i).passed
+            fprintf('         -> %s\n', results(i).err_msg);
+        end
+    end
+    fprintf('========================================\n\n');
+end
+
+if n_fail > 0 && nargout == 0
+    error('run_all_tests:failures', '%d test(s) failed', n_fail);
+end
+end
