@@ -9,9 +9,8 @@ function plot_residuals(fres, save_path)
 %   fres        来自 per_feature_round
 %   save_path   (可选) char
 
-if nargin < 2
-    save_path = '';
-end
+if nargin < 2, save_path = ''; end
+if nargin < 3, show_fig  = false; end
 if isempty(fres.z_used_mm)
     warning('plot_residuals:no_data', 'fres has no usable data, skipping');
     return;
@@ -21,7 +20,8 @@ z_mm  = fres.z_used_mm(:);
 ru    = fres.resid_u_pix(:);
 rv    = fres.resid_v_pix(:);
 
-fh = figure('Visible', 'off', 'Position', [100, 100, 800, 500]);
+vis = 'off'; if show_fig, vis = 'on'; end
+fh = figure('Visible', vis, 'Position', [100, 100, 800, 500]);
 
 subplot(2, 1, 1);
 stem(z_mm, ru, 'b', 'filled');
@@ -53,6 +53,6 @@ if ~isempty(save_path)
     end
     print(fh, save_path, '-dpng', '-r150');
 end
-close(fh);
+if ~show_fig, close(fh); end
 
 end

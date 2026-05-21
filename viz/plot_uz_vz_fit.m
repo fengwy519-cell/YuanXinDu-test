@@ -15,9 +15,8 @@ function plot_uz_vz_fit(fres, save_path)
 %   - 子标题含 theta_x/y_raw_mrad, k_x/y, RMS
 %   - figure 标题含 mode / round / feature
 
-if nargin < 2
-    save_path = '';
-end
+if nargin < 2, save_path = ''; end
+if nargin < 3, show_fig  = false; end
 if ~fres.qc_pass && isempty(fres.z_used_mm)
     warning('plot_uz_vz_fit:no_data', 'fres has no usable data, skipping');
     return;
@@ -29,7 +28,8 @@ v_mean  = fres.v_mean_used_pix(:);
 u_fit   = fres.u_fitted_pix(:);
 v_fit   = fres.v_fitted_pix(:);
 
-fh = figure('Visible', 'off', 'Position', [100, 100, 800, 700]);
+vis = 'off'; if show_fig, vis = 'on'; end
+fh = figure('Visible', vis, 'Position', [100, 100, 800, 700]);
 
 % --- u(z) ---
 subplot(2, 1, 1);
@@ -73,6 +73,6 @@ if ~isempty(save_path)
     end
     print(fh, save_path, '-dpng', '-r150');
 end
-close(fh);
+if ~show_fig, close(fh); end
 
 end

@@ -1,4 +1,4 @@
-function plot_patch_with_centroid(I_DN, fit_result, cfg, title_str, save_path)
+function plot_patch_with_centroid(I_DN, fit_result, cfg, title_str, save_path, show_fig)
 % plot_patch_with_centroid  A2 patch 图叠加拟合质心和理论环位置.
 %
 %   plot_patch_with_centroid(I_DN, fit_result, cfg)
@@ -15,11 +15,13 @@ function plot_patch_with_centroid(I_DN, fit_result, cfg, title_str, save_path)
 %   save_path   PNG 保存路径 (可选; 不传则不保存)
 
 if nargin < 4 || isempty(title_str), title_str = ''; end
-if nargin < 5, save_path = ''; end
+if nargin < 5, save_path  = ''; end
+if nargin < 6, show_fig   = false; end
 
 I = double(I_DN);
 
-fig = figure('Visible', 'off', 'Position', [100, 100, 680, 660]);
+vis = 'off'; if show_fig, vis = 'on'; end
+fig = figure('Visible', vis, 'Position', [100, 100, 680, 660]);
 imagesc(I, [0, 4095]);
 colormap(gray);
 colorbar;
@@ -97,5 +99,5 @@ if ~isempty(save_path)
     print(fig, save_path, '-dpng', '-r150');
     fprintf('  质心叠加图 -> %s\n', save_path);
 end
-close(fig);
+if ~show_fig, close(fig); end
 end

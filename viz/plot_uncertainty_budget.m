@@ -9,16 +9,16 @@ function plot_uncertainty_budget(U, save_path)
 %   U          来自 compute_uncertainty_raw, 必含 U.budget_table
 %   save_path  (可选) char
 
-if nargin < 2
-    save_path = '';
-end
+if nargin < 2, save_path = ''; end
+if nargin < 3, show_fig  = false; end
 if ~isfield(U, 'budget_table') || isempty(U.budget_table)
     warning('plot_uncertainty_budget:no_data', 'no budget_table, skipping');
     return;
 end
 
 T = U.budget_table;
-fh = figure('Visible', 'off', 'Position', [100, 100, 900, 500]);
+vis = 'off'; if show_fig, vis = 'on'; end
+fh = figure('Visible', vis, 'Position', [100, 100, 900, 500]);
 
 subplot(1, 2, 1);
 bar(T.contrib_mrad);
@@ -45,6 +45,6 @@ if ~isempty(save_path)
     end
     print(fh, save_path, '-dpng', '-r150');
 end
-close(fh);
+if ~show_fig, close(fh); end
 
 end
