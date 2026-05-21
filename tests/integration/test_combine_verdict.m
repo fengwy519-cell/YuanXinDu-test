@@ -16,7 +16,7 @@ function test_combine_verdict()
 % 准备路径
 this_file = mfilename('fullpath');
 if isempty(this_file)
-    proj_root = fullfile(pwd, '..', '..');
+    proj_root = fileparts(fileparts(fileparts(pwd)));
 else
     proj_root = fileparts(fileparts(fileparts(this_file)));
 end
