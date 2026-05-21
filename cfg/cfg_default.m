@@ -89,6 +89,14 @@ cfg.fit_edge_parabola_half_width_pix   = 1;         % 抛物线亚像素拟合�
 cfg.fit_min_rings_required             = 4;         % 最少需要检出的圆环数
 cfg.fit_min_bg_points                  = 1000;      % 背景拟合最少点数
 
+% --- Tier-2 fallback: R7-only fit (scale 固定为标定值) ---
+% 触发条件: Tier-1 (7 环) 因 too_few_rings 失败 且 z_mm 已传入.
+% 阈值/搜索窗按 σ_PSF 自适应缩放 (sigma_in_focus_pix / sigma_psf_pix).
+cfg.fit_outer_only_enabled             = true;      % 启用 Tier-2 兜底
+cfg.fit_outer_only_min_n_pts           = 200;       % Tier-2 最少 R7 点数 (满 720)
+cfg.fit_outer_only_qc_rms_factor       = 3.0;       % Tier-2 rms 上限放宽倍数
+cfg.fit_outer_only_qc_sigma_factor     = 5.0;       % Tier-2 σ_center 上限放宽倍数
+
 % --- 拟合侧实现细节 ---
 cfg.fit_edge_radial_step_pix           = 0.5;   % 径向 profile 采样步长 (pix)
 cfg.fit_edge_min_grad_DN               = 100;   % 梯度峰检测最小绝对强度 (DN/pix)

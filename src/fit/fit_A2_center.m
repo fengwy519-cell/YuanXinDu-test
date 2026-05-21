@@ -1,7 +1,8 @@
-function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg)
+function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg, z_mm)
 % fit_A2_center  从 12-bit 局部 A2 图像反推同心圆中心和不确定度.
 %
 %   result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg)
+%   result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg, z_mm)
 %
 % 接口契约: 严格按 PROJECT_BACKGROUND.md v0.1.1 第 5.2 节, 字段不可增减.
 %
@@ -10,6 +11,10 @@ function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg)
 %   u_init_pix     中心初值 u (1-based 局部坐标)
 %   v_init_pix     中心初值 v
 %   cfg            shared config (见 cfg_default.m)
+%   z_mm           (可选) 当前帧离焦量 (mm). 传入时启用 Tier-2 R7-only 兜底:
+%                  当 7 环检测因离焦失败 (too_few_rings) 时, 自动改为只用 R7
+%                  + 标定 scale 做 2 参数拟合, qc_reason 标记为
+%                  'ok_degraded_R7_only'. 实测使用时应传入对焦读数.
 %
 % 输出 result struct (字段顺序固定):
 %   .u_c_pix
@@ -41,6 +46,8 @@ function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg)
 % 不使用 Statistics Toolbox.
 %
 % v0.1.1, 2026-05-19.
+
+    if nargin < 5, z_mm = NaN; end
 
     result = struct();
 
@@ -121,6 +128,20 @@ function result = fit_A2_center(I_DN, u_init_pix, v_init_pix, cfg)
     n_paired_unresolved = numel(missing_in_paired);
 
     if n_rings_detected < cfg.fit_min_rings_required
+        % ---- Tier-2 兜底: R7-only fit (scale 固定) ----
+        if isfield(cfg, 'fit_outer_only_enabled') && cfg.fit_outer_only_enabled ...
+                && isfinite(z_mm)
+            result_t2 = fit_R7_only(I_DN, u_init_pix, v_init_pix, cfg, z_mm);
+            if result_t2.qc_pass
+                % 把 Tier-1 失败原因塞进 diagnostics, 便于追溯
+                result_t2.diagnostics.tier1_fail_reason = sprintf('too_few_rings:%d', ...
+                                                                  n_rings_detected);
+                result_t2.diagnostics.tier1_edges       = edges;
+                result = result_t2;
+                return;
+            end
+        end
+
         result.qc_pass                       = false;
         result.qc_reason                     = sprintf('too_few_rings:%d', ...
                                                        n_rings_detected);

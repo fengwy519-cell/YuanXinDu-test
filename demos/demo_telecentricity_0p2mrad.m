@@ -110,7 +110,7 @@ for round_id = 1:cfg.N_round
 
             patch = simulate_A2_patch(params, cfg);
             fr = fit_A2_center(patch.I_DN, ...
-                cfg.fit_window_pix/2, cfg.fit_window_pix/2, cfg);
+                cfg.fit_window_pix/2, cfg.fit_window_pix/2, cfg, z);
             fr.zone_id_str   = 'T3';
             fr.feature_id    = 1;
             fr.round_id      = round_id;
