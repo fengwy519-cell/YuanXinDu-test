@@ -93,7 +93,7 @@ cfg.fit_min_bg_points                  = 1000;      % 背景拟合最少点数
 % 触发条件: Tier-1 (7 环) 因 too_few_rings 失败 且 z_mm 已传入.
 % 阈值/搜索窗按 σ_PSF 自适应缩放 (sigma_in_focus_pix / sigma_psf_pix).
 cfg.fit_outer_only_enabled             = true;      % 启用 Tier-2 兜底
-cfg.fit_outer_only_min_n_pts           = 200;       % Tier-2 最少 R7 点数 (满 720)
+cfg.fit_outer_only_min_n_pts           = 100;       % Tier-2 最少 R7 点数 (满 720)
 cfg.fit_outer_only_qc_rms_factor       = 3.0;       % Tier-2 rms 上限放宽倍数
 cfg.fit_outer_only_qc_sigma_factor     = 5.0;       % Tier-2 σ_center 上限放宽倍数
 
