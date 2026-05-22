@@ -32,6 +32,8 @@ function frame_set = simulate_frame_set(z_mm, iz_index, test_cfg, cfg)
 %   - QC fail 的帧仍保留 (u_c=NaN), 在 compute_statistics 阶段统一过滤
 
     %% --- 真中心 (仿真坐标, 局部窗口内 1-based) ---
+    % 注意: 真中心对所有 z 固定, 不随 z 漂移 → 隐含远心度真值 θ = 0.
+    % delta_u/v_pix 只是亚像素位置偏移 (避免整像素掩盖亚像素能力), 与远心度无关.
     W = test_cfg.window_size_pix;
     u_true_pix = W/2 + test_cfg.delta_u_pix;
     v_true_pix = W/2 + test_cfg.delta_v_pix;

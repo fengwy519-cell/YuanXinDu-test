@@ -61,7 +61,10 @@ function test_cfg = config_test()
     test_cfg.N_max           = max(test_cfg.N_frames_list);
 
     %% ===== 真值: 亚像素偏移 =====
-    % 避免恰好整像素 (会掩盖亚像素拟合能力), 取小幅非对称偏移
+    % 避免恰好整像素 (会掩盖亚像素拟合能力), 取小幅非对称偏移.
+    % 注意: delta_u/v_pix 仅是亚像素位置偏移, 与远心度无关.
+    %       本模块隐含远心度真值 theta = 0 (真中心对所有 z 固定, 不随 z 漂移).
+    %       如需注入 theta != 0, 使用 demos/run_end_to_end_demo 等已有脚本.
     test_cfg.delta_u_pix     = 0.37;
     test_cfg.delta_v_pix     = -0.42;
 

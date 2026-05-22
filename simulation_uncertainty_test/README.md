@@ -19,6 +19,28 @@
 - 统计大离焦下 QC 通过率与 Tier-2 R7-only 兜底触发率；
 - 检验是否符合 V0–V3 验收精度目标。
 
+### 1.1 本模块**不**测什么（重要）
+
+**本模块的远心度真值 θ ≡ 0**（注入意义上）。具体：
+
+- 真中心**对所有 z 固定** = `W/2 + (δ_u, δ_v)`，**不随 z 漂移**；
+- 而远心度的物理体现是「真中心随 z 线性漂移」（`Δu_true(z) = θ·z / sens`）；
+- 因此本模块仿真出的 patch 序列对应 θ_x = θ_y = 0、stage runout = 0。
+
+`delta_u_pix / delta_v_pix` 是**亚像素位置偏移**，目的是让真中心不落在整像素上，
+以检验亚像素拟合能力；**与远心度无关**。
+
+如需测远心度反算精度，使用项目已有脚本：
+
+| 已有脚本 | 注入 | 输出 |
+|---|---|---|
+| `demos/run_end_to_end_demo` | θ_x_obj = 0.10 mrad | 端到端反算 + verdict |
+| `demos/demo_telecentricity_0p2mrad(θx, θy)` | 任意 (θx, θy) | 全流程可视化 |
+| `demos/run_validation_C0_C1_C4` | C0(θ=0)/C1(θ=0.1)/C4(stage=0.1) | 数值断言 PASS/FAIL |
+
+这些脚本走完整 `per_zpoint → per_feature_round → global_synth` 路径，
+而**本模块只调 `fit_A2_center` 一个函数**，专注「单帧 (u, v) 拟合能力」的细粒度刻画。
+
 ---
 
 ## 2. 测试原理
