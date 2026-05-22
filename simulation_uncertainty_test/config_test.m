@@ -1,0 +1,99 @@
+function test_cfg = config_test()
+% config_test  仿真不确定度测试模块的参数配置 (v1.0)
+%
+%   test_cfg = config_test();
+%
+% 说明:
+%   本文件集中管理所有可调参数. 调整测试条件、改 z 列表、改帧数、
+%   改背景/噪声等, 都只需修改本文件, 不需改动 run_uncertainty_test 或
+%   core/ 下的实现.
+%
+% 输出 test_cfg struct, 关键字段:
+%
+%   --- 扫描条件 ---
+%   .z_list_mm           [1×n_z] double, 离焦量列表 (mm), -2:0.5:2 = 9 档
+%   .N_frames_list       [1×n_N] double, 拍摄帧数列表 (典型 [10,30,50,100])
+%   .N_max               max(N_frames_list); 每个 z 实际仿真该帧数, 其余子集取前缀
+%
+%   --- 真值 (注入到仿真) ---
+%   .delta_u_pix         真中心相对窗口几何中心的亚像素偏移 (pix)
+%   .delta_v_pix         同上, v 方向
+%
+%   --- 仿真参数 (透传给 simulate_A2_patch) ---
+%   .bg_DN                  平均背景灰度 (DN)
+%   .sigma_noise_DN         高斯等效噪声 std (DN)
+%   .bg_tilt_u_DN_per_pix   背景 u 方向倾斜 (DN/pix)
+%   .bg_tilt_v_DN_per_pix   背景 v 方向倾斜 (DN/pix)
+%   .window_size_pix        仿真/拟合窗口大小 (pix); 默认沿用 cfg.fit_window_pix
+%
+%   --- 拟合控制 ---
+%   .enable_tier2        logical, 是否给 fit_A2_center 传 z_mm 启用 Tier-2 兜底
+%
+%   --- 种子 ---
+%   .seed_base           uint32, 帧种子 = seed_base + iz*100000 + frame_id
+%                        (跨 z 和跨帧均独立, 保证可复现)
+%
+%   --- 输出 ---
+%   .output_dir_base     char, 输出根目录 (相对项目根)
+%   .save_per_frame_csv  logical, 是否输出 per_frame_table.csv (大文件, 9×100 行)
+%
+%   --- 可视化开关 ---
+%   .plot_error_bar      logical
+%   .plot_sigma_compare  logical
+%   .plot_heatmap        logical
+%   .plot_boxplot        logical
+%   .plot_scatter_cloud  logical
+%   .plot_convergence    logical
+%   .export_md_table     logical
+%   .show_figs           logical, 是否弹窗 (默认 false, 仅写 PNG)
+%
+%   --- 散点云图选定的 z ---
+%   .scatter_z_list_mm   [1×k] double, 要画散点云的 z 子集 (默认 ±2,±1,0)
+%
+% v1.0, 2026-05-22
+
+    test_cfg = struct();
+
+    %% ===== 扫描条件 =====
+    % z 范围 -2:0.5:2 mm: 注意 ±2 mm 超出 cfg 默认 ±1.5 mm, 主要考察 Tier-2 兜底
+    test_cfg.z_list_mm       = -2 : 0.5 : 2;
+    test_cfg.N_frames_list   = [10, 30, 50, 100];
+    test_cfg.N_max           = max(test_cfg.N_frames_list);
+
+    %% ===== 真值: 亚像素偏移 =====
+    % 避免恰好整像素 (会掩盖亚像素拟合能力), 取小幅非对称偏移
+    test_cfg.delta_u_pix     = 0.37;
+    test_cfg.delta_v_pix     = -0.42;
+
+    %% ===== 仿真参数 (与 demo 默认值一致, 便于横向对比) =====
+    test_cfg.bg_DN                  = 2500;
+    test_cfg.sigma_noise_DN         = 20;
+    test_cfg.bg_tilt_u_DN_per_pix   = 0.5;
+    test_cfg.bg_tilt_v_DN_per_pix   = -0.3;
+    test_cfg.window_size_pix        = 512;   % 与 cfg.fit_window_pix 一致
+
+    %% ===== 拟合控制 =====
+    test_cfg.enable_tier2    = true;          % 传 z_mm → 启用 R7-only 兜底
+
+    %% ===== 种子 =====
+    % 帧种子 = seed_base + iz*1e5 + frame_id (跨 z / 跨帧均唯一)
+    test_cfg.seed_base       = uint32(20260601);
+
+    %% ===== 输出 =====
+    test_cfg.output_dir_base = 'simulation_uncertainty_test/results';
+    test_cfg.save_per_frame_csv = true;
+
+    %% ===== 可视化开关 (全部默认开) =====
+    test_cfg.plot_error_bar     = true;
+    test_cfg.plot_sigma_compare = true;
+    test_cfg.plot_heatmap       = true;
+    test_cfg.plot_boxplot       = true;
+    test_cfg.plot_scatter_cloud = true;
+    test_cfg.plot_convergence   = true;
+    test_cfg.export_md_table    = true;
+    test_cfg.show_figs          = false;
+
+    %% ===== 散点云图选定的 z =====
+    % 默认画 ±2, ±1, 0 五档, 兼顾在焦与极端离焦
+    test_cfg.scatter_z_list_mm  = [-2.0, -1.0, 0.0, 1.0, 2.0];
+end
