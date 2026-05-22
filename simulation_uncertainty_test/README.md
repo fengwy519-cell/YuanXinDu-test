@@ -73,6 +73,35 @@
 - **每帧种子独立** → 跨帧 IID 假设成立 → `σ_mean ∝ 1/√N` 应成立（验证用收敛曲线）。
 - **N=10/30/50 是 N=100 的前缀子集** → 同条件下不同 N 的结果在物理上一致，不互相独立采样。
 
+### 2.1 单帧 std `s_u` vs N_frame 平均后的 σ_mean（5.1.5 关键概念）
+
+| 概念 | 定义 | 物理含义 | 本模块字段 |
+|---|---|---|---|
+| **单帧 std** `s_u` | `std(u_c_j across N_static frames)` | 单次拍摄+拟合得到的中心估计的离散程度（噪声+算法的"抖动幅度"） | `sigma_repeat_u_pix` |
+| **N 帧平均后均值不确定度** `σ_u_mean` | `s_u / √N_frame` | 把 N_frame 帧拟合中心**取平均**后，该平均值的不确定度 | `sigma_mean_u_pix` |
+
+**为什么除以 √N**：N 个 IID 样本的**均值**的标准差按中心极限定理是单样本 std ÷ √N。
+所以"拍 N 帧取均值"等价于把不确定度缩小 √N 倍。
+
+**5.1.5 流程**：
+1. 用大量帧（N_static=300 或 1000）测准 `s_u` 基线；
+2. 折算到目标帧数 `σ_u_mean = s_u / √N_frame`；
+3. 判据：`max(σ_u_mean, σ_v_mean) ≤ 0.02 pix`。
+
+**反推每 z 所需帧数**（本模块的核心交付）：
+```
+σ_mean ≤ criterion
+⇒ s_u / √N_required ≤ criterion
+⇒ N_required(z) = ⌈(s_u(z) / criterion)²⌉
+```
+
+即对每个离焦位置 z：
+- 测出 `s_u(z)`（用本模块仿真 N_max=100 帧得到）；
+- 算 `N_required(z) = ⌈(s_u(z) / 0.02)²⌉`；
+- 这就是"在该 z 下需要拍多少帧才能达到 0.02 pix 精度"。
+
+输出在 `report.md` B 节表格 + `fig_n_required.png`。
+
 ---
 
 ## 3. 目录结构
@@ -86,7 +115,8 @@ simulation_uncertainty_test/
 ├── core/
 │   ├── simulate_frame_set.m        对单个 z 仿真+拟合 N_max 帧
 │   ├── compute_statistics.m        聚合成 stats_table (一行 = 一个 (z, N))
-│   └── save_results.m              MAT + CSV + log 输出
+│   ├── save_results.m              MAT + CSV + log 输出
+│   └── generate_report.m           5.1.5 准入 + V0-V3 + N_required 综合报告
 ├── viz/
 │   ├── plot_error_bar_vs_z.m       图 1: RMS error vs z, 每条线一个 N
 │   ├── plot_sigma_comparison.m     图 2: σ_fit vs σ_repeat 对比
@@ -94,6 +124,7 @@ simulation_uncertainty_test/
 │   ├── plot_boxplot.m              图 4: 误差箱线图 (自实现)
 │   ├── plot_scatter_cloud.m        图 5: (u_c, v_c) 散点云 + σ 椭圆
 │   ├── plot_convergence.m          图 6: σ_mean vs 1/√N 收敛
+│   ├── plot_n_required.m           图 7: N_required(z) 条形/折线图
 │   └── export_markdown_table.m     stats_table.md 导出
 └── results/                        运行时生成 (gitignored)
     └── <YYYYMMDD_HHMMSS>/
@@ -101,6 +132,7 @@ simulation_uncertainty_test/
         ├── stats_table.csv
         ├── stats_table.md
         ├── per_frame_table.csv
+        ├── report.md               5.1.5 准入 / V0-V3 / N_required 综合判定
         ├── run_log.txt
         └── figures/
             ├── fig_error_bar_vs_z.png
@@ -108,7 +140,8 @@ simulation_uncertainty_test/
             ├── fig_heatmaps.png
             ├── fig_boxplot.png
             ├── fig_scatter_cloud.png
-            └── fig_convergence.png
+            ├── fig_convergence.png
+            └── fig_n_required.png
 ```
 
 ---
@@ -147,6 +180,12 @@ simulation_uncertainty_test/
 | 字段 | 默认值 | 含义 |
 |---|---|---|
 | `enable_tier2` | `true` | 是否给 `fit_A2_center` 传 `z_mm` 启用 R7-only 兜底。`true` 反映实际部署性能；`false` 测试纯 Tier-1 算法边界。 |
+
+### 4.4.1 5.1.5 准入判据
+
+| 字段 | 默认值 | 含义 |
+|---|---|---|
+| `criterion_sigma_mean_pix` | `0.02` | **5.1.5 准入判据阈值** σ_mean ≤ 此值即 PASS。改这一个字段就改了 stats_table 的 `N_required` 列、`criterion_pass` 列、`report.md` 全部判定、`fig_n_required.png` 标线。 |
 
 ### 4.5 种子与输出
 
@@ -221,6 +260,9 @@ run_uncertainty_test(override);
 | `sigma_fit_u_pix / sigma_fit_v_pix` | pix | 算法自报 σ 的 RMS（内禀不确定度） |
 | `sigma_repeat_u_pix / sigma_repeat_v_pix` | pix | 帧间 std（外部观测散布） |
 | `sigma_mean_u_pix / sigma_mean_v_pix` | pix | `σ_repeat / √N_kept`，均值不确定度 |
+| `N_required_u / N_required_v` | 帧 | ⌈(s/criterion)²⌉，满足 σ_mean ≤ `criterion_sigma_mean_pix` 所需的最小帧数 |
+| `N_required_max` | 帧 | `max(N_required_u, N_required_v)`，按 u/v 较差者取上界 |
+| `criterion_pass` | bool | 当前 (z, N) 是否已满足 σ_mean ≤ `criterion` |
 | `qc_pass_rate` | — | N_kept / N |
 | `tier2_trigger_rate` | — | qc_reason=='ok_degraded_R7_only' 占比 |
 | `n_rings_mean` | — | 平均检出环数（所有帧，不过滤） |
@@ -261,6 +303,17 @@ run_uncertainty_test(override);
 - 上 u / 下 v；x = 1/√N，y = `σ_mean`；不同 z 用不同颜色。
 - 每个 z 配一条同色虚线 = `σ_repeat(N_max)·(1/√N)`（理论参考）。
 - **读法**：实测点贴近虚线 ⇒ 帧间独立，CLT 成立；偏离 ⇒ 有相关性，需排查。
+
+### 图 7 — `fig_n_required.png`（N_required vs z）
+- 上面板：条形图，y=N_required_max（log 标度）；蓝条 = N_required ≤ N_max（插值可信），红条 = > N_max（外推，待加大 N_max 复核）。
+- 下面板：u/v 分别画折线。
+- 横向虚线标 N=10/30/50/100，便于"我打算拍 30 帧，能覆盖哪些 z" 类决策。
+
+### 报告 — `report.md`（4 节自动判定）
+- **A. 5.1.5 准入判据 @ z=0**：单帧 s_u 基线 + 折算到 N=10/30/50/100 的 σ_mean + PASS/FAIL。
+- **B. 每 z N_required(z) 表**：列出 s_u(z) 与所需最小帧数；若某些 z 需要超过 100 帧，自动给出"建议缩减 z 范围"提示。
+- **C. V0–V3 验收级别符合性**：基于 PROJECT_BACKGROUND §10，逐级 PASS/FAIL。
+- **D. OVERALL**：综合判定 `PASS @ N_frame ≥ N_max_required for z ∈ [z_lo, z_hi]` 或 `FAIL / 受限`。
 
 ---
 

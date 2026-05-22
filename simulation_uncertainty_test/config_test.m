@@ -78,6 +78,12 @@ function test_cfg = config_test()
     %% ===== 拟合控制 =====
     test_cfg.enable_tier2    = true;          % 传 z_mm → 启用 R7-only 兜底
 
+    %% ===== 5.1.5 准入判据 =====
+    % σ_mean ≤ criterion_sigma_mean_pix  (5.1.5 默认 0.02 pix)
+    % N_required = ceil((s_u / criterion)^2), 即满足判据所需最小帧数.
+    % 改这个字段就改了所有报告/CSV/图中的判据阈值.
+    test_cfg.criterion_sigma_mean_pix = 0.02;
+
     %% ===== 种子 =====
     % 帧种子 = seed_base + iz*1e5 + frame_id (跨 z / 跨帧均唯一)
     test_cfg.seed_base       = uint32(20260601);
@@ -93,7 +99,9 @@ function test_cfg = config_test()
     test_cfg.plot_boxplot       = true;
     test_cfg.plot_scatter_cloud = true;
     test_cfg.plot_convergence   = true;
+    test_cfg.plot_n_required    = true;     % N_required(z) 条形/折线图
     test_cfg.export_md_table    = true;
+    test_cfg.generate_report    = true;     % 5.1.5 准入 + V0-V3 + N_required 综合报告
     test_cfg.show_figs          = false;
 
     %% ===== 散点云图选定的 z =====

@@ -117,8 +117,17 @@ function [stats_table, all_frame_sets, output_dir] = run_uncertainty_test(test_c
     if test_cfg.plot_convergence
         plot_convergence(stats_table, fig_dir, test_cfg.show_figs);
     end
+    if test_cfg.plot_n_required
+        plot_n_required(stats_table, test_cfg, fig_dir, test_cfg.show_figs);
+    end
     if test_cfg.export_md_table
         export_markdown_table(stats_table, output_dir);
+    end
+
+    %% --- 8. 综合判定报告 (5.1.5 准入 + V0-V3 + N_required) ---
+    if test_cfg.generate_report
+        fprintf('Generating compliance report:\n');
+        generate_report(stats_table, all_frame_sets, test_cfg, output_dir);
     end
 
     fprintf('[run_uncertainty_test] complete. All artifacts in %s\n', output_dir);
