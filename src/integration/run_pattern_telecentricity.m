@@ -204,8 +204,13 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             end
 
             if opts.return_frame_results
-                all_frame_results_accum = append_struct( ...
-                    all_frame_results_accum, frame_results);
+                % 注意: frame_results 是 1xN_frame struct array, append_struct 只支持
+                % 标量 item, 所以这里走原生横向 concat. 字段集一致由三件套保证.
+                if isempty(all_frame_results_accum)
+                    all_frame_results_accum = frame_results;
+                else
+                    all_frame_results_accum = [all_frame_results_accum, frame_results]; %#ok<AGROW>
+                end
             end
 
             % ----- 5c. 单 z 诊断 + 聚合到 per_zpoint -----
