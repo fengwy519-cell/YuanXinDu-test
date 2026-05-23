@@ -167,6 +167,9 @@ cfg.sigma_mean_combine_str             = 'max';     % 'max'|'rss'|'repeat_only'|
 cfg.sigma_floor_pix                    = 1e-4;      % sigma 下限 (pix), 防 WLS 零除
 cfg.rms_resid_gate_pix                 = 0.10;      % 线性拟合残差 RMS 阈 (pix)
 cfg.max_resid_gate_pix                 = 0.30;      % 线性拟合残差 max 阈 (pix)
+cfg.truth_consistency_tol_pix          = 1e-6;      % Task 1: per_zpoint 内同一 z 各帧 truth std
+                                                    % 大于此值时 truth_consistency_warning=true
+                                                    % (仿真器一般完全确定, std 应=0; 留容差防浮点噪声)
 
 % WLS
 cfg.fit_qr_rcond_min                   = 1e-12;     % R 矩阵 rcond 下限
