@@ -60,7 +60,9 @@ function final = run_end_to_end_demo(output_dir_base, opts)
             'stage_apparent_x_mrad',  0.00, ...
             'stage_apparent_y_mrad',  0.00);
     end
-    if ~isfield(opts, 'verbose'), opts.verbose = false; end
+    if ~isfield(opts, 'verbose'),    opts.verbose    = false;  end
+    if ~isfield(opts, 'viz_level'),  opts.viz_level  = 'high'; end
+    if ~isfield(opts, 'N_z_min'),    opts.N_z_min    = 3;      end
     opts.truth.test_mode_str = 'object';
 
     output_dir = ensure_output_dir(output_dir_base, 'e2e_demo');
@@ -81,14 +83,22 @@ function final = run_end_to_end_demo(output_dir_base, opts)
         fprintf('\n[%d/%d] %s @ field(u=%.0f, v=%.0f) ...\n', ...
             k, N, pname, field_uv.u_sensor_pix, field_uv.v_sensor_pix);
 
-        res = run_pattern_telecentricity(pname, field_uv, opts.truth, cfg, ...
-                struct('verbose', opts.verbose, 'full_pipeline', true));
+        % 每 pattern 子目录: 单独图 + simulation/ + overlay/ + summary
+        pat_dir = ensure_output_dir(output_dir, sprintf('per_pattern_%s', pname));
+
+        sub_opts = struct( ...
+            'verbose',       opts.verbose, ...
+            'full_pipeline', true, ...
+            'viz_level',     opts.viz_level, ...
+            'viz_dir',       pat_dir, ...
+            'N_z_min',       opts.N_z_min);
+
+        res = run_pattern_telecentricity(pname, field_uv, opts.truth, cfg, sub_opts);
 
         results{k} = res;
 
-        % 每 pattern 子目录: 单独图 + summary
-        pat_dir = ensure_output_dir(output_dir, sprintf('per_pattern_%s', pname));
         try
+            % uz_vz + residuals: 需要 qc_pass 的 fres
             if res.qc_pass && ~isempty(res.all_fres)
                 plot_uz_vz_fit(res.all_fres(1), fullfile(pat_dir, 'uz_vz.png'));
                 plot_residuals(res.all_fres(1), fullfile(pat_dir, 'residuals.png'));
@@ -97,6 +107,11 @@ function final = run_end_to_end_demo(output_dir_base, opts)
                     plot_uncertainty_budget(res.summary.uncertainty_budget, ...
                         fullfile(pat_dir, 'budget.png'));
                 end
+            end
+            % sigma_centroid_vs_z: 即便 fres qc_fail 也要画 (zres 数据仍有)
+            if isfield(res, 'all_zres_last_round') && ~isempty(res.all_zres_last_round)
+                plot_sigma_centroid_vs_z(res.all_zres_last_round, pname, ...
+                    fullfile(pat_dir, 'sigma_centroid_vs_z.png'));
             end
         catch err
             warning('plot failed for %s: %s', pname, err.message);

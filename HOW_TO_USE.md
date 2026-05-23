@@ -1,0 +1,312 @@
+# HOW_TO_USE — 远心度反算工具傻瓜版指南
+
+本文档教你**不读源码也能跑测试、看结果、改参数**。如果你想看架构 / 算法细节，请读 `README.md`。
+
+> 假设：MATLAB R2020a+ 或 Octave 6+；已 `cd` 到本仓库根目录。
+
+---
+
+## 0. 一句话理解项目
+
+> 仿真 + 反算: 给定一个**真实远心度** (θ_x, θ_y)，仿真出 9 种 pattern 在不同 z 位置的图像 → 算法识别每张图的质心 → WLS 拟合质心随 z 的直线 → 反算斜率 → 验证 vs 真值。
+
+9 种 pattern 是 sensor 上不同视场点的标记 (A1-A4 同心圆 / B1-B5 十字)。实测时由用户负责"视场分割"切出每个 pattern 的 ROI；仿真时本程序自己造图。
+
+---
+
+## 1. 快速上手 (3 个命令)
+
+### 命令 1：跑默认端到端反算 (单 A2，约 30 秒)
+
+```matlab
+final = run_end_to_end_demo();
+```
+
+- **做了什么**：注入 θ_x=0.1 mrad，对 A2 模式跑 7 个 z × 10 帧 × 1 round 仿真+拟合+反算
+- **结果在哪**：`output/e2e_demo/<时间戳>/`
+- **怎么看**：先打开 `report.md` 看摘要，再翻 `per_pattern_A2/uz_vz.png` 看直线拟合
+
+### 命令 2：跑 9 个 patterns (约 5-15 分钟，看机器性能)
+
+```matlab
+final = run_end_to_end_demo('output', struct( ...
+    'pattern_list', {{'A1','A2','A3','A4','B1','B2','B3','B4','B5'}}));
+```
+
+- 输出在 `output/e2e_demo/<时间戳>/per_pattern_<name>/`
+- 顶层 `report.md` 含 9 patterns 对比 + per-pattern QC 诊断
+
+### 命令 3：质心算法不确定度分析 (per-z σ_centroid + N_required)
+
+```matlab
+[stats, frames, out] = run_uncertainty_test();
+```
+
+- **跟命令 1 不同**：不反算远心度，而是看**在每个 z 下，质心拟合的不确定度多大、要多少帧才能压到目标精度**
+- 默认仅 A2；多 pattern：
+  ```matlab
+  run_uncertainty_test(struct('pattern_list', {{'A1','A2','B3'}}));
+  ```
+
+---
+
+## 2. 场景指南 — "我想做 X"
+
+### "我想加 / 减一个 pattern"
+
+改 `cfg/cfg_default.m`：
+- A 类圆环：加 `cfg.A5_R_um = [...]`（按 v0.1.1 7 圆半径数组规则）
+- B 类十字：在 `cfg.B_linewidth_um` / `cfg.B_is_double` 加新字段
+
+或者临时跑：传 `opts.pattern_list = {'A1','A2'}` 跳过你不想跑的。
+
+### "我想改 z 扫描范围"
+
+改 `cfg/cfg_default.m` 第 88 行：
+```matlab
+cfg.z_nominal_mm = [-1.5, -1.0, -0.5, 0, 0.5, 1.0, 1.5];  % 默认
+% 改成更密：
+cfg.z_nominal_mm = -1.5 : 0.25 : 1.5;   % 13 个 z 点
+% 或缩小范围：
+cfg.z_nominal_mm = -0.5 : 0.25 : 0.5;   % 5 个 z 点 (适合 A4/B5)
+```
+
+> 注意：`cfg.N_z_min` 控制 per_feature_round 要求的最少 z 点数 (默认 5)；`opts.N_z_min` 在 multi-pattern 流程中**默认 3** (容忍小 pattern 失败)。
+
+### "我想增 / 减每 z 的帧数"
+
+```matlab
+% v0.1.1 兼容 (改 cfg)
+cfg.N_frame = 30;
+
+% multi-pattern 流程: 通过 opts (不改 cfg)
+run_end_to_end_demo('output', struct( ...
+    'pattern_list', {{'A2'}}, ...
+    'N_frame', 50));
+```
+
+帧数越多 → σ_repeat 越小 → 反算精度越高，但仿真时间线性增长。
+
+### "我想改注入的远心度真值"
+
+```matlab
+run_end_to_end_demo('output', struct( ...
+    'truth', struct( ...
+        'theta_x_obj_truth_mrad', 0.20, ...    % 改成 0.2 mrad
+        'theta_y_obj_truth_mrad', 0.05, ...
+        'stage_apparent_x_mrad',  0.00, ...
+        'stage_apparent_y_mrad',  0.00)));
+```
+
+### "我想看每张帧的仿真图，不只代表帧"
+
+默认就是 `viz_level='high'`，每个 z 都存一张。如果想省时间存少点：
+```matlab
+run_end_to_end_demo('output', struct( ...
+    'viz_level', 'mid'));   % 只存 z_min / 0 / z_max 三张
+```
+或者 `'low'` 完全不存仿真图（只出统计图）。
+
+### "我只想跑单一 (pattern, field) 看细节"
+
+```matlab
+cfg = cfg_default();
+field_uv = struct('u_sensor_pix', 2560, 'v_sensor_pix', 2560, 'field_id', 5);
+truth = struct('theta_x_obj_truth_mrad', 0.1, 'theta_y_obj_truth_mrad', 0);
+res = run_pattern_telecentricity('B3', field_uv, truth, cfg, ...
+        struct('N_frame', 30, 'verbose', true, ...
+               'viz_dir', 'output/quick_B3', 'viz_level', 'high'));
+% 看 res.theta_x_recovered_mrad, res.diagnostics, res.summary
+```
+
+### "我想看不同 PSF 模型 (改 NA / λ) 下算法精度怎么变"
+
+改 `cfg.NA_obj_dimless` / `cfg.lambda_um`，重跑命令 1/2/3。
+
+### "我想验证某个真实场景：θ=0.18 mrad，stage 漂 0.05 mrad"
+
+```matlab
+run_end_to_end_demo('output', struct( ...
+    'pattern_list', {{'A2'}}, ...
+    'truth', struct( ...
+        'theta_x_obj_truth_mrad', 0.18, ...
+        'theta_y_obj_truth_mrad', 0.00, ...
+        'stage_apparent_x_mrad',  0.05, ...
+        'stage_apparent_y_mrad',  0.00)));
+```
+
+---
+
+## 3. 参数速查表
+
+### 常改参数 (cfg/cfg_default.m)
+
+| 参数 | 默认 | 含义 | 调整建议 |
+|---|---|---|---|
+| `cfg.M_dimless` | `-1` | 远心镜筒放大率 (倒像) | 实际系统的 M 值 |
+| `cfg.p_um_per_pix` | `2.5` | 像素物理大小 (μm/pix) | 实际 sensor 参数 |
+| `cfg.NA_obj_dimless` | `0.068` | 物方 NA | 实际镜头 NA |
+| `cfg.lambda_um` | `0.625` | 主波长 | 光源波长 |
+| `cfg.z_nominal_mm` | `[-1.5..+1.5]` 步长 0.5 | z 扫描序列 | A4/B5 建议缩到 ±0.5 |
+| `cfg.N_frame` | `10` | 每 z 仿真帧数 | 想要更小 σ → 增到 30/50/100 |
+| `cfg.N_round` | `1` | 重复轮数 (跨 round 算 σ_repeat) | v0.1 用 1，新硬件可设 3 看长期稳定 |
+| `cfg.N_z_min` | `5` | per_feature_round 最少 z 点 | multi-pattern 流程中由 opts.N_z_min=3 覆盖 |
+| `cfg.theta_spec_mrad` | `0.2` | 远心度合格阈值 | 系统设计指标 |
+| `cfg.sim_default_bg_DN` | `2500` | 仿真背景灰度 | 实际 sensor 暗值 |
+| `cfg.sim_default_sigma_noise_DN` | `20` | 仿真噪声 std | 实际帧噪声 |
+
+### multi-pattern 入口的 opts 字段
+
+| 字段 | 默认 | 含义 |
+|---|---|---|
+| `opts.pattern_list` | `{'A2'}` | 要跑的 pattern 列表 |
+| `opts.field_uv_map` | 九宫格占位符 | 每 pattern 的 sensor 视场点 (实测时手动指定) |
+| `opts.truth` | θ_x=0.1, θ_y=0 | 共享真值 |
+| `opts.viz_level` | `'high'` | 'low' (仅统计) / 'mid' (代表 3 z) / 'high' (全 z) |
+| `opts.N_z_min` | `3` | per_feature_round 最少 z 点 (放宽以宽容小 pattern fail) |
+| `opts.verbose` | `false` | 是否打印每 z 进度 |
+
+### uncertainty_test 入口 (simulation_uncertainty_test/config_test.m)
+
+| 字段 | 默认 | 含义 |
+|---|---|---|
+| `test_cfg.pattern_list` | `{'A2'}` | 要扫描的 pattern |
+| `test_cfg.z_list_mm` | `-2:0.5:2` | z 扫描 (注意比 cfg 默认更宽) |
+| `test_cfg.N_frames_list` | `[10,30,50,100]` | 每条 σ 收敛曲线的 N 采样点 |
+| `test_cfg.criterion_sigma_mean_pix` | (见文件) | σ_mean 目标精度 → 算 N_required |
+| `test_cfg.enable_tier2` | `true` | 是否启用 outer-only 兜底 |
+
+### 怎么覆盖参数 (不改原文件)
+
+```matlab
+% 方法 1: 命令行传 opts
+run_end_to_end_demo('output', struct('pattern_list', {{'A2','B3'}}, 'N_frame', 50));
+
+% 方法 2: uncertainty_test 传 override
+run_uncertainty_test(struct('N_frames_list', [10, 30, 100], 'enable_tier2', false));
+
+% 方法 3: 临时改 cfg (脚本里)
+cfg = cfg_default();
+cfg.N_frame = 100;
+cfg.z_nominal_mm = -0.5:0.25:0.5;
+% ... 用 cfg 调内部函数
+```
+
+---
+
+## 4. 图解读手册
+
+### 顶层输出 (output/e2e_demo/`<ts>`/)
+
+| 图 | 横轴 | 纵轴 | 怎么看 |
+|---|---|---|---|
+| **`summary_theta_xy.png`** | 9 patterns | θ_x / θ_y (mrad) | 各 pattern 柱顶应贴近红虚线 (truth)；偏离 = 反算 bias |
+| **`summary_theta_err.png`** | 9 patterns | \|Δθ\| (mrad) | 柱越短越好；过高的 pattern 说明该 ROI / 算法不适合 |
+
+### per-pattern 输出 (per_pattern_`<name>`/)
+
+#### `uz_vz.png` — 远心度反算的核心图
+
+- 横轴：z (mm)；纵轴：拟合质心 u_c / v_c (pix)
+- 蓝点：每个 z 的 mean(u_c) 跨帧均值；蓝实线：WLS 直线拟合
+- **斜率 k_x pix/mm** × p/M = **θ_x mrad**
+- **怎么看**：
+  - 点紧贴直线 → 反算可靠
+  - 点散开或弯曲 → 噪声大 / PSF 行为非线性
+  - 蓝实线斜率 ≈ truth*scale 即正确
+
+#### `residuals.png` — 残差图
+
+- 横轴：z；纵轴：u_c - u_WLS_predicted (pix)
+- **怎么看**：
+  - 散点平均贴近 0，落在 ±σ 误差棒内 → 模型合理
+  - U 形 / S 形 curvature → 有未建模的非线性 (e.g. spherical aberration)
+  - 某个 z 残差异常大 → 该 z 拟合不稳，应排查仿真/overlay 图
+
+#### `budget.png` — 不确定度分解
+
+- 横轴：不确定度源（fit / repeat / runout / dataset）
+- 纵轴：方差贡献 (mrad²)
+- **怎么看**：
+  - `fit` 主导 → 算法本身精度限制 → 增帧数 / 改 SNR
+  - `repeat` 主导 → 跨帧系统漂移 → 查 stage 稳定性
+  - `runout` 主导 → stage 跟焦运动有横移 → 标定 stage
+  - `dataset` 主导 → z 范围太窄，加 z 点
+
+#### `sigma_centroid_vs_z.png` — 质心算法精度 vs z
+
+- 横轴：z (mm)；纵轴：σ (pix, 对数)
+- 三条线：σ_repeat (跨帧实测重复性) / σ_fit (算法内部 σ) / σ_gate (max, 入 WLS)
+- **怎么看**：
+  - σ_repeat ≈ σ_fit → 算法的 σ 估计合理
+  - σ_repeat ≫ σ_fit → 算法过度自信，σ 估低了
+  - σ_repeat ≪ σ_fit → 算法保守 (一般无害)
+  - 大 |z| 处 σ 上翘 → PSF 糊了，特征边缘检测不稳
+
+#### `simulation/sim_*.png` — 原仿真图
+
+- 灰度图，无 overlay；横纵轴 pix
+- **怎么看**：
+  - z=0：清晰锐边 (PSF σ ≈ 0.94 pix)
+  - |z|=1.5：边缘糊化 (PSF σ ≈ 20 pix)；小 pattern 可能完全融合
+  - 看到环错位 / 十字残缺 → 仿真器问题
+
+#### `overlay/ovl_*.png` — 拟合 overlay (排错首选)
+
+- 仿真图叠加：黄虚线 = nominal 特征轮廓；绿/红十字 = 拟合中心
+- **怎么看**：
+  - 绿十字 = QC PASS，红十字 = QC FAIL
+  - 绿十字落在轮廓中心 → 拟合正确
+  - 绿十字偏离中心 (>1 pix) → 拟合有 bias
+  - 红十字 + qc_reason 在标题 → 失败模式 (太少环 / 边缘未检出 / 饱和 / 背景拟合失败)
+
+### uncertainty_test 输出 (simulation_uncertainty_test/results/`<ts>`/)
+
+每 pattern 子目录里：
+
+| 图 | 用途 |
+|---|---|
+| `figures/error_bar_vs_z_*.png` | bias ± σ vs z, 看算法系统误差 |
+| `figures/sigma_comparison_*.png` | σ_repeat / σ_fit 对比 |
+| `figures/heatmap_*.png` | (z, N) 二维热图 |
+| `figures/boxplot_*.png` | 帧间散布 |
+| `figures/scatter_cloud_*.png` | 二维散点 (u_c, v_c) |
+| `figures/n_required_*.png` | N_required(z) — 达标所需帧数 |
+| `report.md` | 各 z 的判定 + V0/V1/V2/V3 通关 |
+
+顶层（多 pattern 模式）：
+- `multi_pattern_summary.csv` — z × N × pattern 三维长表
+- `multi_pattern_summary.md` — 各 pattern N_required(z) 透视表
+- `figures/compare_sigma_repeat.png` — 各 pattern σ_repeat(z) 对比
+- `figures/compare_n_required.png` — 各 pattern N_required(z) 对比
+
+---
+
+## 5. 跑测试 (开发用，跑前自检)
+
+```matlab
+% 全部单测 + 集成测试
+results = run_all_tests();
+
+% 只跑新加的多 pattern smoke
+test_run_pattern_telecentricity();
+```
+
+---
+
+## 6. 常见疑问
+
+**Q: 为什么 A3/A4/B 系列在 \|z\|=1.5mm 时 fail？**
+A: 默认 z 范围是为 A2 调的。小 pattern 在大 z 处 PSF σ (~20 pix) 超过最小环间距 (A4 ~1.6 pix)，边缘检测必然失败。这是物理限制，不是 bug。把 `cfg.z_nominal_mm` 缩到 ±0.5mm 就行。
+
+**Q: 反算 θ 跟 truth 差 0.005 mrad，正常吗？**
+A: 看 σ_θ。若 σ_θ ≈ 0.005 mrad，误差在 1σ 内属正常统计涨落；若 σ_θ ≪ 误差，说明有系统性 bias（看 `residuals.png` 是否弯）。
+
+**Q: 仿真 patch 图 700×700，9 patterns × 7 z × 30 frame 占多大磁盘？**
+A: viz_level='high' 时每 z 存 1 张代表帧仿真 + overlay，~150 KB/张 × 7 × 9 × 2 = ~20 MB。其他统计图小。total ~50 MB/run。
+
+**Q: 怎么停掉跑到一半的仿真？**
+A: Ctrl+C。已存的子目录可用，restart 会建新时间戳目录。
+
+**Q: 想给真实拍摄的图喂进去算？**
+A: 不走 `run_end_to_end_demo` (它是仿真驱动)。直接调 `fit_feature_center(I_DN, u_init, v_init, feature_spec, cfg, z)` 拿质心，自己组多 z 数据后调 `per_feature_round`. 目前没有专门的真图入口；如果需要，加一个 `fit_image_to_theta(image_rois, z_list, ...)` 的 thin wrapper。
