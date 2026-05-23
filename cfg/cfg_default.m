@@ -33,15 +33,56 @@ cfg.sensor_height_pix                  = 5120;      % GMAX0505 纵向像素数
 cfg.sensor_center_u_pix                = 2560.5;    % 传感器中心 u (1-based)
 cfg.sensor_center_v_pix                = 2560.5;    % 传感器中心 v (1-based)
 
-%% --- A2 几何 (图纸已确认) ---
+%% --- A 类同心圆几何 (图纸已确认, LBTEK RTS3Ee-P) ---
+% A1/A2/A3/A4 共享 7 边几何拓扑, 仅半径数值不同 (A1 最大, A4 最小, 比例 2:1:0.5:0.25).
+% A2 字段保留为历史接口; A1/A3/A4 通过统一渲染层 render_concentric_circles 复用.
+cfg.A1_R_um                            = [31.3, 62.5, 125, 140.6, 234.4, 242.2, 500];
+                                                    % A1 7 边半径 (μm), 单调递增
 cfg.A2_R_um                            = [15.6, 31.3, 62.5, 70.3, 117.2, 121.1, 250];
-                                                    % 7 个同心圆边缘半径 (μm), 单调递增
-cfg.A2_n_edges                         = 7;         % 边缘数
+                                                    % A2 7 边半径 (μm), 单调递增 (主标定特征)
+cfg.A3_R_um                            = [7.8, 15.6, 31.3, 35.2, 58.6, 60.5, 125];
+                                                    % A3 7 边半径 (μm), 单调递增
+cfg.A4_R_um                            = [3.9, 7.8, 15.6, 17.6, 29.3, 30.3, 62.5];
+                                                    % A4 7 边半径 (μm), 单调递增 (最小特征)
+cfg.A2_n_edges                         = 7;         % 同心圆边缘数 (A1/A2/A3/A4 共享)
 cfg.A2_edge_polarity_str               = {'dark_to_bright', 'bright_to_dark', ...
                                           'dark_to_bright', 'bright_to_dark', ...
                                           'dark_to_bright', 'bright_to_dark', ...
                                           'bright_to_dark'};
-                                                    % 每个边缘在 r 递增方向的灰度跳变
+                                                    % 每个边缘在 r 递增方向的灰度跳变 (各 A 共享)
+
+%% --- B 类十字线几何 (LBTEK RTS3Ee-P) ---
+% 五种十字线图案, 全部长度 = 500 μm. B3 为单线, 其余为双线.
+% 双线"两线间空隙"默认 = 2 × 线宽 (待图纸最终确认; 可在 cfg 中独立调整).
+cfg.B_length_um                        = 500;       % 十字线全长 (μm), 5 个图案共享
+cfg.B_linewidth_um                     = struct( ...
+    'B1', 6.25, ...                                 % 双线, 线宽 6.25 μm
+    'B2', 12.5, ...                                 % 双线, 线宽 12.5 μm
+    'B3', 50.0, ...                                 % 单线, 线宽 50   μm
+    'B4', 25.0, ...                                 % 双线, 线宽 25   μm
+    'B5', 100.0);                                   % 双线, 线宽 100  μm
+cfg.B_is_double                        = struct( ...
+    'B1', true,  ...
+    'B2', true,  ...
+    'B3', false, ...
+    'B4', true,  ...
+    'B5', true);
+cfg.B_doubleline_gap_factor            = 2.0;       % gap = factor × linewidth (默认 2)
+                                                    % 两线"中心间距" = (linewidth + gap)
+                                                    %                = linewidth × (1 + factor)
+
+%% --- 九宫格布局 (用于串扰仿真) ---
+% 单元中心间距 1 mm, 3×3 排列 (按图纸): 第 1 排 A1 B1 A2, 第 2 排 B2 B3 B4, 第 3 排 A3 B5 A4.
+% 坐标约定: B3 位于网格中心 (offset = 0,0).
+cfg.grid_pitch_um                      = 1000;      % 相邻图案中心间距 (μm)
+cfg.grid_layout_3x3                    = {'A1', 'B1', 'A2'; ...
+                                          'B2', 'B3', 'B4'; ...
+                                          'A3', 'B5', 'A4'};
+                                                    % 行 = v 方向 (上→下), 列 = u 方向 (左→右)
+
+%% --- 串扰扫描 ---
+cfg.crosstalk_bias_threshold_factor    = 3.0;       % bias 超 factor × qc_sigma_center_max_pix
+                                                    % 时记录 z_crosstalk_threshold
 
 %% --- z 扫描 ---
 cfg.z_nominal_mm                       = [-1.5, -1.0, -0.5, 0, 0.5, 1.0, 1.5];

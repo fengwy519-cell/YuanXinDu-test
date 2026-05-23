@@ -27,7 +27,12 @@ msg = '';
 required_fields = { ...
     'M_dimless', 'p_um_per_pix', 'NA_obj_dimless', 'NA_img_dimless', 'lambda_um', ... % 光学
     'sensor_width_pix', 'sensor_height_pix', 'sensor_center_u_pix', 'sensor_center_v_pix', ... % 传感器几何
-    'A2_R_um', 'A2_n_edges', 'A2_edge_polarity_str', ... % A2 几何
+    'A1_R_um', 'A2_R_um', 'A3_R_um', 'A4_R_um', ...
+    'A2_n_edges', 'A2_edge_polarity_str', ... % A 类同心圆几何
+    'B_length_um', 'B_linewidth_um', 'B_is_double', ...
+    'B_doubleline_gap_factor', ... % B 类十字线几何
+    'grid_pitch_um', 'grid_layout_3x3', ... % 九宫格布局
+    'crosstalk_bias_threshold_factor', ... % 串扰扫描
     'z_nominal_mm', 'N_frame', 'N_round', 'N_frame_min', 'N_z_min', ... % z 扫描
     'sim_oversample', 'sim_sub_pix_um', 'sim_default_window_pix', 'sim_default_bg_DN', ...
     'sim_default_sigma_noise_DN', 'sim_default_seed', ...
@@ -92,13 +97,79 @@ if ~(cfg.lambda_um > 0)
     error('validate_cfg:invalid', '%s', msg);
 end
 
-% A2_R_um 单调递增
-if ~(isnumeric(cfg.A2_R_um) && numel(cfg.A2_R_um) == cfg.A2_n_edges)
-    msg = sprintf('cfg.A2_R_um must be numeric vector of length %d', cfg.A2_n_edges);
+% Ax_R_um 单调递增, 长度 = A2_n_edges (4 个同心圆共享拓扑)
+for ax_name = {'A1_R_um', 'A2_R_um', 'A3_R_um', 'A4_R_um'}
+    Rvec = cfg.(ax_name{1});
+    if ~(isnumeric(Rvec) && numel(Rvec) == cfg.A2_n_edges)
+        msg = sprintf('cfg.%s must be numeric vector of length %d', ...
+                      ax_name{1}, cfg.A2_n_edges);
+        error('validate_cfg:invalid', '%s', msg);
+    end
+    if any(diff(Rvec) <= 0)
+        msg = sprintf('cfg.%s must be strictly increasing', ax_name{1});
+        error('validate_cfg:invalid', '%s', msg);
+    end
+end
+
+% B 类几何字段: linewidth/is_double 必须含 B1..B5
+required_B = {'B1', 'B2', 'B3', 'B4', 'B5'};
+for kk = 1:numel(required_B)
+    bn = required_B{kk};
+    if ~isfield(cfg.B_linewidth_um, bn)
+        msg = sprintf('cfg.B_linewidth_um missing %s', bn);
+        error('validate_cfg:invalid', '%s', msg);
+    end
+    if ~isfield(cfg.B_is_double, bn)
+        msg = sprintf('cfg.B_is_double missing %s', bn);
+        error('validate_cfg:invalid', '%s', msg);
+    end
+    lw = cfg.B_linewidth_um.(bn);
+    if ~(isnumeric(lw) && isscalar(lw) && lw > 0)
+        msg = sprintf('cfg.B_linewidth_um.%s must be positive scalar', bn);
+        error('validate_cfg:invalid', '%s', msg);
+    end
+    if ~(islogical(cfg.B_is_double.(bn)) || isnumeric(cfg.B_is_double.(bn)))
+        msg = sprintf('cfg.B_is_double.%s must be logical/numeric', bn);
+        error('validate_cfg:invalid', '%s', msg);
+    end
+end
+
+if ~(isnumeric(cfg.B_length_um) && isscalar(cfg.B_length_um) && cfg.B_length_um > 0)
+    msg = 'cfg.B_length_um must be positive scalar';
     error('validate_cfg:invalid', '%s', msg);
 end
-if any(diff(cfg.A2_R_um) <= 0)
-    msg = 'cfg.A2_R_um must be strictly increasing';
+
+if ~(isnumeric(cfg.B_doubleline_gap_factor) && isscalar(cfg.B_doubleline_gap_factor) ...
+        && cfg.B_doubleline_gap_factor > 0)
+    msg = 'cfg.B_doubleline_gap_factor must be positive scalar';
+    error('validate_cfg:invalid', '%s', msg);
+end
+
+% 九宫格布局 3×3 cell, 每元素为 {A1..A4, B1..B5} 之一
+if ~(iscell(cfg.grid_layout_3x3) && isequal(size(cfg.grid_layout_3x3), [3, 3]))
+    msg = 'cfg.grid_layout_3x3 must be 3x3 cell array';
+    error('validate_cfg:invalid', '%s', msg);
+end
+valid_names = {'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'B5'};
+for ii = 1:9
+    nm = cfg.grid_layout_3x3{ii};
+    if ~(ischar(nm) && any(strcmp(nm, valid_names)))
+        msg = sprintf('cfg.grid_layout_3x3{%d}=%s not in {A1..A4,B1..B5}', ii, num2str(nm));
+        error('validate_cfg:invalid', '%s', msg);
+    end
+end
+
+% grid_pitch_um > 0
+if ~(isnumeric(cfg.grid_pitch_um) && isscalar(cfg.grid_pitch_um) && cfg.grid_pitch_um > 0)
+    msg = 'cfg.grid_pitch_um must be positive scalar';
+    error('validate_cfg:invalid', '%s', msg);
+end
+
+% 串扰阈值因子
+if ~(isnumeric(cfg.crosstalk_bias_threshold_factor) ...
+        && isscalar(cfg.crosstalk_bias_threshold_factor) ...
+        && cfg.crosstalk_bias_threshold_factor > 0)
+    msg = 'cfg.crosstalk_bias_threshold_factor must be positive scalar';
     error('validate_cfg:invalid', '%s', msg);
 end
 

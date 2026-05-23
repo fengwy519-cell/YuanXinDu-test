@@ -1,11 +1,59 @@
-# LS 双远心镜筒远心度测试 — 仿真与拟合工具集 (v0.1.1)
+# LS 双远心镜筒远心度测试 — 仿真与拟合工具集 (v0.1.1+)
 
 > 本仓库为 **LS 双远心镜筒远心度 ≤ 0.20 mrad** 验证项目的算法实现。
-> 当前版本聚焦 **A2 同心圆靶标局部图像仿真** 与 **A2 中心 (u, v) 亚像素拟合**，
-> 并提供配套的集成层（多帧/多 z/多轮聚合 → WLS 斜率 → 远心度反算 → 不确定度合成 → 通/否判定）骨架。
+> v0.1.1 聚焦 **A2 同心圆靶标局部图像仿真 + 拟合**；本增量在保持 A2 接口
+> 100% 兼容的前提下，新增 **A1/A3/A4 同心圆** 与 **B1..B5 十字线** 的
+> 仿真-识别-拟合，以及 **相邻图案串扰扫 z** 实验骨架。
 >
 > 项目背景、硬件参数、A2 几何、接口契约、PSF 模型、QC 阈值与硬性规则的完整定义见
 > [`PROJECT_BACKGROUND (2).md`](./PROJECT_BACKGROUND%20(2).md)。**冻结版本：v0.1.1，2026-05-19**。
+
+---
+
+## 新增模块速览 (v0.1.1+)
+
+| 类别 | 文件 | 作用 |
+|---|---|---|
+| 仿真 | `src/simulation/render_concentric_circles.m` | A1/A2/A3/A4 通用 7 环渲染 (R 数组化) |
+| 仿真 | `src/simulation/render_crosshair.m`          | B 类单/双线十字渲染 |
+| 仿真 | `src/simulation/render_feature_canvas.m`     | 同心圆/十字/复合 (九宫格、成对) 统一渲染入口 |
+| 仿真 | `src/simulation/simulate_feature_patch.m`    | 通用单/复合特征仿真主入口 (PSF + 下采样 + 噪声) |
+| 仿真 | `src/simulation/build_feature_spec.m`        | 按 A1..A4/B1..B5 名字构造 feature_spec |
+| 仿真 | `src/simulation/build_grid_layout.m`         | 3×3 九宫格 9 个图案的相对偏移 |
+| 拟合 | `src/fit/fit_concentric_center.m`            | 通用 A 类同心圆拟合 (从 fit_A2_center 抽出) |
+| 拟合 | `src/fit/extract_1d_edges.m`                 | 1-D profile 边缘检测 (sub-pixel) |
+| 拟合 | `src/fit/fit_crosshair_center.m`             | B 类: 横纵投影 + 边缘对拟合 + 兜底单峰 |
+| 拟合 | `src/fit/fit_feature_center.m`               | 按 feature_spec.type 调度通用拟合 |
+| 串扰 | `src/integration/run_pair_crosstalk.m`       | 单对 (target, neighbor) 扫 z, 输出 bias 曲线 |
+| 串扰 | `demos/demo_crosstalk_pair_sweep.m`          | 36 对全组合扫描, 输出 CSV + PNG |
+| 串扰 | `demos/demo_crosstalk_single_pair.m`         | 单对快速 demo |
+| 渲染 | `demos/demo_simulate_all_features.m`         | 9 个图案 z=0 渲染总览 |
+| viz  | `viz/plot_crosstalk_curves.m`                | bias / Δu / Δv vs z 曲线 |
+
+A2 历史接口 `simulate_A2_patch` / `fit_A2_center` 均改为薄包装, 输出与原版
+bit-exact 兼容 (回归测试 `test_simulate_feature_patch_bit_exact` 守护).
+
+### 串扰判据
+
+`bias = max(|Δu|, |Δv|) > cfg.crosstalk_bias_threshold_factor × cfg.qc_sigma_center_max_pix`
+(默认 3 × 0.1 = 0.3 pix). `run_pair_crosstalk` 按 |z| 升序记录首个越阈的 z
+作为 `z_crosstalk_mm`.
+
+### 快速跑串扰单对
+
+```matlab
+res = demo_crosstalk_single_pair('A2', 'A1');   % 默认 target=A2, neighbor=A1
+% 输出: output/crosstalk_single/ct_A2_with_A1.png
+```
+
+### 跑 36 对全组合
+
+```matlab
+summary = demo_crosstalk_pair_sweep('output');
+% 输出: output/crosstalk_sweep/crosstalk_summary.csv
+%       output/crosstalk_sweep/curves/ct_<target>_with_<neighbor>.png
+```
+
 
 ---
 
