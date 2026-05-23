@@ -56,7 +56,9 @@ required_fields = { ...
     'stage_runout_mode_str', ... % 不确定度
     'theta_spec_mrad', 'U_raw_target_k2_mrad', ... % 产品规范
     'output_dir_base', 'test_output_dir_base', ... % 输出路径
-    'run_seed' ... % 通用
+    'run_seed', ... % 通用
+    'estimator_mode', 'template_uncertainty_mode', 'report_mode', ...
+    'template_primary_patterns', 'use_pattern_z_acceptance' ... % Pipeline 模式开关 (Task 0)
     };
 
 for kk = 1:numel(required_fields)
@@ -296,6 +298,48 @@ for pname = {'output_dir_base', 'test_output_dir_base'}
         msg = sprintf('cfg.%s must be non-empty char', pname{1});
         error('validate_cfg:invalid', '%s', msg);
     end
+end
+
+% Pipeline 模式开关 (Task 0): 枚举字段
+allowed_estimator_modes = {'legacy', 'template_shadow', 'template_primary'};
+if ~(ischar(cfg.estimator_mode) && ...
+        any(strcmp(cfg.estimator_mode, allowed_estimator_modes)))
+    msg = sprintf('cfg.estimator_mode=%s not in {legacy,template_shadow,template_primary}', ...
+        cfg.estimator_mode);
+    error('validate_cfg:invalid', '%s', msg);
+end
+
+allowed_uncertainty_modes = {'stub', 'lut'};
+if ~(ischar(cfg.template_uncertainty_mode) && ...
+        any(strcmp(cfg.template_uncertainty_mode, allowed_uncertainty_modes)))
+    msg = sprintf('cfg.template_uncertainty_mode=%s not in {stub,lut}', ...
+        cfg.template_uncertainty_mode);
+    error('validate_cfg:invalid', '%s', msg);
+end
+
+allowed_report_modes = {'simulation', 'measurement'};
+if ~(ischar(cfg.report_mode) && ...
+        any(strcmp(cfg.report_mode, allowed_report_modes)))
+    msg = sprintf('cfg.report_mode=%s not in {simulation,measurement}', cfg.report_mode);
+    error('validate_cfg:invalid', '%s', msg);
+end
+
+if ~iscell(cfg.template_primary_patterns)
+    msg = 'cfg.template_primary_patterns must be a cell array of pattern names';
+    error('validate_cfg:invalid', '%s', msg);
+end
+for ii = 1:numel(cfg.template_primary_patterns)
+    pn = cfg.template_primary_patterns{ii};
+    if ~(ischar(pn) && any(strcmp(pn, valid_names)))
+        msg = sprintf('cfg.template_primary_patterns{%d}=%s not in {A1..A4,B1..B5}', ...
+            ii, num2str(pn));
+        error('validate_cfg:invalid', '%s', msg);
+    end
+end
+
+if ~(islogical(cfg.use_pattern_z_acceptance) && isscalar(cfg.use_pattern_z_acceptance))
+    msg = 'cfg.use_pattern_z_acceptance must be a logical scalar';
+    error('validate_cfg:invalid', '%s', msg);
 end
 
 % --- 全部通过 ---

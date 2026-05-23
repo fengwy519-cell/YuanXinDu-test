@@ -191,4 +191,24 @@ cfg.test_output_dir_base               = 'output/test_artifacts';
 cfg.run_seed                           = uint32(20260519);
                                                     % 端到端 demo 主种子
 
+%% --- Pipeline 模式开关 (Task 0) ---
+% 这些开关给后续 template estimator / acceptance / 报告口径预留接入点,
+% 默认值保持 legacy 行为完全不变 — 不调用模板算法、不改 WLS、不改报告结构.
+cfg.estimator_mode                     = 'legacy';
+                                                    % 'legacy'           : 旧 edge-based 算法
+                                                    % 'template_shadow'  : 模板算法并行输出 diagnostics, 不替代主结果
+                                                    % 'template_primary' : 白名单 pattern 用模板结果替代主结果
+cfg.template_uncertainty_mode          = 'stub';
+                                                    % 'stub' : LUT 未建立时用 cfg 默认值返回 NaN/常量
+                                                    % 'lut'  : 从 template_uncertainty_lut.mat 读取 kappa / sigma_model
+cfg.report_mode                        = 'simulation';
+                                                    % 'simulation'  : 顶层显示 Algorithm QC, 有 truth/error/coverage
+                                                    % 'measurement' : 顶层显示 Measurement Verdict, 无 truth
+cfg.template_primary_patterns          = {};
+                                                    % template_primary 模式下用模板结果替代 legacy 的白名单 pattern,
+                                                    % 元素必须属于 {'A1'..'A4','B1'..'B5'}; 空 cell = 不替换任何 pattern
+cfg.use_pattern_z_acceptance           = false;
+                                                    % true  : WLS 之前查 pattern_z_acceptance 表, Reject 不进 WLS
+                                                    % false : 全部 zres 直接进 WLS (legacy 行为)
+
 end

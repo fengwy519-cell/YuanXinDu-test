@@ -54,6 +54,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
     cfg = cfg_default();
     [ok, msg] = validate_cfg(cfg);
     assert(ok, sprintf('cfg invalid: %s', msg));
+    cfg = validate_pipeline_config(cfg);  % Task 0: 二次校验 pipeline 模式开关
 
     if ~isfield(opts, 'pattern_list') || isempty(opts.pattern_list)
         opts.pattern_list = {'A2'};

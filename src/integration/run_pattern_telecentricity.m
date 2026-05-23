@@ -70,6 +70,9 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     if ~isfield(truth, 'test_mode_str'),         truth.test_mode_str = 'object'; end
     test_mode_str = truth.test_mode_str;
 
+    % Task 0: 二次校验 pipeline 模式开关 (legacy 默认值下无副作用)
+    cfg = validate_pipeline_config(cfg);
+
     t_start = tic;
 
     %% ========== 2. 构造 feature_spec + 决定 ROI 大小 ==========
