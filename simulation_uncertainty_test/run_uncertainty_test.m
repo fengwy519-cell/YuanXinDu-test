@@ -6,8 +6,9 @@ function [all_stats, all_runs, output_dir] = run_uncertainty_test(test_cfg_overr
 % (CSV + Markdown + 对比图).
 %
 % 用法:
-%   [all_stats, all_runs, output_dir] = run_uncertainty_test();           % 默认 9 patterns
-%   [...] = run_uncertainty_test(struct('pattern_list', {{'A2'}}))         % 单 A2 (v0.1.1 兼容)
+%   [all_stats, all_runs, output_dir] = run_uncertainty_test();           % 默认单 A2 (v0.1.1 兼容)
+%   [...] = run_uncertainty_test(struct('pattern_list', ...                % 9 patterns 全跑
+%               {{'A1','A2','A3','A4','B1','B2','B3','B4','B5'}}))
 %   [...] = run_uncertainty_test(struct('pattern_list', {{'A2','B3'}}, ...
 %                                       'N_frames_list', [10, 30]))
 %
