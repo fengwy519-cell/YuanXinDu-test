@@ -1,20 +1,30 @@
 function save_simulation_with_overlay(patch, fr, feature_spec, cfg, z_mm, ...
                                        sim_path, ovl_path)
-% save_simulation_with_overlay - 存仿真图 + 拟合 overlay 图
+% save_simulation_with_overlay  存仿真图 + 拟合 overlay 图 (用于排错/可视化)
 %
-% sim_path: 仿真 patch.I_DN 原图 (灰度, autoscale)
-% ovl_path: overlay 图 (仿真图 + 拟合中心十字 + 特征轮廓 + bg mask 边界)
-%           标题含 pattern, z, qc 状态, σ_u, σ_v
+% 设计意图:
+%   远心度反算流水线全自动跑完后, 用户需要肉眼快速 sanity check 算法是否
+%   "看对了图像". 本函数同时输出两张 PNG:
+%     sim_path: 原始仿真灰度图 (无任何 overlay), 验证仿真器输出
+%     ovl_path: 同图 + 绿/红十字 (拟合中心, 绿=PASS/红=FAIL)
+%                    + 黄虚线 (nominal 特征轮廓, 应贴近拟合中心)
+%                    + 标题含 z, qc_reason, σ_u, σ_v
+%   绿十字落在黄虚线轮廓的几何中心 → 拟合正确; 偏离 → 有 bias / fail.
 %
 % 输入:
-%   patch          simulate_feature_patch 输出 (.I_DN, .psf_sigma_used_pix)
-%   fr             fit_feature_center 输出 (.u_c_pix, .v_c_pix, .qc_pass,
-%                                            .qc_reason, .sigma_center_u_pix, ...)
-%   feature_spec   build_feature_spec 输出
-%   cfg            cfg_default
-%   z_mm           当前 z (用于标题 + PSF σ 信息)
-%   sim_path       仿真图保存路径
-%   ovl_path       overlay 图保存路径
+%   patch          simulate_feature_patch 输出, 用到字段:
+%                    .I_DN                  灰度图 (uint16 或 double)
+%                    .psf_sigma_used_pix    该 z 下仿真器实际用的 PSF σ
+%   fr             fit_feature_center 输出, 用到字段:
+%                    .u_c_pix, .v_c_pix              拟合中心 (NaN 表示 fail)
+%                    .sigma_center_u_pix, .sigma_center_v_pix   算法自报 σ
+%                    .qc_pass                        true/false
+%                    .qc_reason                      char (e.g. 'ok', 'too_few_rings:3')
+%   feature_spec   build_feature_spec 输出, 用于画 nominal 轮廓
+%   cfg            cfg_default; 用到 .p_um_per_pix, .M_dimless
+%   z_mm           当前 z 离焦量 (mm), 仅用于标题显示
+%   sim_path       仿真图保存绝对路径
+%   ovl_path       overlay 图保存绝对路径
 
     I = double(patch.I_DN);
     [H, W] = size(I);
@@ -72,13 +82,19 @@ end
 
 % =====================================================================
 function draw_feature_outline(spec, cfg, u_c, v_c)
-% 在当前 axes 上画 feature 的 nominal 轮廓 (黄色虚线)
+% draw_feature_outline  在当前 axes 上画 feature 的 nominal 轮廓 (黄色虚线)
+%
+% 子模块说明:
+%   concentric (A 类): 画 7 个同心圆, 半径来自 spec.R_um_arr 换算 pix
+%   crosshair  (B 类): 画十字矩形外框
+%     - 双线 (gap > 0): 4 条平行线 (外缘+内缘各两条) × 两轴 = 8 条
+%     - 单线 (gap = 0): 矩形外框 4 条 × 两轴
     scale = abs(cfg.M_dimless) / cfg.p_um_per_pix;   % pix per μm
-
     style = {'Color', [1, 0.85, 0.2], 'LineStyle', '--', 'LineWidth', 1.0};
 
     switch spec.type
         case 'concentric'
+            % 7 个同心圆 (A1/A2/A3/A4 共享同一边缘数 cfg.A2_n_edges=7)
             for k = 1:numel(spec.R_um_arr)
                 R_pix = spec.R_um_arr(k) * scale;
                 draw_circle(u_c, v_c, R_pix, style);
@@ -87,10 +103,15 @@ function draw_feature_outline(spec, cfg, u_c, v_c)
         case 'crosshair'
             half_len_pix = (spec.length_um / 2) * scale;
             if spec.gap_um > 0
-                % 双线: 外缘 + 内缘
+                % --- 双线情形 ---
+                % 几何: 中心两侧 gap/2 是空白, 再向外 linewidth 是黑线;
+                % 所以 4 条横线 (沿 u 轴方向) 的 v 坐标 (上→下):
+                %   v_outer_up = v_c - (gap/2 + lw)   [外缘上]
+                %   v_inner_up = v_c - gap/2          [内缘上]
+                %   v_inner_dn = v_c + gap/2          [内缘下]
+                %   v_outer_dn = v_c + (gap/2 + lw)   [外缘下]
                 lw_pix  = spec.linewidth_um * scale;
                 gap_pix = spec.gap_um * scale;
-                % 水平臂 (沿 u 方向): v 方向上下双对边
                 v_outer_up = v_c - (gap_pix / 2 + lw_pix);
                 v_inner_up = v_c - (gap_pix / 2);
                 v_inner_dn = v_c + (gap_pix / 2);

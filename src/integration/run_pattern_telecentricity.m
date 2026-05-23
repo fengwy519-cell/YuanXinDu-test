@@ -3,32 +3,56 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
 %
 %   res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, opts)
 %
+% 流水线结构:
+%   for round = 1:N_round
+%     for z in z_list
+%       for frame = 1:N_frame
+%         simulate_feature_patch(spec, params) → 一张仿真 patch (含噪声/PSF/bg)
+%         fit_feature_center(patch.I_DN, ...)  → 单帧拟合中心 (u_c, v_c, σ_u, σ_v, qc)
+%       end
+%       per_zpoint(N 帧结果)                   → 单 z 均值中心 + σ_repeat/σ_fit
+%     end
+%     per_feature_round(N 个 z 的 zres, 'object'|'image', cfg) → 单 round 的远心度 θ
+%   end
+%   global_synth(N_round 个 fres, cfg) → 最终 summary (含完整不确定度 budget + verdict)
+%
 % v0.1.2+ 改动:
-%   - opts.N_z_min      默认 3 (cfg 默认 5 太严, 小 pattern 撑不到 5 个 z)
+%   - opts.N_z_min      默认 3 (cfg 默认 5 太严, 小 pattern 在大 |z| 拟合 fail
+%                       导致 z 点不够; 放宽到 3 让 partial fail 仍能反算)
 %   - opts.viz_level    'low' | 'mid' | 'high' (默认 'high')
 %                         low : 仅统计图 (uz_vz / residuals / budget / sigma_cent)
 %                         mid : + 代表 z (首/中/末) 的仿真图 + overlay
 %                         high: + 全 z 仿真+overlay
-%   - opts.viz_dir      保存图片目录 (非 low 时必需). 不设则不存
-%   - res.diagnostics   含 per_z_qc / per_frame_qc_reason_counts
+%   - opts.viz_dir      保存图片目录 (非 low 时必需); 不设则不存
+%   - res.diagnostics   包含 per_z_qc_rate / per_z_zres_pass / per_z_reasons /
+%                       qc_reason_counts 用于诊断 fail 模式
 %
 % 输入:
-%   pattern_name   char, 'A1'|...|'A4'|'B1'|...|'B5'
-%   field_uv       struct: .u_sensor_pix .v_sensor_pix .field_id
-%   truth          struct: .theta_x_obj_truth_mrad .theta_y_obj_truth_mrad
-%                          .stage_apparent_x_mrad .stage_apparent_y_mrad
-%                          .test_mode_str
-%   cfg            struct, cfg_default
-%   opts           struct (可选):
-%     .N_z, .N_frame, .N_round   覆盖 cfg 默认
-%     .seed_base                 默认 cfg.run_seed
-%     .window_pix                覆盖自适应窗口
-%     .full_pipeline             默认 true; false 时停在 per_feature_round
-%     .viz_level                 默认 'high'
-%     .viz_dir                   存图目录 (含 simulation/, overlay/ 子目录)
-%     .N_z_min                   per_feature_round 最少 z 点, 默认 3
-%     .verbose                   默认 false
+%   pattern_name   char, 'A1'..'A4' (同心圆) | 'B1'..'B5' (十字线)
+%   field_uv       struct, sensor 视场点坐标 (isolated 仿真中仅作 metadata):
+%                    .u_sensor_pix    sensor u 坐标 (1-based pix)
+%                    .v_sensor_pix    sensor v 坐标
+%                    .field_id        序号 (1..N), 用于构造 zone_id_str = 'F<id>_<name>'
+%   truth          struct, 共享真值 (9 patterns 共用一组):
+%                    .theta_x_obj_truth_mrad   x 方向远心度 (物方)
+%                    .theta_y_obj_truth_mrad   y 方向远心度 (物方)
+%                    .stage_apparent_x_mrad    (可选) stage runout 真值 x, 默认 0
+%                    .stage_apparent_y_mrad    (可选) stage runout 真值 y, 默认 0
+%                    .test_mode_str            'object'|'image', 默认 'object'
+%   cfg            struct, cfg_default 输出
+%   opts           struct (可选), 字段:
+%     .N_z           实际 z 点数, 默认 numel(cfg.z_nominal_mm) (=7)
+%     .N_frame       每 z 仿真帧数, 默认 cfg.N_frame (=10)
+%     .N_round       重复轮数, 默认 cfg.N_round (=1)
+%     .seed_base     仿真种子基值, 默认 cfg.run_seed
+%     .window_pix    ROI 大小覆盖; 默认 compute_feature_window_pix 自适应
+%     .full_pipeline 默认 true; false 时跳过 global_synth (省时间)
+%     .viz_level     'low'|'mid'|'high', 默认 'high'
+%     .viz_dir       存图目录 (内部建 simulation/, overlay/ 子目录)
+%     .N_z_min       per_feature_round 最少有效 z 点, 默认 3
+%     .verbose       打印每 z 进度, 默认 false
 
+    %% ========== 1. 解析 opts / truth, 填默认 ==========
     if nargin < 5, opts = struct(); end
     if ~isfield(opts, 'N_z'),           opts.N_z           = numel(cfg.z_nominal_mm); end
     if ~isfield(opts, 'N_frame'),       opts.N_frame       = cfg.N_frame;             end
@@ -48,9 +72,11 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
 
     t_start = tic;
 
+    %% ========== 2. 构造 feature_spec + 决定 ROI 大小 ==========
     feature_spec = build_feature_spec(pattern_name, cfg);
 
     if isempty(opts.window_pix)
+        % 自适应: 按 pattern 几何 + PSF + bg margin 算
         [N_pix, win_info] = compute_feature_window_pix(feature_spec, cfg);
     else
         N_pix = opts.window_pix;
@@ -59,6 +85,9 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                           'feature_name', pattern_name);
     end
 
+    %% ========== 3. 构造 zone / feature 标识 ==========
+    % zone_id_str 形如 'F02_A2', 用于 global_synth 按 (zone, feature) 分组.
+    % feature_id 是整数 1..9, 与 cfg.grid_layout_3x3 顺序一致 (A1..A4=1..4, B1..B5=5..9).
     field_id = 0;
     if isfield(field_uv, 'field_id'), field_id = field_uv.field_id; end
     zone_id_str = sprintf('F%02d_%s', field_id, pattern_name);
@@ -67,27 +96,32 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     z_list = cfg.z_nominal_mm(1:opts.N_z);
     n_z    = numel(z_list);
 
-    % 决定哪些 z 要存可视化
+    % 决定哪些 z 索引上存 simulation+overlay 图 (low=none, mid=3 个, high=全部)
     save_z_idx = decide_viz_z_idx(opts.viz_level, n_z);
 
-    % per_feature_round 使用的 cfg 副本 (放宽 N_z_min)
+    % per_feature_round 用的 cfg 副本: 放宽 N_z_min (不污染原 cfg)
     cfg_pfr = cfg;
     cfg_pfr.N_z_min = opts.N_z_min;
 
-    % 诊断累计器
-    per_z_qc_rate    = zeros(n_z, 1);   % 每 z 帧 qc_pass 比例
-    per_z_pass       = false(n_z, 1);   % 每 z 的 zres qc_pass
-    per_z_reasons    = cell(n_z, 1);    % 每 z 的 reasons (cell of strings)
-    all_qc_reasons   = {};               % 全部帧 reasons 用于计数
+    %% ========== 4. 诊断累计器 (供报告/排错) ==========
+    per_z_qc_rate    = zeros(n_z, 1);   % 每 z 的"帧 qc_pass 比例"
+    per_z_pass       = false(n_z, 1);   % 每 z 的 zres.qc_pass (聚合后)
+    per_z_reasons    = cell(n_z, 1);    % 每 z 的 unique qc_reasons (cell of strings)
+    all_qc_reasons   = {};               % 全部帧 reasons (用于全局计数)
 
     all_fres = struct([]);
+
+    %% ========== 5. 主循环: round × z × frame ==========
 
     for round_id = 1:opts.N_round
         all_zres = struct([]);
         for iz = 1:n_z
             z = z_list(iz);
 
-            % 真中心 (patch 内坐标, 含 θ·z + stage runout)
+            % ----- 5a. 计算真中心 (patch 内坐标) -----
+            % 远心度 θ 在 |z| 不为 0 时导致 sensor 上的横向位移:
+            %   object mode: 物方 1 mrad × z mm = 1 μm; 再乘 M 映射到 sensor (μm)
+            %   image mode : 像方直接 θ × z (μm)
             if strcmp(test_mode_str, 'object')
                 dx_obj_um = truth.theta_x_obj_truth_mrad * z;
                 dy_obj_um = truth.theta_y_obj_truth_mrad * z;
@@ -97,10 +131,11 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 dx_sensor_um = truth.theta_x_obj_truth_mrad * z;
                 dy_sensor_um = truth.theta_y_obj_truth_mrad * z;
             end
+            % 叠加 stage runout 真值 (跟焦运动的横向漂移, 也是 |z| 的线性函数)
             [dxr_um, dyr_um] = compute_stage_runout_truth(truth, z);
             dx_sensor_um = dx_sensor_um + dxr_um;
             dy_sensor_um = dy_sensor_um + dyr_um;
-
+            % 转 patch 内坐标 (1-based, patch 中心 = N_pix/2)
             u_true = N_pix / 2 + dx_sensor_um / cfg.p_um_per_pix;
             v_true = N_pix / 2 + dy_sensor_um / cfg.p_um_per_pix;
 
@@ -108,10 +143,16 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             patch_for_viz = [];
             fr_for_viz    = [];
 
+            % ----- 5b. 该 z 下 N_frame 次独立仿真+拟合 -----
             for fid = 1:opts.N_frame
+                % 种子构造: 不同 (round, z, frame, feature) 给互不重叠的种子,
+                % 保证统计独立 + 跑两次完全可复现
                 seed = uint32(opts.seed_base + 1e7 * (round_id - 1) ...
                             + 1e4 * (iz - 1) + fid ...
                             + 1e6 * feature_id);
+                % bg_tilt 这里写死 0 (isolated 仿真不需要 tilt;
+                % 想测背景倾斜对算法的影响请用 simulation_uncertainty_test 模块,
+                % 它的 config_test.m 暴露了 bg_tilt_*_DN_per_pix 字段)
                 params = struct( ...
                     'u_true_pix',           u_true, ...
                     'v_true_pix',           v_true, ...
@@ -123,11 +164,14 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                     'window_size_pix',      N_pix, ...
                     'seed',                 seed);
 
+                % 仿真: 生成 N_pix × N_pix 的灰度图 (含 PSF + 噪声 + bg)
                 patch = simulate_feature_patch(feature_spec, params, cfg);
 
+                % 拟合: 中心初值 = patch 几何中心 (不偷看真值, 与实测一致)
                 fr = fit_feature_center(patch.I_DN, ...
                         N_pix / 2, N_pix / 2, feature_spec, cfg, z);
 
+                % 补 per_zpoint / per_feature_round / global_synth 分组用的字段
                 fr.zone_id_str   = zone_id_str;
                 fr.feature_id    = feature_id;
                 fr.round_id      = round_id;
@@ -136,26 +180,27 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 frame_results = append_struct(frame_results, fr);
                 all_qc_reasons{end+1, 1} = char(fr.qc_reason); %#ok<AGROW>
 
+                % 留第一帧用于可视化 (代表帧, 不存全部 N_frame)
                 if fid == 1 && round_id == 1
                     patch_for_viz = patch;
                     fr_for_viz    = fr;
                 end
             end
 
-            % 诊断: 该 z 的 frame qc_pass 比例
+            % ----- 5c. 单 z 诊断 + 聚合到 per_zpoint -----
             qc_arr = [frame_results.qc_pass];
             per_z_qc_rate(iz) = mean(double(qc_arr));
-            % 收集 unique qc_reasons for this z
             reasons_this_z = unique({frame_results.qc_reason});
             per_z_reasons{iz} = reasons_this_z;
 
+            % per_zpoint: 均值中心 + σ_repeat(跨帧 std/√N) + σ_fit(算法自报均值)
             zres = per_zpoint(frame_results, cfg);
             zres.z_nominal_mm = z;
             zres.z_actual_mm  = z;
             all_zres = append_struct(all_zres, zres);
             per_z_pass(iz) = zres.qc_pass;
 
-            % 可视化 (仅 round 1, 不要存每 round 的重复图)
+            % 存代表帧的仿真+overlay 图 (仅 round 1 + 在 save_z_idx 内)
             if round_id == 1 && ~strcmp(opts.viz_level, 'low') ...
                     && ~isempty(opts.viz_dir) && ismember(iz, save_z_idx)
                 save_per_z_viz(patch_for_viz, fr_for_viz, feature_spec, ...
@@ -181,16 +226,20 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 fprintf('  round %d qc FAIL: %s\n', round_id, fres.qc_reason);
             end
         end
-    end
+    end  % end round loop
 
-    % 流水线终点
+    %% ========== 6. 流水线终点: global_synth (合成最终 summary) ==========
+    % 单 round 时退化为 pass-through (median=该 round 值, σ_repeat=0),
+    % 但 budget 表和 verdict 仍会算出来. 跑一遍开销可忽略.
     if opts.full_pipeline
         summary = global_synth(all_fres, cfg_pfr);
     else
         summary = [];
     end
 
-    % --- diagnostics: qc reason 频次表 ---
+    %% ========== 7. 诊断: qc reason 频次直方图 ==========
+    % 把所有 frame 的 qc_reason 字符串按 unique 计数, 字段名经 sanitize 处理
+    % (替换非法字符为下划线), 便于报告里直接以 fieldnames 列出
     [unique_reasons, ~, ic_r] = unique(all_qc_reasons);
     reason_counts = accumarray(ic_r, 1);
     qc_counts = struct();
@@ -199,7 +248,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
         qc_counts.(key) = reason_counts(k);
     end
 
-    % --- 打包输出 ---
+    %% ========== 8. 打包输出 res struct ==========
     res = struct();
     res.pattern_name   = pattern_name;
     res.field_uv       = field_uv;
@@ -223,11 +272,15 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
         'qc_reason_counts',     qc_counts, ...
         'N_z_min_used',         opts.N_z_min);
 
+    % 反算结果便利字段 (qc_pass 时填实值, 否则填 NaN)
+    % 注: u_kx_pix_per_mm 是斜率 k_x 的"不确定度" (前缀 u_ = uncertainty),
+    %     不是 u-方向的斜率值. theta_x_raw_mrad 才是 x-方向远心度真值.
     if ~isempty(all_fres) && all_fres(1).qc_pass
         res.theta_x_recovered_mrad = all_fres(1).theta_x_raw_mrad;
         res.theta_y_recovered_mrad = all_fres(1).theta_y_raw_mrad;
         res.theta_recovered_mrad   = hypot(res.theta_x_recovered_mrad, ...
                                            res.theta_y_recovered_mrad);
+        % 把 σ_k (pix/mm) 转 σ_θ (mrad): 乘灵敏度 = p_um_per_pix / |M|
         res.sigma_theta_x_mrad     = wls_slope_to_theta_sigma( ...
                                        all_fres(1).u_kx_pix_per_mm, cfg, test_mode_str);
         res.sigma_theta_y_mrad     = wls_slope_to_theta_sigma( ...

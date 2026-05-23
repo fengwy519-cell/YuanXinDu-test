@@ -1,25 +1,32 @@
 function plot_sigma_centroid_vs_z(all_zres, pattern_name, output_path)
-% plot_sigma_centroid_vs_z - 单 pattern 的质心不确定度 vs z 曲线
+% plot_sigma_centroid_vs_z  单 pattern 的质心不确定度 vs z 曲线 (两子图: u/v)
 %
-% 输入 all_zres: per_zpoint 输出的 struct array, 每个 z 一个元素, 含:
-%   .z_nominal_mm
-%   .sigma_u_mean_repeat_pix    跨 N 帧 std(u_c) / sqrt(N) — 重复性
-%   .sigma_v_mean_repeat_pix
-%   .sigma_u_mean_fit_pix       N 帧 algo-σ 的均值 / sqrt(N) — 算法内部
-%   .sigma_v_mean_fit_pix
-%   .sigma_u_mean_gate_pix      max(repeat, fit) — WLS 用作 σ
-%   .sigma_v_mean_gate_pix
-%   .qc_pass
+% 用途:
+%   远心度反算流水线把 σ_centroid (质心拟合不确定度) 隐式包到 σ_θ. 本图
+%   把 σ_centroid(z) 显式画出, 用于:
+%     (1) 看哪个 z 处算法不稳 (σ 暴涨 → 该 z 点不可信)
+%     (2) 对比 σ_repeat vs σ_fit, 判断算法 σ 估计是否合理
+%     (3) qc fail 的 z 用黑 × 标出 (zres.qc_pass=false)
 %
-% 输出:
-%   <output_path>.png   两子图: σ_u 和 σ_v 各一个, 实/虚线区分 repeat/fit/gate
+% 输入:
+%   all_zres       per_zpoint 输出的 struct array, 每个 z 一个元素. 用到字段:
+%     .z_nominal_mm                标量, z 离焦量 (mm)
+%     .sigma_u_mean_repeat_pix     跨 N 帧 std(u_c) / sqrt(N), 反映重复性
+%     .sigma_v_mean_repeat_pix
+%     .sigma_u_mean_fit_pix        N 帧的算法自报 σ_center_u 均值 / sqrt(N)
+%     .sigma_v_mean_fit_pix
+%     .sigma_u_mean_gate_pix       max(σ_repeat, σ_fit), WLS 实际入参
+%     .sigma_v_mean_gate_pix
+%     .qc_pass                     logical, false 时该 z 不入 WLS
+%   pattern_name   char, 标题用 (e.g. 'A2')
+%   output_path    char, 输出 PNG 绝对路径
 %
-% 读图说明:
-%   - σ_repeat: 跨帧重复性, 反映系统/噪声波动. 越小越稳.
-%   - σ_fit:    算法内部估计 σ. 反映算法对该帧噪声的"自信度".
-%   - σ_gate:   WLS 实际用的 σ = max(σ_repeat, σ_fit). 远心度 σ_θ 由它决定.
-%   - σ_repeat ≫ σ_fit: 算法过于自信, 实际波动比预期大 (模型不匹配/系统漂移)
-%   - σ_repeat ≪ σ_fit: 算法过于保守 (一般无害, σ_gate 还是大)
+% 读图速查:
+%   σ_repeat ≈ σ_fit         → 算法 σ 估计合理 (理想)
+%   σ_repeat ≫ σ_fit         → 算法过于自信, 实际波动比预期大
+%                              (模型不匹配 / 仿真器有未建模随机源)
+%   σ_repeat ≪ σ_fit         → 算法过于保守, σ_gate 仍取 σ_fit (无害)
+%   σ_gate 在大 |z| 处暴涨    → PSF 糊化导致边缘检测不稳 (物理限制)
 
     if isempty(all_zres)
         return;

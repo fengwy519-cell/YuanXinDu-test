@@ -1,17 +1,31 @@
 function plot_pattern_summary_table(results, truth, output_dir)
-% plot_pattern_summary_table - 多 pattern 远心度反算结果汇总 + 详尽 report
+% plot_pattern_summary_table  多 pattern 远心度反算结果汇总 + 详尽 report
+%
+% 设计意图:
+%   run_end_to_end_demo 跑完 N 个 (pattern, field) 后, 调本函数生成顶层汇总.
+%   汇总分两类产物:
+%     (1) 机读: CSV / 短 MD 表, 一行一 pattern (供后处理/Excel)
+%     (2) 人读: report.md 详尽文档 (4 节: 真值, 反算汇总, per-pattern QC 诊断, 输出清单+图解读)
+%   外加两张 bar chart (θ vs truth + |Δθ|).
+%
+% 子模块分工:
+%   collect_fields       从 results cell 抽出各列 (theta, σ, qc, ...)
+%   write_csv            写机读 CSV
+%   write_short_md       写 Markdown 短表
+%   write_full_report    写综合 report.md (含 §1 truth, §2 recovery,
+%                                            §3 per-pattern QC, §4 文件+图解读)
 %
 % 输入:
 %   results        cell array {1xN}, 每元素是 run_pattern_telecentricity 输出
-%   truth          struct, 共享真值
-%   output_dir     char, 输出目录
+%   truth          struct, 共享真值 (用于计算 err_x = θ_rec - truth_x)
+%   output_dir     char, 顶层输出目录 (本函数直接在此目录下产文件)
 %
-% 产物:
-%   summary_table.csv         结构化数据 (一行一 pattern)
+% 产物 (全部在 output_dir 下):
+%   summary_table.csv         结构化数据, 一行一 pattern (字段见 write_csv)
 %   summary_table.md          Markdown 短表
-%   summary_theta_xy.png      bar chart: 各 pattern 反算 θ_x/θ_y vs truth
-%   summary_theta_err.png     |Δθ| 误差柱状图
-%   report.md                 综合报告: 反算结果 + qc 诊断 + 输出清单 + 图解读
+%   summary_theta_xy.png      bar chart: 各 pattern 反算 θ_x/θ_y vs truth (红虚线)
+%   summary_theta_err.png     bar chart: |θ_rec - θ_truth| 误差柱
+%   report.md                 综合报告 (含 QC 诊断 + 文件清单 + 图解读手册)
 
     if ~exist(output_dir, 'dir'), mkdir(output_dir); end
 

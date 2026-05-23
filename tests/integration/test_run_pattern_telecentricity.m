@@ -1,8 +1,18 @@
 function test_run_pattern_telecentricity(test_output_dir_base)
 % test_run_pattern_telecentricity  smoke test: A2 + B3 各跑一次, 验证流水线打通
 %
-% 为节省时间, 用缩小的 N_frame/N_round 而非 cfg 默认.
-% 断言: qc_pass=true, |θ_recovered - θ_truth| 在合理范围.
+% 测试场景:
+%   T1: A2 (中等大小同心圆) 端到端反算, 误差应 < 0.05 mrad
+%   T2: B3 (单线十字) 端到端反算, 误差应 < 0.10 mrad (B 类算法更敏感, 阈值放宽)
+%   T3: full_pipeline=true 时 summary 非空且含 verdict_mode_str
+%   T4: full_pipeline=false 时 summary 为 []
+%
+% 设计权衡:
+%   N_frame=5 / N_round=1 (cfg 默认 10/1) — 牺牲精度换速度, smoke 跑 <1 分钟.
+%   误差阈值留 5×标称 σ 余量, 避免随机种子运气导致偶发 fail.
+%
+% 输入:
+%   test_output_dir_base   (可选) 测试产物目录基, 默认 'output/test_artifacts'
 
     this_file = mfilename('fullpath');
     if isempty(this_file)
@@ -34,7 +44,11 @@ function test_run_pattern_telecentricity(test_output_dir_base)
         'verbose',       false);
 
     % T1: A2 — 反算误差应 < 0.05 mrad (留宽容度, N_frame=5 噪声放大)
-    fuv_A2 = struct('u_sensor_pix', 2048, 'v_sensor_pix', 2048, 'field_id', 2);
+    % field_uv 在 isolated 仿真中只是 metadata, 不影响仿真结果. 用 cfg 默认 sensor 中心.
+    fuv_A2 = struct( ...
+        'u_sensor_pix', cfg.sensor_center_u_pix, ...
+        'v_sensor_pix', cfg.sensor_center_v_pix, ...
+        'field_id', 2);
     t0 = tic;
     res_A2 = run_pattern_telecentricity('A2', fuv_A2, truth, cfg, fast_opts);
     fprintf('  A2: θ_x=%.4f (truth 0.10), qc=%s, %.1fs\n', ...
@@ -48,7 +62,10 @@ function test_run_pattern_telecentricity(test_output_dir_base)
         sprintf('zone_id_str=%s, expected F02_A2', res_A2.zone_id_str));
 
     % T2: B3 (单线十字) — 反算误差应 < 0.1 mrad
-    fuv_B3 = struct('u_sensor_pix', 2048, 'v_sensor_pix', 2048, 'field_id', 7);
+    fuv_B3 = struct( ...
+        'u_sensor_pix', cfg.sensor_center_u_pix, ...
+        'v_sensor_pix', cfg.sensor_center_v_pix, ...
+        'field_id', 7);
     t0 = tic;
     res_B3 = run_pattern_telecentricity('B3', fuv_B3, truth, cfg, fast_opts);
     fprintf('  B3: θ_x=%.4f (truth 0.10), qc=%s, %.1fs\n', ...

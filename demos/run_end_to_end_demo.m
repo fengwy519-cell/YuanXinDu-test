@@ -12,12 +12,20 @@ function final = run_end_to_end_demo(output_dir_base, opts)
 %
 % 输入:
 %   output_dir_base   (可选, 默认 'output') char
-%   opts              struct (可选):
+%   opts              struct (可选), 字段:
 %     .pattern_list    {1xN} cell, 要跑的 pattern, 默认 {'A2'} (维持 v0.1.1 行为)
-%     .field_uv_map    struct, 每 pattern 对应的 sensor 坐标 (用作 metadata);
-%                      默认调 get_default_field_grid(cfg, pattern_list) (九宫格占位)
-%     .truth           struct, 9 patterns 共享的真值; 默认 θ_x=0.10, θ_y=0
+%     .field_uv_map    struct, 每 pattern 对应的 sensor 视场点 (用作 metadata);
+%                      默认调 get_default_field_grid(cfg, pattern_list) 用九宫格占位
+%     .truth           struct, 共享真值; 默认 θ_x=0.10, θ_y=0, stage_apparent=0
+%     .viz_level       'low'|'mid'|'high', 默认 'high' (每 z 都存仿真+overlay 图)
+%     .N_z_min         per_feature_round 最少 z 点, 默认 3 (放宽以容忍小 pattern fail)
 %     .verbose         logical, 默认 false
+%     [透传到 run_pattern_telecentricity 的可选字段, 不在 opts 时取 cfg 默认]:
+%     .N_frame         每 z 仿真帧数, 默认 cfg.N_frame=10
+%     .N_round         重复轮数, 默认 cfg.N_round=1
+%     .N_z             实际使用的 z 点数, 默认 numel(cfg.z_nominal_mm)
+%     .seed_base       仿真种子基值, 默认 cfg.run_seed
+%     .window_pix      ROI 大小, 默认按 pattern 自适应 (compute_feature_window_pix)
 %
 % 输出:
 %   final             最终 verdict struct
@@ -92,6 +100,15 @@ function final = run_end_to_end_demo(output_dir_base, opts)
             'viz_level',     opts.viz_level, ...
             'viz_dir',       pat_dir, ...
             'N_z_min',       opts.N_z_min);
+        % 用户可在 opts 里传 N_frame / N_round / N_z / seed_base / window_pix,
+        % 这里透传给 run_pattern_telecentricity (它们不在 sub_opts 默认里, 由驱动函数
+        % 自己取 cfg 默认).
+        for fwd = {'N_frame', 'N_round', 'N_z', 'seed_base', 'window_pix'}
+            f = fwd{1};
+            if isfield(opts, f) && ~isempty(opts.(f))
+                sub_opts.(f) = opts.(f);
+            end
+        end
 
         res = run_pattern_telecentricity(pname, field_uv, opts.truth, cfg, sub_opts);
 

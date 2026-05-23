@@ -77,7 +77,8 @@ run_end_to_end_demo('output', struct( ...
 
 ```matlab
 cfg = cfg_default();
-field_uv = struct('u_sensor_pix', 2048, 'v_sensor_pix', 2048, 'field_id', 1);
+field_uv = struct('u_sensor_pix', cfg.sensor_center_u_pix, ...
+                  'v_sensor_pix', cfg.sensor_center_v_pix, 'field_id', 1);
 truth = struct('theta_x_obj_truth_mrad', 0.10, 'theta_y_obj_truth_mrad', 0);
 res = run_pattern_telecentricity('B3', field_uv, truth, cfg, ...
         struct('N_frame', 30, 'N_round', 1, 'verbose', true));
