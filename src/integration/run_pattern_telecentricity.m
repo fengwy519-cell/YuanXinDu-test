@@ -64,6 +64,9 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     if ~isfield(opts, 'viz_dir'),       opts.viz_dir       = '';                      end
     if ~isfield(opts, 'N_z_min'),       opts.N_z_min       = 3;                       end
     if ~isfield(opts, 'verbose'),       opts.verbose       = false;                   end
+    % Task 1: return_frame_results=true 时, res.all_frame_results 暴露全部单帧 (供
+    % CSV writer / unit test 检查 truth_snapshot/alias 字段); 默认 false 不增内存.
+    if ~isfield(opts, 'return_frame_results'), opts.return_frame_results = false;     end
 
     if ~isfield(truth, 'stage_apparent_x_mrad'), truth.stage_apparent_x_mrad = 0; end
     if ~isfield(truth, 'stage_apparent_y_mrad'), truth.stage_apparent_y_mrad = 0; end
@@ -113,6 +116,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     all_qc_reasons   = {};               % 全部帧 reasons (用于全局计数)
 
     all_fres = struct([]);
+    all_frame_results_accum = struct([]);  % Task 1: 仅 opts.return_frame_results=true 时填
 
     %% ========== 5. 主循环: round × z × frame ==========
 
@@ -180,6 +184,15 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 fr.round_id      = round_id;
                 fr.test_mode_str = test_mode_str;
 
+                % Task 1: truth 注入 + fit/QC alias (注入顺序: truth → fit alias → qc alias.
+                % add_fit_alias_fields 依赖 attach_truth_snapshot 提供 has_truth/u_true_pix
+                % 才能算 err_*. 三件套都不修改原 fit 字段, 只新增.)
+                fr = attach_truth_snapshot(fr, patch, ...
+                        'z_mm', z, 'pattern_id', pattern_name, ...
+                        'feature_id', feature_id, 'round_id', round_id);
+                fr = add_fit_alias_fields(fr);
+                fr = add_algorithm_qc_alias_fields(fr);
+
                 frame_results = append_struct(frame_results, fr);
                 all_qc_reasons{end+1, 1} = char(fr.qc_reason); %#ok<AGROW>
 
@@ -188,6 +201,11 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                     patch_for_viz = patch;
                     fr_for_viz    = fr;
                 end
+            end
+
+            if opts.return_frame_results
+                all_frame_results_accum = append_struct( ...
+                    all_frame_results_accum, frame_results);
             end
 
             % ----- 5c. 单 z 诊断 + 聚合到 per_zpoint -----
@@ -266,6 +284,12 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     res.all_zres_last_round = all_zres;   % 给绘图用 (最后一轮的 per_zpoint 结果)
     res.summary        = summary;
     res.opts_used      = opts;
+    % Task 1: opts.return_frame_results=true 时暴露所有单帧 frame_result
+    % (含 truth_snapshot / u_fit_pix / err_u_pix / sigma_used_u_pix 等 alias 字段).
+    % 默认 false, 不影响现有调用者内存占用.
+    if opts.return_frame_results
+        res.all_frame_results = all_frame_results_accum;
+    end
 
     res.diagnostics = struct( ...
         'z_list_mm',            z_list, ...
