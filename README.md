@@ -54,6 +54,51 @@ summary = demo_crosstalk_pair_sweep('output');
 %       output/crosstalk_sweep/curves/ct_<target>_with_<neighbor>.png
 ```
 
+### 多 pattern 远心度反算 (per (pattern, field_point), isolated)
+
+实测时由调用方负责视场分割, 每个 ROI 喂入算法时附带 (pattern_name, field_uv).
+仿真验证用九宫格作为占位符位置.
+
+```matlab
+% 默认 v0.1.1 兼容: pattern_list = {'A2'}
+run_end_to_end_demo();
+
+% 跑 9 patterns 各自反算 (共享 truth θ_x=0.10 mrad)
+run_end_to_end_demo('output', struct( ...
+    'pattern_list', {{'A1','A2','A3','A4','B1','B2','B3','B4','B5'}}, ...
+    'truth', struct('theta_x_obj_truth_mrad', 0.10, ...
+                    'theta_y_obj_truth_mrad', 0.00)));
+% 输出: output/e2e_demo/per_pattern_<name>/  (各自 uz_vz.png / residuals.png / budget.png)
+%       output/e2e_demo/summary_table.csv    (9 patterns 反算结果汇总)
+%       output/e2e_demo/summary_theta_xy.png (vs truth 对比柱状图)
+```
+
+直接对单 (pattern, field) 调驱动:
+
+```matlab
+cfg = cfg_default();
+field_uv = struct('u_sensor_pix', 2048, 'v_sensor_pix', 2048, 'field_id', 1);
+truth = struct('theta_x_obj_truth_mrad', 0.10, 'theta_y_obj_truth_mrad', 0);
+res = run_pattern_telecentricity('B3', field_uv, truth, cfg, ...
+        struct('N_frame', 30, 'N_round', 1, 'verbose', true));
+% res.theta_x_recovered_mrad, res.summary.uncertainty_budget, res.verdict_str
+```
+
+### 多 pattern 算法精度 / N_required 分析
+
+```matlab
+% v0.1.1 兼容: 单 A2
+[stats, frames, out] = run_uncertainty_test();
+
+% 多 pattern: 每 pattern 独立子目录 + 顶层对比表
+[all_stats, all_runs, out] = run_uncertainty_test(struct( ...
+    'pattern_list', {{'A1','A2','B3','B5'}}));
+% 输出: <out>/<pattern>/figures/...  (各 pattern 自己的 7 张图 + report.md)
+%       <out>/multi_pattern_summary.csv   (z × N × pattern)
+%       <out>/multi_pattern_summary.md    (σ_repeat / N_required 透视表)
+%       <out>/figures/compare_*.png       (跨 pattern 对比)
+```
+
 
 ---
 

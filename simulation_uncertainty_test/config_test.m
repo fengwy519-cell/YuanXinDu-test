@@ -54,6 +54,24 @@ function test_cfg = config_test()
 
     test_cfg = struct();
 
+    %% ===== Pattern 维度 (v0.1.1+ 新增) =====
+    % v0.1.1+ 多 pattern 支持: 对每个 pattern 独立跑 N_max × n_z 仿真+拟合,
+    % 输出 per-pattern 子目录, 顶层做对比报告.
+    % 默认 = {'A2'} 维持 v0.1.1 行为; 跑 9 patterns 请 override:
+    %   run_uncertainty_test(struct('pattern_list', ...
+    %       {{'A1','A2','A3','A4','B1','B2','B3','B4','B5'}}))
+    test_cfg.pattern_list = {'A2'};
+
+    % field_uv_map: 每 pattern 对应的 sensor 视场点占位符. 实测时由调用方
+    % (视场分割步骤) 填入真实 sensor 坐标; 仿真时仅作为 metadata, 不影响
+    % 仿真/拟合结果. 默认 = 九宫格按 1 mm 间距摆放, 由 get_default_field_grid
+    % 在 run_uncertainty_test 内动态生成 (因为依赖 cfg).
+    test_cfg.field_uv_map = [];
+
+    % window_pix_map: 每 pattern 的拟合窗口 (pix). 留空时按 compute_feature_window_pix
+    % 自适应算 (A1 ~600, A4 ~100, B5 ~700). 用户可手动覆盖.
+    test_cfg.window_pix_map = [];
+
     %% ===== 扫描条件 =====
     % z 范围 -2:0.5:2 mm: 注意 ±2 mm 超出 cfg 默认 ±1.5 mm, 主要考察 Tier-2 兜底
     test_cfg.z_list_mm       = -2 : 0.5 : 2;
@@ -73,7 +91,8 @@ function test_cfg = config_test()
     test_cfg.sigma_noise_DN         = 20;
     test_cfg.bg_tilt_u_DN_per_pix   = 0.5;
     test_cfg.bg_tilt_v_DN_per_pix   = -0.3;
-    test_cfg.window_size_pix        = 512;   % 与 cfg.fit_window_pix 一致
+    test_cfg.window_size_pix        = 512;   % 单 pattern (A2) baseline 兼容用; v0.1.1+
+                                              % 多 pattern 模式下被 window_pix_map 覆盖
 
     %% ===== 拟合控制 =====
     test_cfg.enable_tier2    = true;          % 传 z_mm → 启用 R7-only 兜底
