@@ -50,6 +50,8 @@ test_names = { ...
     'test_fit_A2_center_V3', ...
     'test_fit_concentric_a_class', ...      % 新增: A1/A2/A3 通用同心圆拟合
     'test_fit_crosshair_center', ...        % 新增: B 类十字线拟合 + 兜底
+    'test_template_rendering', ...          % Task 2: 模板渲染 + PSF 卷积 (shadow only)
+    'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
     'test_validate_cfg', ...                % --- 集成侧单元测试 ---
     'test_validate_pipeline_config', ...    % Task 0: Pipeline 模式开关二次校验
     'test_frame_alias_truth', ...           % Task 1A: truth 注入 + fit/QC alias 三件套

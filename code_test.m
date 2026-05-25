@@ -7,8 +7,8 @@ function results = code_test(verbose)
 %   results = code_test();
 %
 % 设计:
-%   只跑与最近 commit 直接相关的 9 个测试, 总耗时 < 2 分钟.
-%   想跑全部 27+ 测试请用 run_all_tests().
+%   只跑与最近 commit 直接相关的 11 个测试, 总耗时 < 3 分钟.
+%   想跑全部 29+ 测试请用 run_all_tests().
 %
 % 覆盖矩阵:
 %   Task 0 (pipeline 模式开关):
@@ -22,6 +22,9 @@ function results = code_test(verbose)
 %     - test_summary_json              9 sub-test
 %   Task 1D (中文 summary_ch.json + report_ch.md):
 %     - test_chinese_report            8 sub-test
+%   Task 2 (模板渲染 + PSF + NCC 粗定位, shadow only, 不接主流程):
+%     - test_template_rendering        10 sub-test
+%     - test_ncc_initial_center        8 sub-test (含 6 个 NCC 误差断言)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -56,6 +59,8 @@ test_names = { ...
     'test_zres_fres_truth', ...             % Task 1B: per_zpoint/per_feature_round
     'test_summary_json', ...                % Task 1C: summary.json + 报告 alias
     'test_chinese_report', ...              % Task 1D: 中文 summary_ch.json + report_ch.md
+    'test_template_rendering', ...          % Task 2: 模板渲染 + PSF (shadow only)
+    'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
     'test_combine_verdict', ...             % 回归: 旧 verdict 不变
