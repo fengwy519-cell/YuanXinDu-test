@@ -67,18 +67,27 @@ function test_template_rendering(test_output_dir_base)
 
     %% ===== T5: B1 (双线 6.25μm + gap 12.5μm) =====
     specB1 = build_feature_spec('B1', cfg);
-    % B1 中心间距 = lw + gap = 6.25 + 12.5 = 18.75 μm = 7.5 pix
-    % 中心点 (0,0) 不在线上, 应该 ~ 亮
+    % B1: lw=6.25μm=2.5pix, gap=12.5μm=5pix
+    %   half_pair (单边偏移到线中心) = (lw + gap)/2 = 18.75/2 = 9.375μm = 3.75 pix
+    %   half_lw (半线宽) = 1.25μm/2 = 0.5pix . Wait lw=6.25μm → half_lw=3.125μm=1.25 pix
+    %   故每条线在距中心 3.75 pix 的位置, 半宽 1.25 pix → 线占 u ∈ [uc+2.5, uc+5.0]
+    %   中心点 (0,0) 在两条线之间的 gap, 应较亮
     maskB1 = render_ideal_pattern_mask(specB1, N, uc, vc, cfg);
     assert(maskB1(cv_int, cu_int) < 0.2, ...
         sprintf('T5: B1 center (gap) should be bright, got %.3f', maskB1(cv_int, cu_int)));
-    % 在 (uc + 7.5/2 + lw/2, vc) ≈ uc + 5 pix 处应该是线条 (暗)
-    % 注意 6.25 μm 线宽 = 2.5 pix, 中心距 ±7.5 pix → 线在距离 6.25 到 8.75 pix
-    test_u = round(uc + 7.5);
+    % 测试点 u = uc + 3.75 应是 vertical 线的中心 (暗)
+    test_u = round(uc + 3.75);
     if test_u >= 1 && test_u <= N
         assert(maskB1(cv_int, test_u) > 0.5, ...
-            sprintf('T5: B1 horizontal line at u+7.5 should be dark, got %.3f', ...
+            sprintf('T5: B1 vertical line at u+3.75 should be dark, got %.3f', ...
                     maskB1(cv_int, test_u)));
+    end
+    % 测试点 u = uc + 7.5 应在线外, 是亮
+    test_u_outside = round(uc + 7.5);
+    if test_u_outside >= 1 && test_u_outside <= N
+        assert(maskB1(cv_int, test_u_outside) < 0.2, ...
+            sprintf('T5: B1 at u+7.5 (outside lines) should be bright, got %.3f', ...
+                    maskB1(cv_int, test_u_outside)));
     end
 
     %% ===== T6: PSF 核 =====
