@@ -63,7 +63,7 @@ test/
 ```matlab
 % 测试
 code_test()              % 11 个相关测试, < 3 分钟
-run_all_tests()          % 31 个全量, < 10 分钟
+run_all_tests()          % 30 个全量, < 10 分钟
 test_no_inv_usage()      % 静态检查: 禁 inv()
 
 % 端到端

@@ -1,5 +1,5 @@
 function results = code_test(verbose)
-% code_test  快速运行本轮修改 (Task 0 / 1A / 1B) 相关测试 + 关键回归
+% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2) 相关测试 + 关键回归
 %
 % 用法 (项目根目录下直接调):
 %   code_test()           % verbose=true
@@ -8,7 +8,7 @@ function results = code_test(verbose)
 %
 % 设计:
 %   只跑与最近 commit 直接相关的 11 个测试, 总耗时 < 3 分钟.
-%   想跑全部 29+ 测试请用 run_all_tests().
+%   想跑全部 30 个测试请用 run_all_tests().
 %
 % 覆盖矩阵:
 %   Task 0 (pipeline 模式开关):
@@ -71,7 +71,7 @@ results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), 
 
 if verbose
     fprintf('\n========================================\n');
-    fprintf('  code_test — Task 0 / 1A / 1B (%d tests)\n', n);
+    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 (%d tests)\n', n);
     fprintf('========================================\n\n');
 end
 

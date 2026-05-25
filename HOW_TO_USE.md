@@ -24,7 +24,11 @@ final = run_end_to_end_demo();
 
 - **做了什么**：注入 θ_x=0.1 mrad，对 A2 模式跑 7 个 z × 10 帧 × 1 round 仿真+拟合+反算
 - **结果在哪**：`output/e2e_demo/<时间戳>/`
-- **怎么看**：先打开 `report.md` 看摘要，再翻 `per_pattern_A2/uz_vz.png` 看直线拟合
+- **怎么看**：
+  - `report_ch.md` (中文叙述报告，含每 z 点详情 + 图表说明 + 不确定度预算)
+  - `summary.json` / `summary_ch.json` (机器可读，英/中)
+  - `per_pattern_A2/uz_vz.png` 看直线拟合
+  - `per_pattern_A2/report_ch.md` 看 A2 单 pattern 详细报告
 
 ### 命令 2：跑 9 个 patterns (约 5-15 分钟，看机器性能)
 
@@ -34,7 +38,8 @@ final = run_end_to_end_demo('output', struct( ...
 ```
 
 - 输出在 `output/e2e_demo/<时间戳>/per_pattern_<name>/`
-- 顶层 `report.md` 含 9 patterns 对比 + per-pattern QC 诊断
+- 顶层 `report_ch.md` + `summary.json` / `summary_ch.json` 含 9 patterns 对比 + per-pattern QC 诊断
+- 顶层 `summary_table.csv` / `summary_table.md` 是简化的数据表 (兼容历史)
 
 ### 命令 3：质心算法不确定度分析 (per-z σ_centroid + N_required)
 
@@ -200,12 +205,32 @@ cfg.z_nominal_mm = -0.5:0.25:0.5;
 
 ### 顶层输出 (output/e2e_demo/`<ts>`/)
 
+**数据文件** (Task 1C/1D 新增):
+
+| 文件 | 内容 |
+|---|---|
+| `summary.json` | 英文机器可读: mode / has_truth / algorithm_qc / truth / fit / error / uncertainty / per_pattern. 适合喂 CI/Dashboard |
+| `summary_ch.json` | 中文版, 字段结构同 summary.json, 加 description_ch + 中文 note |
+| `report_ch.md` | 中文叙述报告: 共享真值 + 各 pattern 反算汇总表 + 图表说明 |
+| `summary_table.csv` / `.md` | 简化数据表 (兼容历史) |
+| `final.mat` | 完整 final struct dump |
+
+**图表**:
+
 | 图 | 横轴 | 纵轴 | 怎么看 |
 |---|---|---|---|
 | **`summary_theta_xy.png`** | 9 patterns | θ_x / θ_y (mrad) | 各 pattern 柱顶应贴近红虚线 (truth)；偏离 = 反算 bias |
 | **`summary_theta_err.png`** | 9 patterns | \|Δθ\| (mrad) | 柱越短越好；过高的 pattern 说明该 ROI / 算法不适合 |
 
 ### per-pattern 输出 (per_pattern_`<name>`/)
+
+**数据文件**:
+
+| 文件 | 内容 |
+|---|---|
+| `summary.json` / `summary_ch.json` | 该 pattern 的 truth / fit / error / uncertainty (英 + 中) |
+| `report_ch.md` | 该 pattern 中文详细报告: 概述 / 注入真值 / 算法反算 / 反算误差 / 不确定度预算 / 解读 / **每 z 点质心拟合详情** / **图表说明** / 算法 QC 结论 / 未实现字段清单 |
+| `res.mat` | 完整 res struct dump (含 all_fres / all_zres_last_round / diagnostics) |
 
 #### `uz_vz.png` — 远心度反算的核心图
 

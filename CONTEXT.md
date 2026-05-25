@@ -271,7 +271,7 @@ test/
 │   ├── run_end_to_end_demo.m         端到端 demo (注入 θ_x=0.10, 多 pattern)
 │   └── ... (各种 demo)
 ├── tests/
-│   ├── run_all_tests.m               跑全部 31 个测试
+│   ├── run_all_tests.m               跑全部 30 个测试
 │   ├── test_no_inv_usage.m           静态检查 (硬性规则 #8)
 │   ├── sim / fit / integration / e2e/  按层组织
 ├── simulation_uncertainty_test/  独立单帧 (z, N) 扫描模块 (与主流程正交)
