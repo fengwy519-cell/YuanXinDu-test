@@ -21,7 +21,7 @@ function report_path = generate_report(stats_table, all_frame_sets, test_cfg, ou
 % 设计:
 %   - 报告基于 stats_table 中 N = max(N_frames_list) 的行作为 s_u 最佳估计
 %   - 单帧 std s_u 的相对估计误差 ≈ 1/√(2N-2), N=100 时 ≈ 7%
-%   - V0–V3 阈值硬编码, 与 PROJECT_BACKGROUND §10 一致, 不可被 cfg 覆盖
+%   - V0–V3 阈值硬编码, 与 CONTEXT.md V0-V3 验收级别 一致, 不可被 cfg 覆盖
 %   - 整体 verdict 用 "PASS @ N_frame ≥ N_max_required for z ∈ [z_lo, z_hi]" 表达
 
     criterion = test_cfg.criterion_sigma_mean_pix;
@@ -136,12 +136,12 @@ function report_path = generate_report(stats_table, all_frame_sets, test_cfg, ou
 
     % ===== C. V0–V3 验收 =====
     fprintf(fid, '## C. V0–V3 验收级别符合性 (中心精度)\n\n');
-    fprintf(fid, '基于 PROJECT_BACKGROUND §10. 误差用 max(rms_error_u, rms_error_v) @ N_max.\n\n');
+    fprintf(fid, '基于 CONTEXT.md V0-V3 验收级别. 误差用 max(rms_error_u, rms_error_v) @ N_max.\n\n');
 
     fprintf(fid, '| 级别 | 适用 z | 误差上限 | 实测 (max u/v) | QC pass | 结论 |\n');
     fprintf(fid, '|---|---|---:|---:|---:|---|\n');
 
-    % V 级阈值表 (硬编码, 来自 PROJECT_BACKGROUND §10)
+    % V 级阈值表 (硬编码, 来自 CONTEXT.md V0-V3 验收级别)
     V_levels = struct( ...
         'name',  {'V0', 'V1', 'V2', 'V3'}, ...
         'z_min', { 0,    0,    0.5,  1.5}, ...      % |z| 触发该级所需的最小值

@@ -312,7 +312,7 @@ run_uncertainty_test(override);
 ### 报告 — `report.md`（4 节自动判定）
 - **A. 5.1.5 准入判据 @ z=0**：单帧 s_u 基线 + 折算到 N=10/30/50/100 的 σ_mean + PASS/FAIL。
 - **B. 每 z N_required(z) 表**：列出 s_u(z) 与所需最小帧数；若某些 z 需要超过 100 帧，自动给出"建议缩减 z 范围"提示。
-- **C. V0–V3 验收级别符合性**：基于 PROJECT_BACKGROUND §10，逐级 PASS/FAIL。
+- **C. V0–V3 验收级别符合性**：基于 V0-V3 验收口径 (见根目录 CONTEXT.md)，逐级 PASS/FAIL。
 - **D. OVERALL**：综合判定 `PASS @ N_frame ≥ N_max_required for z ∈ [z_lo, z_hi]` 或 `FAIL / 受限`。
 
 ---

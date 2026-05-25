@@ -1,0 +1,541 @@
+# 交接清单 (HANDOFF)
+
+> 同事接手用. 先读 [CONTEXT.md](./CONTEXT.md) 理解项目背景, 再读本文件理解下一步该做什么.
+> 操作 demo 见 [HOW_TO_USE.md](./HOW_TO_USE.md).
+
+---
+
+## 1. 快速上手 (10 分钟)
+
+### 1.1 拉代码
+
+```bash
+git clone <repo>
+cd test
+git checkout claude/admiring-fermi-b0oon   # 当前开发分支
+```
+
+### 1.2 跑测试 (验证环境)
+
+MATLAB R2020a+ 打开, `cd` 到项目根目录:
+
+```matlab
+code_test()       % 跑 Task 0/1/2 相关 11 个测试 + 关键回归, < 3 分钟
+```
+
+期望末尾 `11 passed, 0 failed`。如果环境正常，可以接着跑完整端到端：
+
+```matlab
+run_end_to_end_demo()   % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
+                        % 输出在 output/e2e_demo/<时间戳>/
+```
+
+查看 `output/e2e_demo/<ts>/per_pattern_A2/report_ch.md` 是最直观的入口 — 里面有"每 z 点拟合详情"、"图表说明"、"不确定度预算"和"未实现字段清单"。
+
+### 1.3 阅读顺序
+
+1. [CONTEXT.md §1-§3](./CONTEXT.md) — 项目目标 / 硬件 / 公式
+2. [CONTEXT.md §4-§5](./CONTEXT.md) — 数据流 + 当前 legacy 算法路径
+3. [CONTEXT.md §6](./CONTEXT.md) — 改造方向
+4. [CONTEXT.md §8](./CONTEXT.md) — **关键架构原则 (必看)**
+5. 本文件 §3 起 — 当前进度 + 下一步 Task
+
+### 1.4 静态检查（开发前必看）
+
+```matlab
+test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
+```
+
+---
+
+## 2. 当前进度速览
+
+| Task | 状态 | 关键 commit | 说明 |
+|---|---|---|---|
+| 0 | ✅ | `6693d30` | cfg 模式开关 + 二次校验 |
+| 1A | ✅ | `972bfba`, `b13c46a` | 单帧 truth/error/sigma alias |
+| 1B | ✅ | `e48c932`, `3680b33`, `10bb72e` | per_zpoint / per_feature_round truth 聚合 |
+| 1C | ✅ | `cf719b8` | `summary.json` + 报告口径 |
+| 1D | ✅ | `80d03fc`, `aa682e5` | 中文报告 + per-z 表 + 图表说明 |
+| 2  | ✅ | `a7a658f`, `3bab469` | 模板渲染 + PSF + NCC 粗定位 (shadow 基础设施) |
+| **3** | **⏳ 待做** | — | **template centroid fit + shadow mode 接入** |
+| 4 | ⏳ | — | 协方差 / sigma_used / LUT stub |
+| 5 | ⏳ | — | Nominal Monte Carlo + coverage calibration |
+| 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
+| 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
+
+**已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。
+
+---
+
+## 3. 关键开发原则 (开始动手前必读)
+
+完整原则见 [CONTEXT.md §8](./CONTEXT.md)，这里只列**最容易踩坑的几条**：
+
+### 3.1 不破坏 legacy
+
+```matlab
+cfg.estimator_mode = 'legacy'   % 默认值, 必须保持现有数值结果不变
+```
+
+任何新代码默认不参与 legacy 路径，由 `cfg.estimator_mode = 'template_shadow' / 'template_primary'` 显式启用。
+
+### 3.2 alias-only 字段策略
+
+新增字段时**不要**重命名 / 删除旧字段，只**添加**派生字段（见 [CONTEXT.md §8.2](./CONTEXT.md) 映射表）。这样所有现有 demo / test 零侵入。
+
+### 3.3 struct array 字段一致性
+
+`per_zpoint` 的输入是 N×1 struct array。**任何 fit / 聚合分支都必须返回同一组字段**：
+- 加新字段时，同步更新 `fill_zres_defaults` / `fill_fres_defaults`
+- 加新字段时，同步在 fit 失败路径 (QC fail / 兜底) 也填上 NaN/false 默认值
+- 检查 struct concat 是否还能跑通：`[arr, new_item]` 在字段集不一致时会 silently 错位
+
+### 3.4 isfield 兜底
+
+`per_zpoint` / `per_feature_round` 接收的 frame_results / zres 可能来自手工构造的测试代码，**不能假设新字段存在**。一律：
+
+```matlab
+if isfield(fr, 'has_truth') && fr.has_truth
+    % 新逻辑
+end
+```
+
+### 3.5 inverse-crime 防护
+
+模板渲染（`render_template_patch`, aa=4 + conv2）与仿真器（`simulate_feature_patch`, oversample=10 + imgaussfilt）**故意不一样**。Task 5/6 引入 stress 仿真后还会进一步加 PSF / 几何扰动。Task 3 写 fit 时不要"作弊"调用仿真器内部函数。
+
+### 3.6 禁 `inv()`
+
+硬性规则。`test_no_inv_usage` 会扫全项目，违规自动 fail。用 `\` / QR / Cholesky。
+
+---
+
+## 4. Task 3: template centroid fit + shadow mode 接入
+
+### 4.1 目标
+
+实现 **PSF-aware template forward model fit**，并以 **shadow mode** 并行输出，**不替代** legacy 主结果。这一步是模板算法核心，但应用受限：只估中心 + 振幅 + 一阶背景，**不**自由估计 PSF 参数。
+
+### 4.2 数学模型 (variable projection)
+
+观测模型：
+
+```
+I_i = b_0 + b_u·Δu_i + b_v·Δv_i  -  a·T_i(u_c, v_c)  +  ε_i
+```
+
+参数:
+
+| 类型 | 参数 |
+|---|---|
+| 非线性 | `u_c`, `v_c` (中心) |
+| 线性 nuisance | `b_0` (背景常数), `b_u` (背景 u 倾斜), `b_v` (背景 v 倾斜), `a` (暗特征振幅) |
+
+**Variable projection**:
+
+1. 对固定 `(u_c, v_c)`, 模板 `T(u_c, v_c)` 由 `render_template_patch` 给出（PSF 固定 / 查 `compute_psf_sigma(z, cfg)`）
+2. 设计矩阵 `A(θ) = [1, Δu, Δv, -T(θ)]`, 解线性参数 `α = R \ (Q' * I_w)` (QR, 禁 inv)
+3. 把 `α(θ)` 代回, 仅对 `θ = (u_c, v_c)` 做非线性优化（`lsqnonlin`）
+4. 初值用 NCC（Task 2 已实现）
+
+### 4.3 自由度控制
+
+Task 3 阶段 **PSF 固定**, 由 `compute_psf_sigma(z_mm, cfg)` 查表给出。不允许：
+- 估计 `sigma_x / sigma_y / phi`（PSF 椭圆性）
+- 估计 `scale`
+- 二阶背景
+
+理由：小 pattern (A3/A4/B) 在大离焦下信息有限，自由参数过多会让中心不可辨识。Task 5/6 引入 model mismatch 后再扩自由度。
+
+### 4.4 新增文件清单
+
+```
+src/fit/
+  fit_template_center.m            主入口
+  fit_template_center_A.m          A 类专用 (concentric)
+  fit_template_center_B.m          B 类专用 (crosshair)
+  solve_linear_nuisance_qr.m       variable projection 内层 QR 求解
+  template_objective_center_only.m lsqnonlin 残差函数 (中心 2 参数)
+
+tests/fit/
+  test_fit_template_center.m       A2/B3 在 z=0 + 噪声下精度 < 0.02 pix
+                                   A2 在 z=±1.5 下不崩溃且优于 NCC 初值
+```
+
+### 4.5 Shadow mode 接入
+
+在 `run_pattern_telecentricity.m` 加分支：
+
+```matlab
+if strcmp(cfg.estimator_mode, 'template_shadow') || strcmp(cfg.estimator_mode, 'template_primary')
+    template_result = fit_template_center(patch.I_DN, ..., feature_spec, cfg, z);
+    fr.diagnostics.template = template_result;   % 放进 diagnostics, 不替代主结果
+end
+```
+
+`template_primary` 模式还需要白名单（`cfg.template_primary_patterns`）判断是否替代主结果——但 Task 3 阶段**只做 shadow**，不做 primary 替代。Primary 替代留到 Task 4 完成 σ_used 升级后再开。
+
+### 4.6 退出条件 (acceptance criteria)
+
+```matlab
+% Nominal 仿真 (与 simulator 共用 PSF 模型, 同模型仿真)
+z = 0,    σ_noise = 20 DN  :  template fit 中心误差 < 0.01 pix
+z = ±0.5,                    :  误差 < 0.03 pix
+z = ±1.5,                    :  不崩溃, 误差 < 0.5 pix (合理放大)
+
+% A1-A4 + B1-B5 全 pattern 都过
+% template_shadow 模式下 legacy 主结果数值不变 (verify via test_run_pattern_telecentricity)
+```
+
+### 4.7 关键文件依赖 (Task 3 时必读)
+
+- `src/fit/render_template_patch.m` (Task 2 入口, 已实现)
+- `src/fit/ncc_initial_center.m` (Task 2 NCC, 已实现)
+- `src/simulation/compute_psf_sigma.m` (PSF σ 查询)
+- `src/fit/fit_concentric_center.m` (作为对比标准, 不修改)
+- `src/integration/add_fit_alias_fields.m` (Task 1A, 看 sigma_used 字段约定)
+
+### 4.8 测试设计建议
+
+测试至少覆盖：
+- **正向**: nominal 仿真下 A2/A3/A4/B3 中心精度
+- **NCC 初值消融**: 给 fit_template_center 喂"恶意偏差"的初值, 看能否恢复
+- **shadow mode 不破坏 legacy**: `cfg.estimator_mode='template_shadow'` 跑一次 e2e, 断言 `res.theta_x_recovered_mrad` 与 legacy 完全一致 (bit-exact)
+- **大离焦不崩溃**: z=±1.5 下不要 error, 即使精度差也输出诊断
+
+---
+
+## 5. Task 4: 协方差 / sigma_used / LUT stub
+
+### 5.1 目标
+
+让 template estimator 输出**完整不确定度分量**, 形成 conservative `sigma_used`。开放 `cfg.estimator_mode='template_primary'` + 白名单。
+
+### 5.2 主要内容
+
+**Jacobian + 协方差** (Schur complement):
+
+```
+I = J' W J  (Fisher information)
+
+中心有效信息量:
+I_c|η = I_cc - I_cη · I_ηη^-1 · I_ηc
+
+中心协方差:
+Σ_c = I_c|η^-1
+```
+
+实现：QR 分解, 不显式 inv(), 病态时输出 `low_observability` 标志。
+
+**LUT stub**: `lookup_template_uncertainty_lut(pattern, z, cfg)` 在 Task 4 阶段返回默认值（`κ=1`, `σ_mc_floor / σ_model = cfg 默认`）, Task 5/6 才把真实 LUT 写入 `template_uncertainty_lut.mat`。
+
+**sigma_used 公式**:
+
+```
+sigma_used_u = max(κ_u · σ_fit_u,  σ_mc_floor_u,  σ_model_u,  σ_floor)
+```
+
+`fit_template_center` 输出的 `sigma_center_u_pix` 直接用 `sigma_used_u`（不再是 raw Hessian）。原始分量保存在 diagnostics。
+
+**白名单 primary 模式**:
+
+```matlab
+cfg.estimator_mode = 'template_primary'
+cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 仍用 legacy
+```
+
+只有白名单 pattern 用 template 结果替代 legacy 主结果。**A1/A2 默认不替换**（legacy edge-based 算法在 A1/A2 上已经很好）。
+
+### 5.3 退出条件
+
+- 每个单帧结果都能输出 `sigma_fit / sigma_crlb / sigma_mc_floor / sigma_model / κ / sigma_used` 完整分量
+- `cfg.estimator_mode='template_primary'` + 白名单 `{'A3'}` 时, 只有 A3 主结果来自模板, 其他 pattern 完全不变
+- 人为加大 `cfg.default_sigma_model` 后, `sigma_used` 跟着放大（保守性）
+
+---
+
+## 6. Task 5: Nominal Monte Carlo + coverage calibration
+
+### 6.1 目标
+
+**验证 nominal (同模型仿真) 下** template estimator 的随机误差、coverage、κ inflation factor。**这是确认算法实现和不确定度计算正确性的第一关**。如果 nominal coverage 都不达标，不要进 Task 6 stress。
+
+### 6.2 最小仿真矩阵 (第一版)
+
+```
+pattern: A3, A4, B3       (覆盖大/中/小 + A/B 两类)
+z:       -1.5, -0.5, 0, +0.5, +1.5 mm
+noise:   0, 10, 20 DN
+phase:   0.25, 0.50, 0.75 (亚像素偏移)
+seeds:   100
+
+约 100 × 3 × 5 × 3 × 3 = 13,500 次单帧拟合
+```
+
+第二版再扩展到全 9 pattern + 更多 z + seeds ≥ 500。
+
+### 6.3 Coverage 统计
+
+每个 (pattern, z, condition) 计算:
+
+```
+e_u = u_fit - u_true            (per-frame errors)
+r_u = e_u / sigma_used_u        (standardized residuals)
+
+coverage_1sigma_u = P(|r_u| < 1)    ~ 68.3% 理想
+coverage_2sigma_u = P(|r_u| < 2)    ~ 95.4% 理想
+
+二维 Mahalanobis:
+d² = e' Σ^-1 e   ~ χ²_2 分布
+coverage_95_ellipse = P(d² < 5.991)  ~ 95% 理想
+
+κ_u = max(1, sqrt(E[r_u²]))   (inflation factor)
+```
+
+工程允许范围:
+```
+coverage_1sigma  ∈ [0.63, 0.75]
+coverage_2sigma  ∈ [0.93, 0.98]
+```
+
+### 6.4 LUT 输出
+
+```
+template_uncertainty_lut.mat
+  fields: pattern, z_bin, κ_u, κ_v, σ_mc_floor_u/v_pix,
+          nominal_bias_u/v_pix, nominal_rmse_u/v_pix, nominal_acceptance_class
+```
+
+`cfg.template_uncertainty_mode='lut'` 切换到查 LUT.
+
+### 6.5 退出条件
+
+- `nominal_uncertainty_results.csv` 生成
+- `template_uncertainty_lut.mat` 生成
+- A3/A4/B3 在 z ∈ {-0.5, 0, +0.5} 的 coverage 都在工程允许范围
+- nominal coverage 不达标时**不要进 Task 6**, 回 Task 3/4 检查渲染 / 优化 / Jacobian
+
+---
+
+## 7. Task 6: Stress 仿真 + sigma_model + pattern/z acceptance
+
+### 7.1 目标
+
+引入 **PSF / 背景 / 几何**三类扰动, 估算 `σ_model`（模型失配 bias 上限）, 输出 pattern × z acceptance 表（Pass / LowWeight / Reject）。
+
+### 7.2 第一版扰动 (三类)
+
+```
+PSF mismatch:
+  σ scale     : 0.85, 1.15
+  椭圆 ratio  : 1.15
+  椭圆角度    : 0, 45, 90 deg
+
+Background mismatch:
+  linear tilt
+  quadratic background
+
+Geometry mismatch:
+  A pattern radii ±1%
+  B pattern linewidth / gap ±5%
+```
+
+第二版再加：asymmetric PSF tail、measured PSF、edge rounding、dust、PRNU、bad pixels、saturation。
+
+### 7.3 sigma_model 估计
+
+```
+σ_model_u(pattern, z) = max_abs_bias_u  across stress conditions
+```
+
+用 max_abs_bias 比 std 更保守，适合当前阶段。
+
+### 7.4 Pattern × z acceptance 表
+
+每个 (pattern, z) 三分类:
+
+| 类 | 条件 |
+|---|---|
+| **Pass** | coverage 合格 + bias 小 + σ_used 小 + model_spread 小 + fail_rate 低 |
+| **LowWeight** | coverage 基本合格但偏保守, σ_model 较大但可量化 |
+| **Reject** | coverage 严重不足 / bias 系统性 / σ_model 过大 / Fisher 病态 |
+
+输出 `pattern_z_acceptance.csv` 含 coverage_1sigma_u/v, bias_u/v, sigma_used, sigma_model, zero_slope_bias, acceptance_class, reason。
+
+### 7.5 退出条件
+
+- `sigma_model` 不全为 0
+- stress 下 `sigma_used` 比 nominal 更保守
+- A4/B 小 pattern 在大离焦处被 LowWeight / Reject (不应盲目 Pass)
+- 高风险 pattern × z 不会"伪精确"
+
+---
+
+## 8. Task 7: 受控 WLS 接入 + zero-slope sweep + 报告完善
+
+### 8.1 WLS 接入规则
+
+```matlab
+cfg.use_pattern_z_acceptance = true   % 启用 acceptance gate
+```
+
+| acceptance_class | WLS 处理 |
+|---|---|
+| Pass | 正常进入 WLS |
+| LowWeight | 进入, 但 `sigma_wls *= cfg.lowweight_sigma_multiplier` |
+| Reject | **不进入 WLS** |
+
+### 8.2 Zero-Telecentricity Bias Sweep
+
+构造 `θ_truth = 0` 的 sweep, 看算法是否伪造出斜率:
+
+```
+abs(theta_fake_x) < 0.005 mrad  (nominal)
+abs(theta_fake_x) < 0.010 mrad  (stress accepted)
+```
+
+`run_zero_telecentric_bias_sweep.m` 输出 `zero_slope_qc_pass`。
+
+### 8.3 报告系统完善
+
+- 仿真模式首页明确 **"Algorithm QC"**（已经做了一半，Task 1C 已切换文案）
+- 实测模式首页 **"Measurement Verdict"** + 不显示 truth/error
+- 加 pattern × z heatmap 图
+- coverage summary 图
+- 不确定度预算图升级（含 model 分量）
+
+### 8.4 退出条件
+
+```
+1. legacy mode 输出与 Task 0 之前完全一致
+2. template_shadow 不影响 WLS
+3. template_primary + acceptance: Reject 不进 WLS, LowWeight 降权
+4. zero-slope sweep accepted 集合误差全部 < 0.010 mrad
+5. 仿真报告强调 algorithm QC, 实测报告强调 measurement verdict
+```
+
+---
+
+## 9. 测试运行手册
+
+### 9.1 快速验证 (推荐每个 commit 后跑)
+
+```matlab
+code_test()       % 跑 Task 0-2 相关 11 个测试 + 关键回归
+```
+
+### 9.2 全量测试
+
+```matlab
+run_all_tests()   % 全部 31 个测试, ~5-10 分钟
+```
+
+### 9.3 静态检查
+
+```matlab
+test_no_inv_usage()   % 项目内禁 inv() 的强制扫描
+```
+
+### 9.4 端到端
+
+```matlab
+run_end_to_end_demo()   % 注入 θ_x=0.10, A2 全流程
+```
+
+输出: `output/e2e_demo/<时间戳>/`
+- `summary.json` / `summary_ch.json` — 机器可读 (英/中)
+- `report_ch.md` — 中文叙述报告（含 per-z 表 + 图表说明 + 未实现字段清单）
+- `per_pattern_A2/` — 单 pattern 详细图 + 报告
+
+---
+
+## 10. 已知坑
+
+### 10.1 B3 在 N_frame=5 下偶发 fail (flaky test)
+
+`test_run_pattern_telecentricity` 的 T2 (B3 反算) 在 z=±1.5 mm + 5 帧/z 时偶发 `too_few_zpoints:1`。**预存在问题，与 Task 0-2 无关**。
+
+根因：B3 是单线 50μm 十字，在 PSF σ ≈ 20 pix (z=±1.5) 时线条完全糊掉，5 帧拟合可能全部 QC fail → `per_zpoint` 走 `too_few_frames_qc` 路径 → z 点丢失。
+
+**计划**：Task 5/6 的 pattern × z acceptance table 会量化"哪些 (pattern, z) 应被 Reject"。届时该 z 点会被 acceptance 表自动排除，test 不再 flaky。
+
+**临时绕开**：`test_run_pattern_telecentricity.m:41` 把 `N_frame: 5` 改成 `N_frame: 10`。
+
+### 10.2 normxcorr2 依赖 Image Processing Toolbox
+
+`ncc_initial_center` 用 `normxcorr2`。IPT 是项目已要求的依赖。
+
+### 10.3 jsonencode NaN 处理需要 R2020a+
+
+`write_summary_json` 依赖 `jsonencode` 把 NaN 序列化为 `null`。R2020a+ 原生支持。R2017a-R2019b 可能输出 `"NaN"` (非法 JSON)，届时需要在 `write_summary_json.m` 加 `nan_to_null` 预处理 (代码注释里有提示)。
+
+### 10.4 当前 commit 列表
+
+| 顺序 | Commit | 标题 |
+|---:|---|---|
+| 1 | `6693d30` | Task 0: pipeline 模式开关 + 二次校验 |
+| 2 | `972bfba` | Task 1A: truth 注入 + 单帧 fit/QC alias 三件套 |
+| 3 | `b13c46a` | Task 1A fix: all_frame_results 跨 z 累积改用原生 concat |
+| 4 | `e48c932` | Task 1B: per_zpoint / per_feature_round truth 聚合 + alias |
+| 5 | `3680b33` | Task 1B fix: 修正 test_zres_fres_truth T4 NaN-drop 数据 |
+| 6 | `10bb72e` | Task 1B fix: T16 找首个 qc_pass zres; 新增根目录 code_test.m |
+| 7 | `cf719b8` | Task 1C: write_summary_json + 报告口径最小调整 + e2e wiring |
+| 8 | `80d03fc` | Task 1D: 中文 summary_ch.json + report_ch.md |
+| 9 | `aa682e5` | Task 1D enhance: per-z 详情 + 图表说明 + 未实现字段清单 |
+| 10 | `a7a658f` | Task 2: 模板渲染 + PSF 卷积 + NCC 粗定位 (shadow 基础设施) |
+| 11 | `3bab469` | Task 2 fix: 修正 test_template_rendering T5 B1 双线几何 |
+
+---
+
+## 11. AI 协作模板 (推荐给后续接手者用)
+
+如果你用 AI 协作开发 (Claude Code 等), 推荐每次任务用这个模板:
+
+```text
+你是 MATLAB 算法工程师。请完成 Task X。
+
+项目背景:
+  当前项目用于远心度仿真/测量。A1/A2 旧 edge-based 算法可用,
+  A3/A4/B 类离焦后失败。引入 PSF-aware template estimator,
+  但 cfg.estimator_mode='legacy' 默认行为必须不变。详见 CONTEXT.md.
+
+本次目标:
+  [粘贴 HANDOFF.md 中 Task X 的目标 + 退出条件]
+
+允许修改:
+  [列出允许的目录]
+
+允许新增:
+  [列出允许的新文件]
+
+禁止事项:
+  1. 不要改 cfg.estimator_mode='legacy' 下的旧结果 (含 bit-exact 数值)
+  2. 不要删除/重命名旧字段 (alias-only 策略, 见 CONTEXT.md §8.2)
+  3. 不要使用 inv() (硬性规则, test_no_inv_usage 会扫)
+  4. 不要接入 WLS, 除非本 Task 明确要求 (Task 7 之前都不接)
+  5. 不要做超出本 Task 范围的大重构
+  6. 不要把仿真 algorithm QC 写成实测 final verdict (语义分离, 见 CONTEXT.md §6)
+
+实现要求:
+  1. 所有新增字段向后兼容, struct array 字段集一致 (CONTEXT.md §8.4)
+  2. 缺 truth 时 has_truth=false, truth/error 字段 NaN (不报错, isfield 兜底)
+  3. 所有新函数有输入检查 + 失败保护
+  4. diagnostics 保留中间量
+  5. 给出修改摘要 + 本地测试命令 + 预期输出 + 失败排查方向
+
+完成后请同步更新 CONTEXT.md §7 (当前完成情况) 和 HANDOFF.md §2 (当前进度速览).
+```
+
+---
+
+## 12. 联系 / 提问
+
+读完上述文档仍有不清楚的：
+
+- 算法原理：看 `修改方案` 文档（在你本地，未提交仓库）+ CONTEXT.md §5–§6
+- 代码细节：看对应文件头注释（每个文件都有详细中文注释）
+- 测试设计：看 `tests/integration/test_*.m` 模板（很短，3-5 分钟就能看完一个）
+- Demo 使用：看 [HOW_TO_USE.md](./HOW_TO_USE.md)
+
+**就一句话**：先跑 `code_test()` 验证环境 → 再跑 `run_end_to_end_demo()` 看输出 → 再读 CONTEXT.md → 然后开 Task 3。
