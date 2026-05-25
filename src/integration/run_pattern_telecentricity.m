@@ -340,6 +340,17 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     end
 
     res.elapsed_s = toc(t_start);
+
+    % Task 1C: 当 viz_dir 已设, 同时写一份 per-pattern summary.json
+    % (与现有 PNG/CSV 输出位置一致, 供报告/CI 消费)
+    if ~isempty(opts.viz_dir)
+        try
+            write_summary_json(res, fullfile(opts.viz_dir, 'summary.json'), cfg);
+        catch err
+            warning('run_pattern_telecentricity:summary_json_write', ...
+                'summary.json write failed: %s', err.message);
+        end
+    end
 end
 
 

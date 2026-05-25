@@ -7,8 +7,8 @@ function results = code_test(verbose)
 %   results = code_test();
 %
 % 设计:
-%   只跑与最近 commit 直接相关的 7 个测试, 总耗时 < 1 分钟.
-%   想跑全部 25+ 测试请用 run_all_tests().
+%   只跑与最近 commit 直接相关的 8 个测试, 总耗时 < 1.5 分钟.
+%   想跑全部 26+ 测试请用 run_all_tests().
 %
 % 覆盖矩阵:
 %   Task 0 (pipeline 模式开关):
@@ -18,6 +18,8 @@ function results = code_test(verbose)
 %     - test_frame_alias_truth         16 sub-test
 %   Task 1B (per_zpoint/per_feature_round truth 聚合):
 %     - test_zres_fres_truth           16 sub-test
+%   Task 1C (summary.json + 报告 alias):
+%     - test_summary_json              9 sub-test
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -50,6 +52,7 @@ test_names = { ...
     'test_validate_pipeline_config', ...    % Task 0: pipeline 模式二次校验
     'test_frame_alias_truth', ...           % Task 1A: helper 三件套 + 集成
     'test_zres_fres_truth', ...             % Task 1B: per_zpoint/per_feature_round
+    'test_summary_json', ...                % Task 1C: summary.json + 报告 alias
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
     'test_combine_verdict', ...             % 回归: 旧 verdict 不变

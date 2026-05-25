@@ -137,9 +137,16 @@ function final = run_end_to_end_demo(output_dir_base, opts)
         save(fullfile(pat_dir, 'res.mat'), 'res');
 
         if res.qc_pass
-            fprintf('  → θ_x=%.4f, θ_y=%.4f mrad   verdict=%s   (%.1fs)\n', ...
+            % Task 1C: simulation 模式下展示语义改为 "algorithm QC" (verdict 字段
+            % 值保留, 仅 console 标签不同). measurement 模式保留 "verdict".
+            if strcmp(cfg.report_mode, 'simulation')
+                verdict_label = 'algorithm_qc';
+            else
+                verdict_label = 'verdict';
+            end
+            fprintf('  → θ_x=%.4f, θ_y=%.4f mrad   %s=%s   (%.1fs)\n', ...
                 res.theta_x_recovered_mrad, res.theta_y_recovered_mrad, ...
-                res.verdict_str, res.elapsed_s);
+                verdict_label, res.verdict_str, res.elapsed_s);
         else
             fprintf('  → QC FAIL: %s   (%.1fs)\n', res.qc_reason, res.elapsed_s);
         end
@@ -154,6 +161,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
     final.truth             = opts.truth;
     final.summary_csv_path  = fullfile(output_dir, 'summary_table.csv');
     final.summary_md_path   = fullfile(output_dir, 'summary_table.md');
+    final.summary_json_path = fullfile(output_dir, 'summary.json');
     final.output_dir        = output_dir;
 
     % 兼容历史: 单 pattern 时, 同步原 v0.1.1 字段 (final_verdict_str)
@@ -165,7 +173,16 @@ function final = run_end_to_end_demo(output_dir_base, opts)
 
     save(fullfile(output_dir, 'final.mat'), 'final');
 
+    % Task 1C: 写 run-root summary.json (含所有 pattern 的 truth/fit/error)
+    try
+        write_summary_json(results, final.summary_json_path, cfg);
+    catch err
+        warning('run_end_to_end_demo:summary_json_write', ...
+            'summary.json write failed: %s', err.message);
+    end
+
     fprintf('\nAll patterns done. Outputs in %s\n', output_dir);
-    fprintf('  summary.csv : %s\n', final.summary_csv_path);
-    fprintf('  summary.md  : %s\n', final.summary_md_path);
+    fprintf('  summary.csv  : %s\n', final.summary_csv_path);
+    fprintf('  summary.md   : %s\n', final.summary_md_path);
+    fprintf('  summary.json : %s\n', final.summary_json_path);
 end
