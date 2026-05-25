@@ -350,6 +350,13 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             warning('run_pattern_telecentricity:summary_json_write', ...
                 'summary.json write failed: %s', err.message);
         end
+        % Task 1D: 中文报告 (summary_ch.json + report_ch.md)
+        try
+            write_chinese_report(res, opts.viz_dir, cfg);
+        catch err
+            warning('run_pattern_telecentricity:chinese_report_write', ...
+                'chinese report write failed: %s', err.message);
+        end
     end
 end
 

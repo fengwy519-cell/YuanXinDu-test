@@ -181,8 +181,20 @@ function final = run_end_to_end_demo(output_dir_base, opts)
             'summary.json write failed: %s', err.message);
     end
 
+    % Task 1D: 中文报告 (summary_ch.json + report_ch.md, 与 summary.json 同目录)
+    final.summary_ch_json_path = fullfile(output_dir, 'summary_ch.json');
+    final.report_ch_md_path    = fullfile(output_dir, 'report_ch.md');
+    try
+        write_chinese_report(results, output_dir, cfg);
+    catch err
+        warning('run_end_to_end_demo:chinese_report_write', ...
+            'chinese report write failed: %s', err.message);
+    end
+
     fprintf('\nAll patterns done. Outputs in %s\n', output_dir);
-    fprintf('  summary.csv  : %s\n', final.summary_csv_path);
-    fprintf('  summary.md   : %s\n', final.summary_md_path);
-    fprintf('  summary.json : %s\n', final.summary_json_path);
+    fprintf('  summary.csv     : %s\n', final.summary_csv_path);
+    fprintf('  summary.md      : %s\n', final.summary_md_path);
+    fprintf('  summary.json    : %s\n', final.summary_json_path);
+    fprintf('  summary_ch.json : %s\n', final.summary_ch_json_path);
+    fprintf('  report_ch.md    : %s\n', final.report_ch_md_path);
 end
