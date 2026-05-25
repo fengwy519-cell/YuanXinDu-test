@@ -62,10 +62,11 @@ function test_zres_fres_truth(test_output_dir_base)
     assert(~ok3, 'T3: ok_truth should be false');
     assert(strcmp(reason3, 'z_not_diverse'), sprintf('T3: reason %s', reason3));
 
-    % T4: NaN 自动删除
+    % T4: NaN 自动删除. 设计: 剩余 4 点 (z=-1,0,1,2; u=10,20,30,40) 真实斜率=10.
+    %      NaN 位置 3 (z=NaN, u=任意) 删除后不影响拟合.
     z4 = [-1.0; 0; NaN; 1.0; 2.0];
-    u4 = [10;  20;  30; 40;  50];   % 含位置 3 但被 NaN-z 删掉
-    v4 = [10;  20;  30; 40;  50];
+    u4 = [10;  20;  999; 30; 40];   % 位置 3 是 999, 但因 z=NaN 被丢弃
+    v4 = [10;  20;  999; 30; 40];
     [kxe4, ~, ok4, ~] = fit_truth_slope_equal_weight(z4, u4, v4, cfg);
     assert(ok4, 'T4: should succeed after NaN drop');
     assert(abs(kxe4 - 10) < 1e-10, sprintf('T4: kx %.3g, expect 10', kxe4));
