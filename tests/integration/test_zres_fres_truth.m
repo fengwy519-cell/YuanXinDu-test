@@ -214,9 +214,21 @@ function test_zres_fres_truth(test_output_dir_base)
 
     res = run_pattern_telecentricity('A2', fuv, truth, cfg, short_opts);
     assert(~isempty(res.all_zres_last_round), 'T16: all_zres_last_round empty');
-    z1 = res.all_zres_last_round(1);
+
+    % 找首个 qc_pass 的 zres (避免 z=-1.5 时 A2 偶发 <3 帧通过 → per_zpoint 走 fail).
+    % 至少应有 z=0 这样的中央 z 通过.
+    z1 = [];
+    z1_found = false;
+    for ii = 1:numel(res.all_zres_last_round)
+        if res.all_zres_last_round(ii).qc_pass
+            z1 = res.all_zres_last_round(ii);
+            z1_found = true;
+            break;
+        end
+    end
+    assert(z1_found, 'T16: no qc_pass zres found in short A2 run (unexpected)');
     assert(isfield(z1, 'has_truth'), 'T16: zres missing has_truth');
-    assert(z1.has_truth, 'T16: zres has_truth should be true in simulation');
+    assert(z1.has_truth, 'T16: passing zres has_truth should be true in simulation');
     assert(isfinite(z1.u_true_pix), 'T16: u_true_pix should be finite');
 
     assert(~isempty(res.all_fres), 'T16: all_fres empty');
