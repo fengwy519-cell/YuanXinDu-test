@@ -51,15 +51,25 @@ function test_chinese_report(test_output_dir_base)
     assert(contains(md1, '远心度仿真算法报告'), 'T3: missing main title');
     assert(contains(md1, 'Pattern A2'), 'T3: missing pattern name');
 
-    %% T4: report_ch.md 含 4 个关键数据段
-    assert(contains(md1, '## 1. 概述'), 'T4: missing 概述 section');
-    assert(contains(md1, '## 2. 注入真值'), 'T4: missing 真值 section');
-    assert(contains(md1, '## 3. 算法反算'), 'T4: missing 反算 section');
-    assert(contains(md1, '## 4. 反算误差'), 'T4: missing 误差 section');
-    assert(contains(md1, '## 5. 不确定度预算'), 'T4: missing 不确定度 section');
-    assert(contains(md1, '## 6. 解读'), 'T4: missing 解读 section');
+    %% T4: report_ch.md 含关键数据段 (新章节命名去掉数字编号)
+    assert(contains(md1, '## 概述'), 'T4: missing 概述 section');
+    assert(contains(md1, '## 注入真值'), 'T4: missing 真值 section');
+    assert(contains(md1, '## 算法反算'), 'T4: missing 反算 section');
+    assert(contains(md1, '## 反算误差'), 'T4: missing 误差 section');
+    assert(contains(md1, '## 不确定度预算'), 'T4: missing 不确定度 section');
+    assert(contains(md1, '## 解读'), 'T4: missing 解读 section');
+    % 新增 (Task 1D enhancement):
+    assert(contains(md1, '## 每 z 点质心拟合详情'), 'T4: missing per-z table section');
+    assert(contains(md1, '## 图表说明'), 'T4: missing 图表说明 section');
+    assert(contains(md1, '## 算法 QC 结论'), 'T4: missing QC 结论 section');
+    assert(contains(md1, '## 未实现字段清单'), 'T4: missing pending tasks section');
     % 数值检查: θ_x_fit = 0.0995 应出现
     assert(contains(md1, '0.0995'), 'T4: theta_x_fit value missing');
+    % 待 Task 标注
+    assert(contains(md1, '待 Task 6') || contains(md1, '**Task 6**'), ...
+        'T4: missing 待 Task 6 marker');
+    assert(contains(md1, '待 Task 7') || contains(md1, '**Task 7**'), ...
+        'T4: missing 待 Task 7 marker');
 
     %% T5: measurement 模式
     cfg_meas = cfg; cfg_meas.report_mode = 'measurement';
@@ -67,8 +77,8 @@ function test_chinese_report(test_output_dir_base)
     d5 = ensure_output_dir(out_dir, 't5_measurement');
     [~, md5] = write_chinese_report(res, d5, cfg_meas);
     assert(contains(md5, '实测模式'), 'T5: should mention 实测模式');
-    assert(~contains(md5, '## 2. 注入真值'), 'T5: measurement should NOT have 注入真值 section');
-    assert(~contains(md5, '## 4. 反算误差'), 'T5: measurement should NOT have 反算误差 section');
+    assert(~contains(md5, '## 注入真值'), 'T5: measurement should NOT have 注入真值 section');
+    assert(~contains(md5, '## 反算误差'), 'T5: measurement should NOT have 反算误差 section');
 
     %% T6: run-root
     res2 = make_synth_res_passing(); res2.pattern_name = 'B3';
@@ -157,6 +167,33 @@ f1.U_theta_y_wls_mrad = 0.012;
 f1.U_theta_x_total_k2_mrad = NaN;
 f1.U_theta_y_total_k2_mrad = NaN;
 res.all_fres = f1;
+
+% 合成 3 个 zres (含 truth) 供 per-z 表渲染测试
+z_list = [-1.0; 0; 1.0];
+zarr = struct([]);
+for ii = 1:numel(z_list)
+    z = z_list(ii);
+    zr = struct();
+    zr.z_actual_mm   = z;
+    zr.N_kept        = 5;
+    zr.u_mean_pix    = 256.0 + 0.04 * z;          % 与 kx_truth=0.04 一致
+    zr.v_mean_pix    = 256.0 + (-0.02) * z;
+    zr.u_true_pix    = 256.0 + 0.04 * z;
+    zr.v_true_pix    = 256.0 + (-0.02) * z;
+    zr.err_u_mean_pix = zr.u_mean_pix - zr.u_true_pix;   % = 0
+    zr.err_v_mean_pix = zr.v_mean_pix - zr.v_true_pix;
+    zr.sigma_u_mean_wls_pix    = 0.01;
+    zr.sigma_v_mean_wls_pix    = 0.01;
+    zr.sigma_u_mean_repeat_pix = 0.008;
+    zr.sigma_v_mean_repeat_pix = 0.008;
+    zr.sigma_u_mean_fit_pix    = 0.01;
+    zr.sigma_v_mean_fit_pix    = 0.01;
+    zr.has_truth     = true;
+    zr.qc_pass       = true;
+    zr.qc_reason     = 'ok';
+    if isempty(zarr), zarr = zr; else, zarr(end+1) = zr; end %#ok<AGROW>
+end
+res.all_zres_last_round = zarr;
 end
 
 
@@ -174,4 +211,10 @@ f1.theta_x_fit_mrad = NaN; f1.theta_y_fit_mrad = NaN; f1.theta_fit_mrad = NaN;
 f1.theta_x_truth_mrad = NaN; f1.theta_y_truth_mrad = NaN; f1.theta_truth_mrad = NaN;
 f1.err_theta_x_mrad = NaN; f1.err_theta_y_mrad = NaN; f1.err_theta_mrad = NaN;
 res.all_fres = f1;
+% qc_fail 时, zres 也都 qc_fail
+for ii = 1:numel(res.all_zres_last_round)
+    res.all_zres_last_round(ii).qc_pass = false;
+    res.all_zres_last_round(ii).qc_reason = 'mock_fail';
+    res.all_zres_last_round(ii).has_truth = false;
+end
 end
