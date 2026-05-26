@@ -25,8 +25,9 @@ function results = code_test(verbose)
 %   Task 2 (模板渲染 + PSF + NCC 粗定位, shadow only, 不接主流程):
 %     - test_template_rendering        10 sub-test
 %     - test_ncc_initial_center        8 sub-test (含 6 个 NCC 误差断言)
-%   Task 3 (template centroid fit, 骨架 + 单元测试, 未接主流程):
+%   Task 3 (template centroid fit, 骨架 + shadow 接入):
 %     - test_fit_template_center       10 sub-test (含 QR / lsqnonlin / LM)
+%     - test_run_pattern_template_shadow 7 sub-test (bit-exact 不破坏 legacy)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -64,6 +65,7 @@ test_names = { ...
     'test_template_rendering', ...          % Task 2: 模板渲染 + PSF (shadow only)
     'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
     'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
+    'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
     'test_combine_verdict', ...             % 回归: 旧 verdict 不变

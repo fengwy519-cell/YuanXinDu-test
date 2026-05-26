@@ -13,6 +13,7 @@ function test_fit_template_center(test_output_dir_base)
 %   T8  恶意初值恢复:        故意给 6 pix 偏差初值, fit 收回到 < 0.20 pix
 %   T9  type 不匹配:         _A 给 crosshair → assert 抛错
 %   T10 solver=lm 路径:      显式 LM 与 lsqnonlin 结果一致 (< 0.05 pix)
+% (扩展测试在 test_run_pattern_template_shadow 验证 shadow 接入 bit-exact.)
 %
 % 退出条件参考 HANDOFF.md §4.6 (终极目标 < 0.01 pix), 本测试用更宽阈值, 留出
 % Task 3 后续 fix (Jacobian 解析化 / 更精细 PSF 一致性) 优化空间.

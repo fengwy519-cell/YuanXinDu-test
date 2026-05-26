@@ -58,14 +58,14 @@ test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
 | 1C | ✅ | `cf719b8` | `summary.json` + 报告口径 |
 | 1D | ✅ | `80d03fc`, `aa682e5` | 中文报告 + per-z 表 + 图表说明 |
 | 2  | ✅ | `a7a658f`, `3bab469` | 模板渲染 + PSF + NCC 粗定位 (shadow 基础设施) |
-| 3 (骨架) | 🚧 部分 | (本轮 commit) | template centroid fit — variable projection + QR + LM 兜底, 单元测试 10 sub-test |
-| **3 (shadow 接入)** | **⏳ 下一轮** | — | **`cfg.estimator_mode='template_shadow'` 把 fit 输出塞进 `fr.diagnostics.template`** |
-| 4 | ⏳ | — | 协方差 / sigma_used / LUT stub |
+| 3 (骨架) | ✅ | `91a27ba` | template centroid fit — variable projection + QR + LM 兜底, 单元测试 10 sub-test |
+| 3 (shadow 接入) | ✅ | (本轮 commit) | `attach_template_shadow_fit` 接入 `run_pattern_telecentricity`; legacy bit-exact 守护测试 7 sub-test |
+| **4** | **⏳ 下一轮** | — | **协方差 / sigma_used / LUT stub + template_primary 主结果替换 (白名单)** |
 | 5 | ⏳ | — | Nominal Monte Carlo + coverage calibration |
 | 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
 | 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
 
-**已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。Task 3 骨架同样 dormant — 新文件 `fit_template_center*.m` / `solve_linear_nuisance_qr.m` / `template_objective_center_only.m` 暂未被 `run_pattern_telecentricity` 调用。
+**已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。Task 3 shadow 接入也是零侵入: legacy 模式下 `attach_template_shadow_fit` 立即 no-op return, 完全不调 `fit_template_center`. `test_run_pattern_template_shadow` 用 `isequaln` 守护 legacy / shadow 下 fr 顶层字段 bit-exact 一致.
 
 ---
 
@@ -114,18 +114,21 @@ end
 
 ## 4. Task 3: template centroid fit + shadow mode 接入
 
-### 4.0 本轮已完成 (骨架 + 单元测试, 未接主流程)
+### 4.0 已完成 (骨架 + shadow 接入)
 
-| 文件 | 作用 |
-|---|---|
-| `src/fit/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) |
-| `src/fit/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` |
-| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 结果打包 |
-| `src/fit/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 |
-| `src/fit/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 |
-| `tests/fit/test_fit_template_center.m` | T1 QR / T2-T7 A2/B3/A4 多 z + 噪声精度 / T8 恶意初值恢复 / T9 类型检查 / T10 lsqnonlin vs LM 一致性 |
+| 文件 | 作用 | commit |
+|---|---|---|
+| `src/fit/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) | `91a27ba` |
+| `src/fit/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` | `91a27ba` |
+| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 结果打包 | `91a27ba` |
+| `src/fit/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 | `91a27ba` |
+| `src/fit/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 | `91a27ba` |
+| `src/integration/attach_template_shadow_fit.m` | shadow 接入 helper: legacy→no-op, shadow/primary→挂 fr.diagnostics.template | 本轮 |
+| `run_pattern_telecentricity.m` (+5 行) | 在 fit alias 三件套后调 helper | 本轮 |
+| `tests/fit/test_fit_template_center.m` | T1 QR / T2-T7 A2/B3/A4 多 z + 噪声精度 / T8 恶意初值恢复 / T9 类型检查 / T10 lsqnonlin vs LM 一致性 | `91a27ba` |
+| `tests/integration/test_run_pattern_template_shadow.m` | T1 legacy 跑通 / T2 shadow 挂 template / T3-T4 bit-exact 守护 / T5 primary 同 shadow / T6-T7 helper 独立单元 | 本轮 |
 
-下一轮要做的事就是 §4.5 — 把 `fit_template_center` 接入 `run_pattern_telecentricity.m` 的 `cfg.estimator_mode='template_shadow'` 分支, 输出塞进 `fr.diagnostics.template`, 验证 legacy 主结果 bit-exact 不变.
+下一轮要做的事就是 Task 4 §5 — 协方差 / sigma_used / LUT stub, 同时开 `template_primary` 主结果替换 (按白名单 pattern).
 
 ### 4.0.1 当前精度水位 (Octave 8.4, image+optim 包, simulate_feature_patch 同模型仿真)
 
@@ -520,7 +523,9 @@ run_end_to_end_demo()   % 注入 θ_x=0.10, A2 全流程
 | 11 | `3bab469` | Task 2 fix: 修正 test_template_rendering T5 B1 双线几何 |
 | 12 | `5860355` | docs: 交接文档 — 新增 CONTEXT.md + HANDOFF.md |
 | 13 | `7463354` | docs audit fix: 文档与代码一致性修正 |
-| 14 | (本轮) | Task 3 骨架: fit_template_center + variable projection + LM 兜底 + 10 单元测试 |
+| 14 | `91a27ba` | Task 3 骨架: fit_template_center + variable projection + LM 兜底 + 10 单元测试 |
+| 15 | `e300536` | chore: gitignore output/ (测试运行时 artifact 目录) |
+| 16 | (本轮) | Task 3 shadow 接入: attach_template_shadow_fit + run_pattern_telecentricity 5 行 + 7 sub-test bit-exact 守护 |
 
 ---
 

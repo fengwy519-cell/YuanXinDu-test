@@ -193,6 +193,12 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 fr = add_fit_alias_fields(fr);
                 fr = add_algorithm_qc_alias_fields(fr);
 
+                % Task 3 (shadow): cfg.estimator_mode != 'legacy' 时把 template
+                % centroid fit 挂到 fr.diagnostics.template (不替换主结果);
+                % legacy 模式下零开销 no-op, 保 bit-exact.
+                fr = attach_template_shadow_fit(fr, patch, feature_spec, cfg, ...
+                        z, N_pix / 2, N_pix / 2);
+
                 frame_results = append_struct(frame_results, fr);
                 all_qc_reasons{end+1, 1} = char(fr.qc_reason); %#ok<AGROW>
 
