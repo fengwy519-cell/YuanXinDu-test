@@ -58,13 +58,14 @@ test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
 | 1C | ✅ | `cf719b8` | `summary.json` + 报告口径 |
 | 1D | ✅ | `80d03fc`, `aa682e5` | 中文报告 + per-z 表 + 图表说明 |
 | 2  | ✅ | `a7a658f`, `3bab469` | 模板渲染 + PSF + NCC 粗定位 (shadow 基础设施) |
-| **3** | **⏳ 待做** | — | **template centroid fit + shadow mode 接入** |
+| 3 (骨架) | 🚧 部分 | (本轮 commit) | template centroid fit — variable projection + QR + LM 兜底, 单元测试 10 sub-test |
+| **3 (shadow 接入)** | **⏳ 下一轮** | — | **`cfg.estimator_mode='template_shadow'` 把 fit 输出塞进 `fr.diagnostics.template`** |
 | 4 | ⏳ | — | 协方差 / sigma_used / LUT stub |
 | 5 | ⏳ | — | Nominal Monte Carlo + coverage calibration |
 | 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
 | 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
 
-**已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。
+**已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。Task 3 骨架同样 dormant — 新文件 `fit_template_center*.m` / `solve_linear_nuisance_qr.m` / `template_objective_center_only.m` 暂未被 `run_pattern_telecentricity` 调用。
 
 ---
 
@@ -112,6 +113,38 @@ end
 ---
 
 ## 4. Task 3: template centroid fit + shadow mode 接入
+
+### 4.0 本轮已完成 (骨架 + 单元测试, 未接主流程)
+
+| 文件 | 作用 |
+|---|---|
+| `src/fit/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) |
+| `src/fit/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` |
+| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 结果打包 |
+| `src/fit/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 |
+| `src/fit/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 |
+| `tests/fit/test_fit_template_center.m` | T1 QR / T2-T7 A2/B3/A4 多 z + 噪声精度 / T8 恶意初值恢复 / T9 类型检查 / T10 lsqnonlin vs LM 一致性 |
+
+下一轮要做的事就是 §4.5 — 把 `fit_template_center` 接入 `run_pattern_telecentricity.m` 的 `cfg.estimator_mode='template_shadow'` 分支, 输出塞进 `fr.diagnostics.template`, 验证 legacy 主结果 bit-exact 不变.
+
+### 4.0.1 当前精度水位 (Octave 8.4, image+optim 包, simulate_feature_patch 同模型仿真)
+
+> 这些是 Task 3 骨架的实测 fit error (`hypot(u_fit - u_true, v_fit - v_true)` pix), 与 HANDOFF §4.6 的 acceptance criteria 仍有差距, 留给 Task 3 fix / Task 4 协方差 + 解析 Jacobian 优化空间.
+
+| case | NCC err | fit err | 备注 |
+|---|---:|---:|---|
+| A2 z=0 σ=0 | 0.017 | 0.017 | NCC 已收敛, LM 无改善余地 |
+| A2 z=0 σ=20 DN | 0.017 | 0.017 | 同上 |
+| A2 z=+0.5 σ=20 DN | 0.257 | 0.257 | 离焦后 NCC 不优, LM 也无改善 (variable projection 在大 PSF 下信息有限) |
+| A2 z=+1.5 σ=0 | 0.577 | 0.577 | 大 PSF (~20 pix), 仅 no-crash 验证 |
+| B3 z=0 σ=0 | 0.039 | 0.039 | 单线十字 |
+| A4 z=0 σ=10 DN | 0.009 | 0.009 | 最小 pattern |
+| A2 bad init (6 pix) | NCC 恢复 | 0.013 | NCC + LM 联合, 0 issue |
+| lsqnonlin vs 手写 LM | — | \|Δ\|=0.003 | 双 solver 一致 |
+
+说明: 当前 LM 改善幅度极小, 主要原因是 (1) NCC 在 z=0 已经接近 inverse-crime 极限, (2) 在大 PSF 下设计矩阵 `[1, du, dv, -T]` 的 condition number 变差, FD Jacobian 信息不足. Task 3 后续 fix 方向: 解析 Jacobian, 或在外层加 trust-region 调整收敛策略.
+
+---
 
 ### 4.1 目标
 
@@ -485,6 +518,9 @@ run_end_to_end_demo()   % 注入 θ_x=0.10, A2 全流程
 | 9 | `aa682e5` | Task 1D enhance: per-z 详情 + 图表说明 + 未实现字段清单 |
 | 10 | `a7a658f` | Task 2: 模板渲染 + PSF 卷积 + NCC 粗定位 (shadow 基础设施) |
 | 11 | `3bab469` | Task 2 fix: 修正 test_template_rendering T5 B1 双线几何 |
+| 12 | `5860355` | docs: 交接文档 — 新增 CONTEXT.md + HANDOFF.md |
+| 13 | `7463354` | docs audit fix: 文档与代码一致性修正 |
+| 14 | (本轮) | Task 3 骨架: fit_template_center + variable projection + LM 兜底 + 10 单元测试 |
 
 ---
 

@@ -150,13 +150,14 @@ PSF-aware template forward model fitting
 | **Task 1C**: `summary.json` + 报告口径调整 | ✅ | `cf719b8` |
 | **Task 1D**: 中文 `summary_ch.json` + `report_ch.md` (含 per-z 表/图表说明/未实现字段清单) | ✅ | `80d03fc`, `aa682e5` |
 | **Task 2**: 模板渲染 + PSF 卷积 + NCC 粗定位 (shadow 基础设施) | ✅ | `a7a658f`, `3bab469` |
-| **Task 3**: template centroid fit + shadow mode 接入 | ⏳ 待开始 | - |
+| **Task 3 (骨架)**: template centroid fit — variable projection + QR + LM (无 OT 兜底), 单元测试 10 sub-test. **未接 `run_pattern_telecentricity`** (shadow 接入留下一轮) | 🚧 部分完成 | (本轮 commit) |
+| **Task 3 (shadow 接入)**: `cfg.estimator_mode='template_shadow'` 把 template fit 输出塞进 `fr.diagnostics.template`, legacy 主结果 bit-exact 不变 | ⏳ 下一轮 | - |
 | **Task 4**: 协方差 / sigma_used / LUT stub | ⏳ | - |
 | **Task 5**: Nominal Monte Carlo + coverage calibration | ⏳ | - |
 | **Task 6**: Stress sim + sigma_model + pattern/z acceptance | ⏳ | - |
 | **Task 7**: 受控 WLS 接入 + zero-slope sweep + 报告完善 | ⏳ | - |
 
-**Task 0–2 不破坏任何 legacy 算法行为**。默认 `cfg.estimator_mode='legacy'` 下数值结果与改造前完全一致。
+**Task 0–2 + Task 3 骨架不破坏任何 legacy 算法行为**。默认 `cfg.estimator_mode='legacy'` 下数值结果与改造前完全一致 (Task 3 骨架尚未接入 `run_pattern_telecentricity`, 完全 dormant)。
 
 ---
 

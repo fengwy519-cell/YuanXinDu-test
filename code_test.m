@@ -1,5 +1,5 @@
 function results = code_test(verbose)
-% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2) 相关测试 + 关键回归
+% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2 / 3) 相关测试 + 关键回归
 %
 % 用法 (项目根目录下直接调):
 %   code_test()           % verbose=true
@@ -7,8 +7,8 @@ function results = code_test(verbose)
 %   results = code_test();
 %
 % 设计:
-%   只跑与最近 commit 直接相关的 11 个测试, 总耗时 < 3 分钟.
-%   想跑全部 30 个测试请用 run_all_tests().
+%   只跑与最近 commit 直接相关的 12 个测试, 总耗时 < 5 分钟.
+%   想跑全部 30+ 个测试请用 run_all_tests().
 %
 % 覆盖矩阵:
 %   Task 0 (pipeline 模式开关):
@@ -25,6 +25,8 @@ function results = code_test(verbose)
 %   Task 2 (模板渲染 + PSF + NCC 粗定位, shadow only, 不接主流程):
 %     - test_template_rendering        10 sub-test
 %     - test_ncc_initial_center        8 sub-test (含 6 个 NCC 误差断言)
+%   Task 3 (template centroid fit, 骨架 + 单元测试, 未接主流程):
+%     - test_fit_template_center       10 sub-test (含 QR / lsqnonlin / LM)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -61,6 +63,7 @@ test_names = { ...
     'test_chinese_report', ...              % Task 1D: 中文 summary_ch.json + report_ch.md
     'test_template_rendering', ...          % Task 2: 模板渲染 + PSF (shadow only)
     'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
+    'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
     'test_combine_verdict', ...             % 回归: 旧 verdict 不变
@@ -71,7 +74,7 @@ results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), 
 
 if verbose
     fprintf('\n========================================\n');
-    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 (%d tests)\n', n);
+    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 (%d tests)\n', n);
     fprintf('========================================\n\n');
 end
 
