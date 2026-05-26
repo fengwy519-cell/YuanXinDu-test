@@ -170,12 +170,13 @@ end
 
 
 function assert_res_top_bit_exact(ra, rb)
-% 比较 res 顶层字段 bit-exact, 跳过 all_frame_results (单独由
-% assert_frame_results_top_bit_exact 验).
+% 比较 res 顶层字段 bit-exact, 跳过:
+%   - all_frame_results (单独由 assert_frame_results_top_bit_exact 验)
+%   - elapsed_s (wall-clock, 本来就不同)
 % summary 字段单独处理: 剥离 cfg_snapshot (含 estimator_mode 本来就不同) 和
-% timestamp (每次跑都不同), 然后比较剩余字段.
+% timestamp (datetime('now') 每次不同), 再比较剩余字段.
 fn = fieldnames(ra);
-skip = {'all_frame_results'};
+skip = {'all_frame_results', 'elapsed_s'};
 for k = 1:numel(fn)
     if any(strcmp(fn{k}, skip)), continue; end
     name = fn{k};
