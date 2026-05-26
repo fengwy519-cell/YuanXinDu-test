@@ -59,8 +59,10 @@ test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
 | 1D | ✅ | `80d03fc`, `aa682e5` | 中文报告 + per-z 表 + 图表说明 |
 | 2  | ✅ | `a7a658f`, `3bab469` | 模板渲染 + PSF + NCC 粗定位 (shadow 基础设施) |
 | 3 (骨架) | ✅ | `91a27ba` | template centroid fit — variable projection + QR + LM 兜底, 单元测试 10 sub-test |
-| 3 (shadow 接入) | ✅ | (本轮 commit) | `attach_template_shadow_fit` 接入 `run_pattern_telecentricity`; legacy bit-exact 守护测试 7 sub-test |
-| **4** | **⏳ 下一轮** | — | **协方差 / sigma_used / LUT stub + template_primary 主结果替换 (白名单)** |
+| 3 (shadow 接入) | ✅ | `bd3c3e0` | `attach_template_shadow_fit` 接入 `run_pattern_telecentricity`; legacy bit-exact 守护测试 7 sub-test |
+| 4A (协方差) | ✅ | (本轮 commit) | Schur complement + 解析/FD Jacobian + 2×2 协方差 + 病态检测; 单元测试 7 sub-test |
+| **4B** | **⏳ 下一轮** | — | **LUT stub + sigma_used 公式 + cfg 新字段 + validator** |
+| 4C | ⏳ | — | template_primary 主结果替换 (白名单) + bit-exact 测试 |
 | 5 | ⏳ | — | Nominal Monte Carlo + coverage calibration |
 | 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
 | 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
@@ -114,21 +116,25 @@ end
 
 ## 4. Task 3: template centroid fit + shadow mode 接入
 
-### 4.0 已完成 (骨架 + shadow 接入)
+### 4.0 已完成 (骨架 + shadow 接入 + 协方差)
 
 | 文件 | 作用 | commit |
 |---|---|---|
 | `src/fit/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) | `91a27ba` |
 | `src/fit/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` | `91a27ba` |
-| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 结果打包 | `91a27ba` |
+| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 协方差接入 + 打包 | `91a27ba`, 本轮 |
 | `src/fit/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 | `91a27ba` |
 | `src/fit/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 | `91a27ba` |
-| `src/integration/attach_template_shadow_fit.m` | shadow 接入 helper: legacy→no-op, shadow/primary→挂 fr.diagnostics.template | 本轮 |
-| `run_pattern_telecentricity.m` (+5 行) | 在 fit alias 三件套后调 helper | 本轮 |
+| `src/fit/template_jacobian_center_analytic.m` | 解析 Jacobian (平移不变性 + 中心差分, 1 次模板渲染) | 本轮 |
+| `src/fit/template_jacobian_center_fd.m` | FD Jacobian (4 次模板渲染, fallback / 校验) | 本轮 |
+| `src/fit/template_center_covariance.m` | Schur complement + σ²_resid 估计 + 2×2 协方差 + 病态检测 | 本轮 |
+| `src/integration/attach_template_shadow_fit.m` | shadow 接入 helper: legacy→no-op, shadow/primary→挂 fr.diagnostics.template | `bd3c3e0` |
+| `run_pattern_telecentricity.m` (+5 行) | 在 fit alias 三件套后调 helper | `bd3c3e0` |
 | `tests/fit/test_fit_template_center.m` | T1 QR / T2-T7 A2/B3/A4 多 z + 噪声精度 / T8 恶意初值恢复 / T9 类型检查 / T10 lsqnonlin vs LM 一致性 | `91a27ba` |
-| `tests/integration/test_run_pattern_template_shadow.m` | T1 legacy 跑通 / T2 shadow 挂 template / T3-T4 bit-exact 守护 / T5 primary 同 shadow / T6-T7 helper 独立单元 | 本轮 |
+| `tests/fit/test_template_center_covariance.m` | T1 解析 vs FD / T2 σ_resid scaling / T3 nominal / T4 病态 / T5 字段接入 / T6 both 模式 / T7 SNR doubling | 本轮 |
+| `tests/integration/test_run_pattern_template_shadow.m` | T1 legacy 跑通 / T2 shadow 挂 template / T3-T4 bit-exact 守护 / T5 primary 同 shadow / T6-T7 helper 独立单元 | `bd3c3e0` |
 
-下一轮要做的事就是 Task 4 §5 — 协方差 / sigma_used / LUT stub, 同时开 `template_primary` 主结果替换 (按白名单 pattern).
+下一轮 Task 4B — LUT stub (`lookup_template_uncertainty_lut`) + `sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + cfg 新字段 + validator.
 
 ### 4.0.1 当前精度水位 (Octave 8.4, image+optim 包, simulate_feature_patch 同模型仿真)
 

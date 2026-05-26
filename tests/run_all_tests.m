@@ -53,6 +53,7 @@ test_names = { ...
     'test_template_rendering', ...          % Task 2: 模板渲染 + PSF 卷积 (shadow only)
     'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
     'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
+    'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 + 解析/FD Jacobian
     'test_validate_cfg', ...                % --- 集成侧单元测试 ---
     'test_validate_pipeline_config', ...    % Task 0: Pipeline 模式开关二次校验
     'test_frame_alias_truth', ...           % Task 1A: truth 注入 + fit/QC alias 三件套

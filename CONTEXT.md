@@ -151,8 +151,10 @@ PSF-aware template forward model fitting
 | **Task 1D**: 中文 `summary_ch.json` + `report_ch.md` (含 per-z 表/图表说明/未实现字段清单) | ✅ | `80d03fc`, `aa682e5` |
 | **Task 2**: 模板渲染 + PSF 卷积 + NCC 粗定位 (shadow 基础设施) | ✅ | `a7a658f`, `3bab469` |
 | **Task 3 (骨架)**: template centroid fit — variable projection + QR + LM (无 OT 兜底), 单元测试 10 sub-test | ✅ | `91a27ba` |
-| **Task 3 (shadow 接入)**: `cfg.estimator_mode='template_shadow'` 把 template fit 输出塞进 `fr.diagnostics.template`, legacy 主结果 bit-exact 不变. `template_primary` 模式 Task 3 阶段仍同 shadow (主结果不替换, 留 Task 4) | ✅ | (本轮 commit) |
-| **Task 4**: 协方差 / sigma_used / LUT stub | ⏳ | - |
+| **Task 3 (shadow 接入)**: `cfg.estimator_mode='template_shadow'` 把 template fit 输出塞进 `fr.diagnostics.template`, legacy 主结果 bit-exact 不变. `template_primary` 模式 Task 3 阶段仍同 shadow (主结果不替换, 留 Task 4C) | ✅ | `bd3c3e0` |
+| **Task 4A (协方差)**: Schur complement + 解析/FD Jacobian + 2×2 协方差 + 病态检测; `fit_template_center` 输出 `sigma_center_*_pix` + diagnostics; 单元测试 7 sub-test | ✅ | (本轮 commit) |
+| **Task 4B**: LUT stub + sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor) + cfg 字段 + validator | ⏳ | - |
+| **Task 4C**: template_primary 主结果替换 (白名单 pattern) + bit-exact 测试 | ⏳ | - |
 | **Task 5**: Nominal Monte Carlo + coverage calibration | ⏳ | - |
 | **Task 6**: Stress sim + sigma_model + pattern/z acceptance | ⏳ | - |
 | **Task 7**: 受控 WLS 接入 + zero-slope sweep + 报告完善 | ⏳ | - |
