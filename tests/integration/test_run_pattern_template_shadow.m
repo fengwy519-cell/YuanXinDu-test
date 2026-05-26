@@ -171,7 +171,9 @@ end
 
 function assert_res_top_bit_exact(ra, rb)
 % 比较 res 顶层字段 bit-exact, 跳过 all_frame_results (单独由
-% assert_frame_results_top_bit_exact 验), 且跳过 feature_spec (struct, 已知一致).
+% assert_frame_results_top_bit_exact 验).
+% summary 字段单独处理: 剥离 cfg_snapshot (含 estimator_mode 本来就不同) 和
+% timestamp (每次跑都不同), 然后比较剩余字段.
 fn = fieldnames(ra);
 skip = {'all_frame_results'};
 for k = 1:numel(fn)
@@ -182,9 +184,27 @@ for k = 1:numel(fn)
         error('res field %s missing in shadow', name);
     end
     vb = rb.(name);
-    assert(isequaln(va, vb), ...
-        sprintf('res field %s differs: a=%s b=%s', ...
-        name, dump_short(va), dump_short(vb)));
+    if strcmp(name, 'summary') && isstruct(va) && isstruct(vb) && ~isempty(va)
+        % 剥离 cfg_snapshot / timestamp 后比较
+        va_strip = strip_summary_volatile(va);
+        vb_strip = strip_summary_volatile(vb);
+        assert(isequaln(va_strip, vb_strip), ...
+            'res field summary differs (after stripping cfg_snapshot/timestamp)');
+    else
+        assert(isequaln(va, vb), ...
+            sprintf('res field %s differs: a=%s b=%s', ...
+            name, dump_short(va), dump_short(vb)));
+    end
+end
+end
+
+
+function s = strip_summary_volatile(s)
+% 剥离 summary 里跟 cfg/时间相关的非算法字段, 留下纯算法输出.
+for nm = {'cfg_snapshot', 'timestamp'}
+    if isfield(s, nm{1})
+        s = rmfield(s, nm{1});
+    end
 end
 end
 
