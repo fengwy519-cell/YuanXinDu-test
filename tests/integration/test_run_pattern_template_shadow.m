@@ -175,15 +175,19 @@ function assert_res_top_bit_exact(ra, rb)
 %   - elapsed_s (wall-clock, 本来就不同)
 % summary 字段单独处理: 剥离 cfg_snapshot (含 estimator_mode 本来就不同) 和
 % timestamp (datetime('now') 每次不同), 再比较剩余字段.
-fn = fieldnames(ra);
+%
+% 双向 fieldname 校验: 防止 shadow 意外**新增**顶层 res 字段被漏检.
+fn_a = fieldnames(ra);
+fn_b = fieldnames(rb);
+assert(isequal(sort(fn_a), sort(fn_b)), ...
+    sprintf('res top-level field set differs.\n a: %s\n b: %s', ...
+    strjoin(sort(fn_a), ','), strjoin(sort(fn_b), ',')));
+
 skip = {'all_frame_results', 'elapsed_s'};
-for k = 1:numel(fn)
-    if any(strcmp(fn{k}, skip)), continue; end
-    name = fn{k};
+for k = 1:numel(fn_a)
+    name = fn_a{k};
+    if any(strcmp(name, skip)), continue; end
     va = ra.(name);
-    if ~isfield(rb, name)
-        error('res field %s missing in shadow', name);
-    end
     vb = rb.(name);
     if strcmp(name, 'summary') && isstruct(va) && isstruct(vb) && ~isempty(va)
         % 剥离 cfg_snapshot / timestamp 后比较
