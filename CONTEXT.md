@@ -153,13 +153,13 @@ PSF-aware template forward model fitting
 | **Task 3 (骨架)**: template centroid fit — variable projection + QR + LM (无 OT 兜底), 单元测试 10 sub-test | ✅ | `91a27ba` |
 | **Task 3 (shadow 接入)**: `cfg.estimator_mode='template_shadow'` 把 template fit 输出塞进 `fr.diagnostics.template`, legacy 主结果 bit-exact 不变. `template_primary` 模式 Task 3 阶段仍同 shadow (主结果不替换, 留 Task 4C) | ✅ | `bd3c3e0` |
 | **Task 4A (协方差)**: Schur complement + 解析/FD Jacobian + 2×2 协方差 + 病态检测; `fit_template_center` 输出 `sigma_center_*_pix` + diagnostics; 单元测试 7 sub-test | ✅ | `efbd3b0` |
-| **Task 4B (sigma_used)**: `lookup_template_uncertainty_lut` stub + `compute_sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + cfg 3 新字段 + validator 3 新校验; `fit_template_center` 输出 `sigma_used_*_pix` + `uncertainty` 分量诊断; 单元测试 8 sub-test | ✅ | (本轮 commit) |
-| **Task 4C**: template_primary 主结果替换 (白名单 pattern) + bit-exact 测试 | ⏳ | - |
+| **Task 4B (sigma_used)**: `lookup_template_uncertainty_lut` stub + `compute_sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + cfg 3 新字段 + validator 3 新校验; `fit_template_center` 输出 `sigma_used_*_pix` + `uncertainty` 分量诊断; 单元测试 8 sub-test | ✅ | `7113e6d` |
+| **Task 4C**: `template_primary` 模式下按 `cfg.template_primary_patterns` 白名单替换 `fr.u_c_pix / v_c_pix / sigma_center_* / qc_*` 为 template 输出; `err_*` 等 alias 自动重算; `legacy_backup` 存 `fr.diagnostics.template`; 非白名单 / template 失败 / 低观测度 σ 均不替换; 测试 T5 替换 + T8 非白名单 bit-exact + T9/T10 helper gate | ✅ | (本轮 commit) |
 | **Task 5**: Nominal Monte Carlo + coverage calibration | ⏳ | - |
 | **Task 6**: Stress sim + sigma_model + pattern/z acceptance | ⏳ | - |
 | **Task 7**: 受控 WLS 接入 + zero-slope sweep + 报告完善 | ⏳ | - |
 
-**Task 0–3 不破坏任何 legacy 算法行为**。默认 `cfg.estimator_mode='legacy'` 下数值结果与改造前**完全一致 (bit-exact)**, 由 `test_run_pattern_template_shadow` 守护. Task 3 shadow 模式仅在 `fr.diagnostics.template` 新增子字段, 不动主结果.
+**Task 0–4 不破坏任何 legacy 算法行为**。默认 `cfg.estimator_mode='legacy'` 下数值结果与改造前**完全一致 (bit-exact)**, 由 `test_run_pattern_template_shadow` 守护. Task 3 shadow / Task 4C primary 非白名单模式仅在 `fr.diagnostics.template` 新增子字段, 不动主结果. Task 4C primary + 白名单命中模式按设计**主动改写** `fr.u_c_pix / v_c_pix / sigma_center_* / qc_*` 为 template 输出.
 
 ---
 
