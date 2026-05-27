@@ -62,9 +62,11 @@ test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
 | 3 (shadow 接入) | ✅ | `bd3c3e0` | `attach_template_shadow_fit` 接入 `run_pattern_telecentricity`; legacy bit-exact 守护测试 7 sub-test |
 | 4A (协方差) | ✅ | `efbd3b0` | Schur complement + 解析/FD Jacobian + 2×2 协方差 + 病态检测; 单元测试 7 sub-test |
 | 4B (sigma_used) | ✅ | `7113e6d` | LUT stub + `sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + cfg/validator; 单元测试 8 sub-test |
-| 4C (primary 替换) | ✅ | (本轮 commit) | `attach_template_shadow_fit` 在 primary + 白名单 + template 可用时改写 `fr.u_c_pix / v_c_pix / sigma_center_* / qc_*`; err_* alias 自动重算; legacy_backup 入 diagnostics; T5 替换 + T8 非白名单 bit-exact + T9/T10 helper gate |
-| **5** | **⏳ 下一轮** | — | **Nominal Monte Carlo + coverage calibration + 真实 LUT 生成** |
-| 5 | ⏳ | — | Nominal Monte Carlo + coverage calibration |
+| 4C (primary 替换) | ✅ | `742a129` | `attach_template_shadow_fit` 在 primary + 白名单 + template 可用时改写 `fr.u_c_pix / v_c_pix / sigma_center_* / qc_*`; err_* alias 自动重算; legacy_backup 入 diagnostics; T5 替换 + T8 非白名单 bit-exact + T9/T10 helper gate |
+| 5A (MC harness 骨架) | ✅ | (本轮 commit) | `src/mc/` 4 文件: `get_mc_preset` (smoke / small=1,350 / full=13,500) + `build_mc_jobs` (cross product → 扁平 jobs) + `make_mc_record_template` (32 字段固定 schema) + `run_single_mc_fit` (parfor-safe, error path 字段完整) + `run_nominal_mc_matrix` (主驱动 + 进度 + summary); 烟测 8 sub-test (preset/jobs/seeds/single fit/error path/driver/字段一致/确定性), Octave A4 小窗口 < 1s/fit |
+| **5B (coverage)** | **⏳ 下一轮** | — | **coverage_1σ / 2σ / κ inflation 统计 + per-(pattern,z) 切片 + CSV 输出** |
+| 5C (LUT 写盘)   | ⏳ | — | template_uncertainty_lut.mat 生成 + lookup_template_uncertainty_lut 切到读文件路径 |
+| 5D (全量 MC 跑) | ⏳ | — | 本地 MATLAB+parfor 跑 small (1,350) 或 full (13,500), 验收 coverage 工程范围 |
 | 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
 | 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
 
@@ -304,6 +306,25 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 ---
 
 ## 6. Task 5: Nominal Monte Carlo + coverage calibration
+
+### 6.0 已完成 (5A: MC harness 骨架)
+
+| 文件 | 作用 |
+|---|---|
+| `src/mc/get_mc_preset.m` | 预设矩阵: smoke (2 fits, A4+小窗) / small (1,350) / full (13,500) / custom |
+| `src/mc/build_mc_jobs.m` | (pattern × z × noise × phase × seed) cross product → 扁平 jobs struct array, seed = seed_base + idx (确定性) |
+| `src/mc/make_mc_record_template.m` | 32 字段固定 schema (job 元数据 / truth / fit / σ_fit / σ_used / κ/σ_mc_floor/σ_model / 诊断 / error_id), parfor 预分配 + error path 字段一致性的根本保证 |
+| `src/mc/run_single_mc_fit.m` | 单 fit worker (parfor-safe): simulate_feature_patch → fit_template_center → 装 record; try/catch 兜底, 失败也返回完整字段 |
+| `src/mc/run_nominal_mc_matrix.m` | 主驱动: 校验 → build_mc_jobs → 预分配 records → for / parfor 跑全部 → summary (n_success/n_low_obs/n_error + 耗时 + cfg snapshot + timestamp) |
+| `tests/mc/test_mc_harness_smoke.m` | T1 presets / T2 jobs schema / T3 seeds 确定性 / T4 单 fit / T5 error path 字段完整 / T6 driver end-to-end / T7 records 字段一致 / T8 重跑 bit-exact |
+
+5A 已挂入 `code_test()` 和 `run_all_tests()`. 不破坏任何既有测试, 默认全部不进入 fit / WLS / 报告路径 (与之前 4B/4C 相同, 仅在调用方显式调 `run_nominal_mc_matrix` 时才参与).
+
+下一轮 5B: 在 `src/mc/` 加 `compute_mc_coverage.m`, 把 records 按 (pattern, z) 切片, 算 e_u/σ_used_u 标准化残差的 1σ/2σ coverage + κ inflation + RMSE + Mahalanobis 2D; 输出 `coverage_table` struct array + 可选 CSV. 单元测试用合成 records (已知分布) 验公式而非依赖真实 fit, 跑得快 (~5s).
+
+5C: 加 `write_template_uncertainty_lut.m` 把 coverage_table 转成 LUT, 写入 `template_uncertainty_lut.mat`; `lookup_template_uncertainty_lut` 的 `'lut'` 分支改成实际读 `.mat`, fallback 仅在文件不存在时触发.
+
+5D (用户在本地 MATLAB+parfor 跑): `run_nominal_mc_matrix(get_mc_preset('small'), cfg)` ~15 min; 或 `'full'` ~3h. records 可 `save` 到 `output/mc_nominal/records.mat`, 然后调 5B/5C 链产出 LUT. LUT 文件若 push 回 repo, 远程 `mode='lut'` 即生效.
 
 ### 6.1 目标
 

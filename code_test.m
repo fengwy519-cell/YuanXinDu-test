@@ -32,6 +32,8 @@ function results = code_test(verbose)
 %     - test_template_center_covariance 7 sub-test
 %   Task 4B (sigma_used 公式 + LUT stub + cfg / validator):
 %     - test_compute_sigma_used         8 sub-test
+%   Task 5A (Nominal Monte Carlo harness 骨架):
+%     - test_mc_harness_smoke           8 sub-test (preset/jobs/single fit/driver/determinism)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -71,6 +73,7 @@ test_names = { ...
     'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
     'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 (Schur complement) + 解析/FD Jacobian
     'test_compute_sigma_used', ...          % Task 4B: sigma_used 公式 + LUT stub + validator
+    'test_mc_harness_smoke', ...            % Task 5A: Nominal MC harness 烟测 (A4 小窗口)
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
@@ -82,7 +85,7 @@ results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), 
 
 if verbose
     fprintf('\n========================================\n');
-    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B (%d tests)\n', n);
+    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B / 5A (%d tests)\n', n);
     fprintf('========================================\n\n');
 end
 
