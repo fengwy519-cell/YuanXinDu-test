@@ -20,6 +20,9 @@ function cfg = validate_pipeline_config(cfg)
 %   6. 交叉约束: template_primary 模式下 template_primary_patterns 不能为空
 %   7. 交叉约束: use_pattern_z_acceptance=true 时 estimator_mode 不能为 legacy
 %      (acceptance 表只在模板路径下有意义)
+%   8. (Task 4B) template_default_kappa             scalar > 0 finite
+%   9. (Task 4B) template_default_sigma_mc_floor_pix scalar >= 0 finite
+%  10. (Task 4B) template_default_sigma_model_pix    scalar >= 0 finite
 %
 % 输入/输出:
 %   cfg in/out 透传, 不修改任何字段. 非法配置直接 error, 不静默 fallback.
@@ -110,4 +113,47 @@ if cfg.use_pattern_z_acceptance && strcmp(cfg.estimator_mode, 'legacy')
          'cfg.estimator_mode=legacy (acceptance gating requires template path)']);
 end
 
+% (8) (Task 4B) template_default_kappa: scalar > 0, finite
+check_positive_finite_scalar(cfg, 'template_default_kappa', true);
+
+% (9) (Task 4B) template_default_sigma_mc_floor_pix: scalar >= 0, finite
+check_nonneg_finite_scalar(cfg, 'template_default_sigma_mc_floor_pix');
+
+% (10) (Task 4B) template_default_sigma_model_pix: scalar >= 0, finite
+check_nonneg_finite_scalar(cfg, 'template_default_sigma_model_pix');
+
+end
+
+
+function check_positive_finite_scalar(cfg, fname, strict_positive)
+if ~isfield(cfg, fname)
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s is missing', fname);
+end
+v = cfg.(fname);
+if ~(isnumeric(v) && isscalar(v) && isfinite(v))
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s must be a finite numeric scalar', fname);
+end
+if strict_positive && v <= 0
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s = %g must be > 0', fname, v);
+end
+end
+
+
+function check_nonneg_finite_scalar(cfg, fname)
+if ~isfield(cfg, fname)
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s is missing', fname);
+end
+v = cfg.(fname);
+if ~(isnumeric(v) && isscalar(v) && isfinite(v))
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s must be a finite numeric scalar', fname);
+end
+if v < 0
+    error('validate_pipeline_config:invalid', ...
+        'cfg.%s = %g must be >= 0', fname, v);
+end
 end

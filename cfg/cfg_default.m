@@ -204,6 +204,17 @@ cfg.estimator_mode                     = 'legacy';
 cfg.template_uncertainty_mode          = 'stub';
                                                     % 'stub' : LUT 未建立时用 cfg 默认值返回 NaN/常量
                                                     % 'lut'  : 从 template_uncertainty_lut.mat 读取 kappa / sigma_model
+
+% --- Task 4B: template sigma_used 公式 cfg 默认值 ---
+% sigma_used_u = max(kappa_u * sigma_fit_u, sigma_mc_floor_u, sigma_model_u, sigma_floor)
+% Task 4B 阶段 LUT 为空 (mode='stub'), 全部按这些默认值返回. Task 5 nominal MC
+% 后会得到 per-(pattern, z) 的 kappa / sigma_mc_floor; Task 6 stress 后会得到
+% per-(pattern, z) 的 sigma_model. 在那之前用这些保守默认值.
+cfg.template_default_kappa             = 1.0;       % 信息矩阵 inflation factor 默认 (无放大)
+cfg.template_default_sigma_mc_floor_pix = 0.01;     % Monte Carlo 散布底 (pix), 估算下限
+cfg.template_default_sigma_model_pix    = 0.05;     % 模型失配 bias 上限 (pix), 保守值
+                                                    % sigma_floor 继承 cfg.sigma_floor_pix (WLS 用同一字段)
+
 cfg.report_mode                        = 'simulation';
                                                     % 'simulation'  : 顶层显示 Algorithm QC, 有 truth/error/coverage
                                                     % 'measurement' : 顶层显示 Measurement Verdict, 无 truth

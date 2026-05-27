@@ -1,5 +1,5 @@
 function results = code_test(verbose)
-% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A) 相关测试 + 关键回归
+% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B) 相关测试 + 关键回归
 %
 % 用法 (项目根目录下直接调):
 %   code_test()           % verbose=true
@@ -30,6 +30,8 @@ function results = code_test(verbose)
 %     - test_run_pattern_template_shadow 7 sub-test (bit-exact 不破坏 legacy)
 %   Task 4A (2×2 中心协方差, Schur complement + 解析/FD Jacobian):
 %     - test_template_center_covariance 7 sub-test
+%   Task 4B (sigma_used 公式 + LUT stub + cfg / validator):
+%     - test_compute_sigma_used         8 sub-test
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -68,6 +70,7 @@ test_names = { ...
     'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
     'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
     'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 (Schur complement) + 解析/FD Jacobian
+    'test_compute_sigma_used', ...          % Task 4B: sigma_used 公式 + LUT stub + validator
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上
@@ -79,7 +82,7 @@ results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), 
 
 if verbose
     fprintf('\n========================================\n');
-    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A (%d tests)\n', n);
+    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B (%d tests)\n', n);
     fprintf('========================================\n\n');
 end
 
