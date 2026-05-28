@@ -1,4 +1,4 @@
-function [coverage_table, summary] = task5_nominal_mc(preset_name, use_parfor, write_lut)
+function [coverage_table, summary] = task5_nominal_mc(preset_name, use_parfor, write_lut, records_path)
 % task5_nominal_mc  (Task 5D 驱动) Nominal Monte Carlo 全量跑 + 验收
 %
 % 用法 (MATLAB R2020a+ 项目根目录):
@@ -9,6 +9,10 @@ function [coverage_table, summary] = task5_nominal_mc(preset_name, use_parfor, w
 %   task5_nominal_mc('small', false);            % 不用 parfor
 %   task5_nominal_mc('small', true, false);      % 跑但不写 LUT (dry run)
 %   [cov, sum] = task5_nominal_mc(...);          % 返回 coverage_table + summary
+%
+%   % 用已有 records.mat 重算 coverage + LUT (跳过 MC, 30 秒):
+%   task5_nominal_mc('small', false, true, 'output/mc_nominal/records_<ts>.mat');
+%   % preset_name/use_parfor 此时仅用于打印, MC 不跑.
 %
 % 这不是单元测试 (单元测试见 code_test()), 而是 **算法验收脚本**:
 %   - code_test() 验代码正确性 (合成 records 验公式), <5 min
@@ -39,6 +43,8 @@ function [coverage_table, summary] = task5_nominal_mc(preset_name, use_parfor, w
 if nargin < 1 || isempty(preset_name), preset_name = 'small'; end
 if nargin < 2 || isempty(use_parfor),  use_parfor  = true;    end
 if nargin < 3 || isempty(write_lut),   write_lut   = true;    end
+if nargin < 4, records_path = ''; end
+reuse_records = ~isempty(records_path);
 
 % 路径
 this_file = mfilename('fullpath');
@@ -64,6 +70,8 @@ fprintf('================================================================\n');
 fprintf('  preset      : %s\n', preset_name);
 fprintf('  use_parfor  : %d\n', logical(use_parfor));
 fprintf('  write_lut   : %d\n', logical(write_lut));
+fprintf('  records_path: %s\n', records_path);
+fprintf('  mode        : %s\n', local_iif(reuse_records, 'REUSE_RECORDS (skip MC)', 'FULL_MC'));
 fprintf('  proj_root   : %s\n', proj_root);
 fprintf('================================================================\n\n');
 
@@ -77,26 +85,79 @@ mc_cfg = get_mc_preset(preset_name);
 mc_cfg.use_parfor = logical(use_parfor);
 mc_cfg.verbose    = true;
 cfg = cfg_default();
+
+% Task 5 nominal MC 视角: σ_used 仅取 κ·σ_fit (Hessian 直接派生).
+% σ_model / σ_mc_floor 是生产环境对 σ_fit 的保护性 floor; nominal 验收里参与
+% 会让 σ_used 被 0.05 pix 顶死, 导致 z≈0 处 cov_1σ → 1.0 (恒在 1σ 内, 假高).
+% 这两项 Task 6 stress 才能估出真实值 (PSF mismatch / 几何扰动) 回填 LUT.
+% sigma_floor_pix=1e-4 是数值安全下限, 不影响 nominal 校准.
+cfg.template_default_sigma_model_pix    = 0;
+cfg.template_default_sigma_mc_floor_pix = 0;
 cfg = validate_pipeline_config(cfg);
+fprintf('      [nominal] σ_model = 0, σ_mc_floor = 0 (Task 6 才回填)\n');
 fprintf('      N_jobs estimate = %d\n\n', mc_cfg.estimate_n_jobs);
 
 % ============================================================
-% Step 2: run_nominal_mc_matrix
+% Step 2: run_nominal_mc_matrix  (或 复用已有 records.mat)
 % ============================================================
-fprintf('[2/5] run_nominal_mc_matrix (%d jobs)\n', mc_cfg.estimate_n_jobs);
-t_mc = tic;
-[records, summary] = run_nominal_mc_matrix(mc_cfg, cfg);
-fprintf('      done in %.1f s. success=%d / low_obs=%d / error=%d.\n\n', ...
-    toc(t_mc), summary.n_success, summary.n_low_obs, summary.n_error);
-
-% 持久化 records (供后续分析 / 复跑 coverage 不同 opts)
 out_dir_mc = fullfile(proj_root, 'output', 'mc_nominal');
 if ~exist(out_dir_mc, 'dir'), mkdir(out_dir_mc); end
+
+if reuse_records
+    fprintf('[2/5] load existing records (skip MC)\n');
+    fprintf('      from: %s\n', records_path);
+    S = load(records_path, 'records', 'summary');
+    records = S.records;
+    summary = S.summary;
+    fprintf('      loaded %d records (success=%d / low_obs=%d / error=%d)\n', ...
+        numel(records), summary.n_success, summary.n_low_obs, summary.n_error);
+
+    % 用更新后的 cfg (σ_model=0, σ_mc_floor=0) 重算 records.sigma_used_u/v.
+    % records 字段不动, 只 mutate sigma_used_u_pix / sigma_used_v_pix.
+    n_rec = numel(records);
+    for k = 1:n_rec
+        if ~records(k).success || ~isfinite(records(k).sigma_fit_u_pix)
+            continue;
+        end
+        % sigma_used 公式 (HANDOFF §5.2): max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
+        kappa_u = records(k).kappa_u;
+        kappa_v = records(k).kappa_v;
+        if ~isfinite(kappa_u), kappa_u = cfg.template_default_kappa; end
+        if ~isfinite(kappa_v), kappa_v = cfg.template_default_kappa; end
+        new_su = max([kappa_u * records(k).sigma_fit_u_pix, ...
+                      cfg.template_default_sigma_mc_floor_pix, ...
+                      cfg.template_default_sigma_model_pix, ...
+                      cfg.sigma_floor_pix]);
+        new_sv = max([kappa_v * records(k).sigma_fit_v_pix, ...
+                      cfg.template_default_sigma_mc_floor_pix, ...
+                      cfg.template_default_sigma_model_pix, ...
+                      cfg.sigma_floor_pix]);
+        records(k).sigma_used_u_pix = new_su;
+        records(k).sigma_used_v_pix = new_sv;
+    end
+    fprintf('      [recompute] %d records.sigma_used 用新 cfg 重算 (σ_model=0, σ_mc_floor=0)\n\n', n_rec);
+else
+    fprintf('[2/5] run_nominal_mc_matrix (%d jobs)\n', mc_cfg.estimate_n_jobs);
+    t_mc = tic;
+    [records, summary] = run_nominal_mc_matrix(mc_cfg, cfg);
+    fprintf('      done in %.1f s. success=%d / low_obs=%d / error=%d.\n\n', ...
+        toc(t_mc), summary.n_success, summary.n_low_obs, summary.n_error);
+
+    % 持久化 records (供后续分析 / 复跑 coverage 不同 opts)
+    ts = summary.timestamp_iso;
+    ts_safe = strrep(strrep(ts, ':', ''), '-', '');
+    records_path = fullfile(out_dir_mc, sprintf('records_%s.mat', ts_safe));
+    save(records_path, 'records', 'summary', '-v7');
+    fprintf('      records 已存: %s\n\n', records_path);
+end
+
+% 通用 ts_safe (来自 summary, 适用于两路径)
 ts = summary.timestamp_iso;
 ts_safe = strrep(strrep(ts, ':', ''), '-', '');
-records_path = fullfile(out_dir_mc, sprintf('records_%s.mat', ts_safe));
-save(records_path, 'records', 'summary', '-v7');
-fprintf('      records 已存: %s\n\n', records_path);
+if reuse_records
+    % 重算 mode 用新后缀避免覆盖原 csv/summary
+    ts_safe = [ts_safe, '_recomputed'];
+end
 
 % ============================================================
 % Step 3: compute_mc_coverage
@@ -216,6 +277,11 @@ end
 
 
 % =========================================================================
+function y = local_iif(cond, a, b)
+if cond, y = a; else, y = b; end
+end
+
+
 function idx = find_cell(cov, pat, z_target)
 % 找 (pattern, z_target 精确匹配) 的 cell idx; 没找到返回 [].
 mask = strcmp({cov.pattern}, pat) & (abs([cov.z_mm] - z_target) < 1e-9);
