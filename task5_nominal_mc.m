@@ -160,22 +160,46 @@ if reuse_records
 end
 
 % ============================================================
-% Step 3: compute_mc_coverage
+% Step 3: compute_mc_coverage (raw → 拿 κ) + post-κ 自验证
 % ============================================================
-fprintf('[3/5] compute_mc_coverage\n');
-coverage_table = compute_mc_coverage(records, struct('verbose', true));
-fprintf('      done. %d (pattern, z) cells.\n\n', numel(coverage_table));
+fprintf('[3/5] compute_mc_coverage (raw, σ_used = σ_fit) → 拿 κ_post per cell\n');
+coverage_raw = compute_mc_coverage(records, struct('verbose', true));
+fprintf('      done. %d (pattern, z) cells (raw coverage).\n\n', numel(coverage_raw));
 
-% 写 coverage CSV (人读 / Excel 用)
-csv_path = fullfile(out_dir_mc, sprintf('coverage_%s.csv', ts_safe));
-write_coverage_csv(coverage_table, csv_path);
-fprintf('      CSV 已写: %s\n\n', csv_path);
+fprintf('[3b/5] post-κ self-validation: apply LUT κ → recompute coverage\n');
+% 把 coverage_raw 的 κ_post + std_pix (=σ_mc_floor) 应用回 records.sigma_used,
+% 重算 coverage. 这才是"生产环境用 LUT 后的真实校准". 校验门槛 [0.63, 0.75]
+% 应用到 coverage_post, 不是 coverage_raw.
+records_calibrated = apply_lut_calibration_to_records(records, coverage_raw, cfg);
+coverage_post = compute_mc_coverage(records_calibrated, struct('verbose', true));
+fprintf('      done. %d cells (post-κ coverage).\n\n', numel(coverage_post));
+
+% 写两套 CSV (raw / post-κ)
+csv_raw_path  = fullfile(out_dir_mc, sprintf('coverage_raw_%s.csv',  ts_safe));
+csv_post_path = fullfile(out_dir_mc, sprintf('coverage_post_%s.csv', ts_safe));
+write_coverage_csv(coverage_raw,  csv_raw_path);
+write_coverage_csv(coverage_post, csv_post_path);
+fprintf('      CSV (raw)  : %s\n',   csv_raw_path);
+fprintf('      CSV (post-κ): %s\n\n', csv_post_path);
+
+% Coverage_table for downstream: 用 raw 给 LUT 的 κ / σ_mc_floor / std 字段;
+% cov_1sigma 用 post-κ 派生的 (反映 LUT 应用后真实校准). 这样 LUT 里
+% nominal_acceptance_class 是生产视角下的分类.
+coverage_for_lut = coverage_raw;
+for kk = 1:numel(coverage_for_lut)
+    coverage_for_lut(kk).coverage_1sigma_u   = coverage_post(kk).coverage_1sigma_u;
+    coverage_for_lut(kk).coverage_1sigma_v   = coverage_post(kk).coverage_1sigma_v;
+    coverage_for_lut(kk).coverage_2sigma_u   = coverage_post(kk).coverage_2sigma_u;
+    coverage_for_lut(kk).coverage_2sigma_v   = coverage_post(kk).coverage_2sigma_v;
+    coverage_for_lut(kk).coverage_95_ellipse = coverage_post(kk).coverage_95_ellipse;
+end
+coverage_table = coverage_for_lut;   % 兼容老 API (函数返回此变量)
 
 % ============================================================
 % Step 4: write_template_uncertainty_lut
 % ============================================================
 if write_lut
-    fprintf('[4/5] write_template_uncertainty_lut\n');
+    fprintf('[4/5] write_template_uncertainty_lut (κ from raw, classify from post-κ)\n');
     lut_path = cfg.template_uncertainty_lut_path;
     if ~strncmp(lut_path, '/', 1) && ~strncmp(lut_path, '~', 1)
         lut_path_abs = fullfile(proj_root, lut_path);
@@ -183,7 +207,7 @@ if write_lut
         lut_path_abs = lut_path;
     end
     lut_struct = write_template_uncertainty_lut( ...
-        coverage_table, lut_path_abs, summary);
+        coverage_for_lut, lut_path_abs, summary);
     fprintf('      LUT 已写: %s\n', lut_path_abs);
     fprintf('      acceptance distribution: Pass=%d  LowWeight=%d  Reject=%d  unknown=%d\n', ...
         lut_struct.meta.n_pass, lut_struct.meta.n_lowweight, ...
@@ -194,20 +218,20 @@ else
 end
 
 % ============================================================
-% Step 5: acceptance 验收
+% Step 5: acceptance 验收 (用 coverage_post — 生产真实校准)
 % ============================================================
-fprintf('[5/5] acceptance 验收 (HANDOFF §6.5)\n');
+fprintf('[5/5] acceptance 验收 (HANDOFF §6.5, 基于 post-κ coverage)\n');
 
-% (5.1) 总体 Pass 比例 — 用公共 classifier (与 LUT 一致)
-classes = cell(numel(coverage_table), 1);
-for kk = 1:numel(coverage_table)
-    classes{kk} = classify_nominal_acceptance(coverage_table(kk));
+% (5.1) 总体 Pass 比例 — 用 post-κ
+classes = cell(numel(coverage_post), 1);
+for kk = 1:numel(coverage_post)
+    classes{kk} = classify_nominal_acceptance(coverage_post(kk));
 end
 n_pass = sum(strcmp(classes, 'Pass'));
 n_lw   = sum(strcmp(classes, 'LowWeight'));
 n_rej  = sum(strcmp(classes, 'Reject'));
 n_unk  = sum(strcmp(classes, 'unknown'));
-n_total = numel(coverage_table);
+n_total = numel(coverage_post);
 pass_pct = 100 * n_pass / max(1, n_total);
 fprintf('      总体: Pass=%d/%d (%.0f%%)  LowWeight=%d  Reject=%d  unknown=%d\n', ...
     n_pass, n_total, pass_pct, n_lw, n_rej, n_unk);
@@ -218,23 +242,29 @@ critical_z = [-0.5, 0, 0.5];
 n_critical_total = 0;
 n_critical_pass  = 0;
 critical_fails = {};
+critical_kappas = {};
 for p = 1:numel(critical_patterns)
     for z = 1:numel(critical_z)
-        idx = find_cell(coverage_table, critical_patterns{p}, critical_z(z));
+        idx = find_cell(coverage_post, critical_patterns{p}, critical_z(z));
         if isempty(idx), continue; end
         n_critical_total = n_critical_total + 1;
-        c1u = coverage_table(idx).coverage_1sigma_u;
-        c1v = coverage_table(idx).coverage_1sigma_v;
+        c1u = coverage_post(idx).coverage_1sigma_u;
+        c1v = coverage_post(idx).coverage_1sigma_v;
+        ku_raw = coverage_raw(idx).kappa_u;
+        kv_raw = coverage_raw(idx).kappa_v;
         in_range = (c1u >= 0.63 && c1u <= 0.75 && c1v >= 0.63 && c1v <= 0.75);
         if in_range
             n_critical_pass = n_critical_pass + 1;
         else
-            critical_fails{end+1} = sprintf('%s z=%+.1f: cov1σ=(%.3f, %.3f)', ...
-                critical_patterns{p}, critical_z(z), c1u, c1v); %#ok<AGROW>
+            critical_fails{end+1} = sprintf( ...
+                '%s z=%+.1f: post-κ cov1σ=(%.3f, %.3f) κ_lut=(%.2f, %.2f)', ...
+                critical_patterns{p}, critical_z(z), c1u, c1v, ku_raw, kv_raw); %#ok<AGROW>
         end
+        critical_kappas{end+1} = sprintf('%s z=%+.1f κ=(%.2f, %.2f)', ...
+            critical_patterns{p}, critical_z(z), ku_raw, kv_raw); %#ok<AGROW>
     end
 end
-fprintf('      critical (A3/A4/B3 × z={-0.5,0,+0.5}): %d/%d 在 [0.63, 0.75]\n', ...
+fprintf('      critical (A3/A4/B3 × z={-0.5,0,+0.5}): %d/%d post-κ cov1σ 在 [0.63, 0.75]\n', ...
     n_critical_pass, n_critical_total);
 
 acceptance_pass = (n_critical_total > 0) && (n_critical_pass == n_critical_total);
@@ -253,9 +283,9 @@ end
 fprintf('  总耗时: %.1f min\n', toc(t_total) / 60);
 fprintf('================================================================\n\n');
 
-% 写 ASCII summary
+% 写 ASCII summary (含 raw vs post-κ 双列)
 summary_path = fullfile(out_dir_mc, sprintf('summary_%s.txt', ts_safe));
-write_summary_txt(summary_path, preset_name, summary, coverage_table, ...
+write_summary_txt(summary_path, preset_name, summary, coverage_raw, coverage_post, ...
     n_pass, n_lw, n_rej, n_unk, n_critical_pass, n_critical_total, ...
     critical_fails, acceptance_pass);
 fprintf('summary 已写: %s\n', summary_path);
@@ -316,10 +346,10 @@ fclose(fid);
 end
 
 
-function write_summary_txt(path, preset, summary, cov, ...
+function write_summary_txt(path, preset, summary, cov_raw, cov_post, ...
         n_pass, n_lw, n_rej, n_unk, n_crit_pass, n_crit_total, fails, acc_ok)
-% summary_txt 内部也算一次 classify_nominal_acceptance (per-cell 表格用).
-% 重复算一次比传 classes 参数干净.
+% summary 含 raw vs post-κ 双列 per-cell 表
+% (acceptance 用 post-κ; raw 的 κ 才是要写进 LUT 的 inflation 值)
 fid = fopen(path, 'w');
 if fid < 0, error('write_summary_txt:open_fail', '无法打开 %s', path); end
 fprintf(fid, 'Task 5D Nominal MC summary\n');
@@ -332,12 +362,12 @@ fprintf(fid, 'n_low_obs        : %u\n', summary.n_low_obs);
 fprintf(fid, 'n_error          : %u\n', summary.n_error);
 fprintf(fid, 'total_elapsed_s  : %.1f\n', summary.total_elapsed_s);
 fprintf(fid, 'per_fit_mean_s   : %.3f\n', summary.per_fit_mean_s);
-fprintf(fid, '\nacceptance distribution:\n');
+fprintf(fid, '\nacceptance distribution (post-κ):\n');
 fprintf(fid, '  Pass       %d\n', n_pass);
 fprintf(fid, '  LowWeight  %d\n', n_lw);
 fprintf(fid, '  Reject     %d\n', n_rej);
 fprintf(fid, '  unknown    %d\n', n_unk);
-fprintf(fid, '\ncritical cells (A3/A4/B3 × z={-0.5, 0, +0.5}):\n');
+fprintf(fid, '\ncritical cells (A3/A4/B3 × z={-0.5, 0, +0.5}), post-κ:\n');
 fprintf(fid, '  %d/%d in [0.63, 0.75]\n', n_crit_pass, n_crit_total);
 if ~isempty(fails)
     fprintf(fid, '  fails:\n');
@@ -346,16 +376,20 @@ if ~isempty(fails)
     end
 end
 fprintf(fid, '\nacceptance_pass  : %d\n', acc_ok);
-fprintf(fid, '\nper-cell coverage table:\n');
-fprintf(fid, '  %-4s  %+5s  %4s  %7s  %7s  %5s  %5s  %s\n', ...
-    'pat', 'z_mm', 'n', 'cov1σu', 'cov1σv', 'κu', 'κv', 'class');
-for k = 1:numel(cov)
-    c = cov(k);
-    cls = classify_nominal_acceptance(c);
-    fprintf(fid, '  %-4s  %+5.2f  %4u  %7.3f  %7.3f  %5.2f  %5.2f  %s\n', ...
-        c.pattern, c.z_mm, c.n_seeds_used, ...
-        c.coverage_1sigma_u, c.coverage_1sigma_v, c.kappa_u, c.kappa_v, ...
-        cls);
+
+fprintf(fid, '\nper-cell coverage table (raw = σ_used=σ_fit, post = σ_used=κ·σ_fit):\n');
+fprintf(fid, '  %-4s %+5s %4s   %7s %7s %5s %5s   %7s %7s   %s\n', ...
+    'pat', 'z_mm', 'n', ...
+    'rawC1u', 'rawC1v', 'κu', 'κv', ...
+    'postC1u', 'postC1v', 'class');
+for k = 1:numel(cov_post)
+    cr = cov_raw(k);
+    cp = cov_post(k);
+    cls = classify_nominal_acceptance(cp);
+    fprintf(fid, '  %-4s %+5.2f %4u   %7.3f %7.3f %5.2f %5.2f   %7.3f %7.3f   %s\n', ...
+        cr.pattern, cr.z_mm, cr.n_seeds_used, ...
+        cr.coverage_1sigma_u, cr.coverage_1sigma_v, cr.kappa_u, cr.kappa_v, ...
+        cp.coverage_1sigma_u, cp.coverage_1sigma_v, cls);
 end
 fclose(fid);
 end
