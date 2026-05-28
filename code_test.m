@@ -38,6 +38,7 @@ function results = code_test(verbose)
 %     - test_mc_coverage                10 sub-test (schema/N(0,σ)/N(0,2σ)/bias/Mahalanobis/filters)
 %   Task 5C (LUT .mat write + lookup round-trip):
 %     - test_template_uncertainty_lut_io 10 sub-test (schema/classify/stub/fallback/hit/nearest-z/cache)
+%     - test_classify_nominal_acceptance 6 sub-test (Pass/LowWeight/Reject/insufficient/error_rate/NaN)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -80,6 +81,7 @@ test_names = { ...
     'test_mc_harness_smoke', ...            % Task 5A: Nominal MC harness 烟测 (A4 小窗口)
     'test_mc_coverage', ...                 % Task 5B: coverage 统计公式 (合成 records)
     'test_template_uncertainty_lut_io', ... % Task 5C: LUT .mat write + lookup round-trip
+    'test_classify_nominal_acceptance', ... % Task 5C: Pass/LowWeight/Reject 分类公共 helper
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上

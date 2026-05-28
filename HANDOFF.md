@@ -307,7 +307,7 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 
 ## 6. Task 5: Nominal Monte Carlo + coverage calibration
 
-### 6.0 已完成 (5A: MC harness 骨架 + 5B: coverage 统计 + 5C: LUT 写盘/读盘)
+### 6.0 已完成 (5A 骨架 + 5B coverage + 5C LUT + 5D 驱动 + classifier 抽离)
 
 | 文件 | 作用 |
 |---|---|
@@ -317,13 +317,16 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 | `src/mc/run_single_mc_fit.m` | 单 fit worker (parfor-safe): simulate_feature_patch → fit_template_center → 装 record; try/catch 兜底, 失败也返回完整字段 |
 | `src/mc/run_nominal_mc_matrix.m` | 主驱动: 校验 → build_mc_jobs → 预分配 records → for / parfor 跑全部 → summary (n_success/n_low_obs/n_error + 耗时 + cfg snapshot + timestamp) |
 | `src/mc/compute_mc_coverage.m` | 5B: records → per-(pattern, z) coverage_table (25 字段). HANDOFF §6.3 公式: bias/std/rmse + 1σ/2σ coverage + κ=max(1,sqrt(E[r²])) inflation + 2D Mahalanobis (sample cov, 禁 inv) + low_obs/error 过滤 + insufficient_samples 兜底 |
-| `src/mc/write_template_uncertainty_lut.m` | 5C: coverage_table → `template_uncertainty_lut.mat` (-v7 通用). LUT entry 21 字段 (κ/σ_mc_floor/σ_model/coverage/bias/rmse + source='lut_file') + meta (schema_version='5C-v1'/preset/n_pass/lw/reject). Preliminary nominal acceptance: Pass cov1σ∈[0.63,0.75] 两轴 / LowWeight ∈[0.50,0.85] / Reject 其他或 insufficient/error_rate>0.20 |
+| `src/mc/write_template_uncertainty_lut.m` | 5C: coverage_table → `template_uncertainty_lut.mat` (-v7 通用). LUT entry 21 字段 (κ/σ_mc_floor/σ_model/coverage/bias/rmse + source='lut_file') + meta (schema_version='5C-v1'/preset/n_pass/lw/reject). Acceptance 调 `classify_nominal_acceptance` |
+| `src/mc/classify_nominal_acceptance.m` | 5C 公共 classifier: coverage cell → 'Pass'/'LowWeight'/'Reject'/'unknown' + 说明. 被 `write_template_uncertainty_lut` 和 `task5_nominal_mc` 复用, 保证 LUT entry 和 task5 验收口径一致 |
+| `task5_nominal_mc.m` (项目根) | 5D 驱动脚本: 5 步流水 (preset → run_nominal_mc_matrix → compute_mc_coverage → write_template_uncertainty_lut → acceptance 验收). 写出 records_*.mat / coverage_*.csv / summary_*.txt 到 output/mc_nominal/. acceptance 验收看 critical cells (A3/A4/B3 × z∈{-0.5,0,+0.5}) 全部 cov1σ ∈ [0.63, 0.75]. 用法: `task5_nominal_mc('small', true, true)` |
 | `src/fit/lookup_template_uncertainty_lut.m` (5C 升级) | 'lut' 模式真读 `.mat`. persistent cache + mtime 失效防 stale. 同 pattern 中最近邻 z. 文件缺失/pattern 缺失 → fallback cfg 默认 + warn 一次. source 字段 ∈ {'cfg_default', 'cfg_default_fallback', 'lut_file'} |
 | `cfg/cfg_default.m` (5C +1 字段) | `cfg.template_uncertainty_lut_path = 'cfg/template_uncertainty_lut.mat'` (cfg/ 不 gitignore, 用户在本地跑完 MC 写到这里再 push) |
 | `src/integration/validate_pipeline_config.m` (+1 校验) | `template_uncertainty_lut_path` 必须为非空 char |
 | `tests/mc/test_mc_harness_smoke.m` | 5A: T1 presets / T2 jobs / T3 seeds / T4 单 fit / T5 error / T6 driver / T7 字段一致 / T8 bit-exact |
 | `tests/mc/test_mc_coverage.m` | 5B: T1 schema 25 字段 / T2 零误差 → cov=1, κ=1 / T3 N(0,σ) → cov1σ≈0.683 / T4 N(0,2σ) → cov1σ≈0.38, κ≈2 / T5 bias 检测 / T6 (pattern,z) 切片 / T7 insufficient → NaN+flag / T8 low_obs 过滤 / T9 2D iso → cov95≈0.95 / T10 error_rate |
 | `tests/mc/test_template_uncertainty_lut_io.m` | 5C: T1 write schema / T2 4 类 acceptance / T3 stub / T4 missing file fallback / T5 hit / T6 nearest z (0.2→0, 0.4→0.5, -1.0→-0.5) / T7 pattern missing fallback / T8 cache mtime 失效 reload / T9 e2e 合成 records → coverage → LUT round-trip / T10 cfg path validator |
+| `tests/mc/test_classify_nominal_acceptance.m` | 5C: T1 Pass / T2 LowWeight / T3 Reject (cov<0.5) / T4 insufficient 优先 / T5 error_rate 优先 / T6 NaN → unknown |
 
 5A + 5B + 5C 已挂入 `code_test()` 和 `run_all_tests()`. 不破坏任何既有测试 (test_compute_sigma_used T6 / test_validate_pipeline_config 都通过). 默认全部不进入 fit / WLS / 报告路径 — 仅当调用方:
   (1) 显式调 `run_nominal_mc_matrix` + `compute_mc_coverage` + `write_template_uncertainty_lut`, 或
@@ -337,33 +340,50 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 
 ### 6.0.1 5D 用户操作步骤 (本地 MATLAB+parfor)
 
+**一行命令** (推荐, 用驱动脚本):
+
 ```matlab
-% 1. 在 MATLAB R2020a+ 项目根目录:
-mc_cfg = get_mc_preset('small');   % 或 'full'
-mc_cfg.use_parfor = true;          % 8 核 ~ 15 min ('small') 或 ~ 2-3h ('full')
-cfg = cfg_default();
-[records, summary] = run_nominal_mc_matrix(mc_cfg, cfg);
-
-% 2. 算 coverage
-coverage_table = compute_mc_coverage(records);
-
-% 3. 写 LUT
-write_template_uncertainty_lut(coverage_table, ...
-    cfg.template_uncertainty_lut_path, summary);
-
-% 4. 验收: 检查 nominal_acceptance_class 是否有足够 Pass
-n_pass = sum(strcmp({coverage_table.nominal_acceptance_class}, 'Pass'));
-n_total = numel(coverage_table);
-fprintf('Pass: %d/%d (%.0f%%)\n', n_pass, n_total, 100*n_pass/n_total);
-
-% 5. push (LUT 在 cfg/, 不被 gitignore)
-% $ git add cfg/template_uncertainty_lut.mat
-% $ git commit -m "Task 5D: nominal MC LUT (small preset)"
-% $ git push
+% 在 MATLAB R2020a+ 项目根目录, git pull 到最新:
+task5_nominal_mc();                       % 默认 'small' + parfor + 写 LUT
+task5_nominal_mc('full');                 % 全量 13,500 fits, ~3h
+task5_nominal_mc('small', false);         % 单核 (无 Parallel Computing Toolbox)
+task5_nominal_mc('small', true, false);   % 跑不写 LUT (dry run)
 ```
 
-5D 验收门槛 (HANDOFF §6.5): A3/A4/B3 在 z ∈ {-0.5, 0, +0.5} 的 coverage_1σ 都在
-[0.63, 0.75]. 否则不要进 Task 6, 回 Task 3/4 检查渲染 / 优化 / Jacobian.
+驱动会自动:
+  1. `get_mc_preset(preset)` → `run_nominal_mc_matrix` → records
+  2. records 存 `output/mc_nominal/records_<ts>.mat` (可复用做 ad-hoc 分析)
+  3. `compute_mc_coverage(records)` → coverage_table
+  4. coverage 写 `output/mc_nominal/coverage_<ts>.csv` (人读)
+  5. `write_template_uncertainty_lut(...)` → `cfg/template_uncertainty_lut.mat`
+  6. 调 `classify_nominal_acceptance` 算 Pass/LowWeight/Reject 分布
+  7. critical cells (A3/A4/B3 × z={-0.5,0,+0.5}) 全部 cov1σ ∈ [0.63, 0.75] → acceptance PASS
+  8. 写 `output/mc_nominal/summary_<ts>.txt` (per-cell 表 + 验收状态)
+
+acceptance PASS → 可进 Task 6.
+acceptance FAIL → 不要进 Task 6. 回 Task 3/4 检查 Jacobian / 渲染 / σ_used 公式.
+
+LUT push 步骤 (PASS 后):
+
+```bash
+git add cfg/template_uncertainty_lut.mat
+git commit -m "Task 5D: nominal MC LUT (small preset)"
+git push
+```
+
+push 完远程 `mode='lut'` 即生效 (`lookup_template_uncertainty_lut` 自动从 .mat 读).
+
+**手动展开** (调试 / 自定义参数):
+
+```matlab
+mc_cfg = get_mc_preset('small');
+mc_cfg.use_parfor = true;
+mc_cfg.n_seeds = uint32(50);              % 覆盖 preset 默认
+[records, summary] = run_nominal_mc_matrix(mc_cfg, cfg_default());
+coverage_table = compute_mc_coverage(records, struct('min_n_seeds', 20));
+write_template_uncertainty_lut(coverage_table, ...
+    'cfg/template_uncertainty_lut.mat', summary);
+```
 
 ### 6.1 目标
 

@@ -94,7 +94,7 @@ for k = 1:N
     e.sigma_model_u_pix     = sigma_model_default;
     e.sigma_model_v_pix     = sigma_model_default;
 
-    [e.nominal_acceptance_class, e.acceptance_reason] = classify_acceptance(c);
+    [e.nominal_acceptance_class, e.acceptance_reason] = classify_nominal_acceptance(c);
 
     e.n_seeds_used          = c.n_seeds_used;
     e.coverage_1sigma_u     = c.coverage_1sigma_u;
@@ -168,40 +168,6 @@ e = struct( ...
     'rmse_u_pix',                NaN, ...
     'rmse_v_pix',                NaN, ...
     'source',                    'lut_file');
-end
-
-
-function [cls, reason] = classify_acceptance(c)
-% Preliminary nominal acceptance (Task 6 stress 后会精化).
-if c.insufficient_samples
-    cls = 'Reject';
-    reason = sprintf('insufficient_samples (n_used=%u)', c.n_seeds_used);
-    return;
-end
-if c.error_rate > 0.20
-    cls = 'Reject';
-    reason = sprintf('error_rate=%.2f > 0.20', c.error_rate);
-    return;
-end
-c1u = c.coverage_1sigma_u;
-c1v = c.coverage_1sigma_v;
-if ~isfinite(c1u) || ~isfinite(c1v)
-    cls = 'unknown';
-    reason = 'coverage_1σ non-finite';
-    return;
-end
-in_pass = @(x) (x >= 0.63 && x <= 0.75);
-in_lw   = @(x) (x >= 0.50 && x <= 0.85);
-if in_pass(c1u) && in_pass(c1v)
-    cls = 'Pass';
-    reason = '';
-elseif in_lw(c1u) && in_lw(c1v)
-    cls = 'LowWeight';
-    reason = sprintf('cov1σ=(%.2f,%.2f) outside Pass [0.63,0.75]', c1u, c1v);
-else
-    cls = 'Reject';
-    reason = sprintf('cov1σ=(%.2f,%.2f) outside LowWeight [0.50,0.85]', c1u, c1v);
-end
 end
 
 
