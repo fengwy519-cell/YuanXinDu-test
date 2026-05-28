@@ -110,7 +110,24 @@ assert(strcmp(cfg12_out.estimator_mode, 'template_primary'), ...
 assert(cfg12_out.use_pattern_z_acceptance, ...
     'T12: should keep use_pattern_z_acceptance=true');
 
-fprintf('test_validate_pipeline_config: PASSED (12 sub-tests)\n');
+% T13: (Task 5C) template_uncertainty_lut_path
+%   13a 默认非空 char
+assert(isfield(cfg, 'template_uncertainty_lut_path'), ...
+    'T13a: cfg.template_uncertainty_lut_path missing');
+assert(ischar(cfg.template_uncertainty_lut_path) ...
+    && ~isempty(cfg.template_uncertainty_lut_path), ...
+    'T13a: default path should be non-empty char');
+%   13b 空字符 → invalid
+cfg13a = cfg; cfg13a.template_uncertainty_lut_path = '';
+expect_invalid(cfg13a, 'T13b empty lut_path');
+%   13c 非 char → invalid
+cfg13b = cfg; cfg13b.template_uncertainty_lut_path = 42;
+expect_invalid(cfg13b, 'T13c non-char lut_path');
+%   13d 字段缺失 → invalid
+cfg13c = cfg; cfg13c = rmfield(cfg13c, 'template_uncertainty_lut_path');
+expect_invalid(cfg13c, 'T13d missing lut_path');
+
+fprintf('test_validate_pipeline_config: PASSED (13 sub-tests)\n');
 
 end
 

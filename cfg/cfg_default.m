@@ -215,6 +215,13 @@ cfg.template_default_sigma_mc_floor_pix = 0.01;     % Monte Carlo 散布底 (pix
 cfg.template_default_sigma_model_pix    = 0.05;     % 模型失配 bias 上限 (pix), 保守值
                                                     % sigma_floor 继承 cfg.sigma_floor_pix (WLS 用同一字段)
 
+% --- Task 5C: template_uncertainty_lut.mat 路径 ---
+% mode='lut' 时 lookup_template_uncertainty_lut 从此路径读 .mat. 文件不存在
+% (e.g. MC 还没在本机跑过) 时 warn 一次然后 fallback 到 cfg 默认 (mode='stub' 行为).
+% 默认 'cfg/template_uncertainty_lut.mat' — 与 cfg_default.m 同目录, 不被
+% .gitignore 排除, 用户在 MATLAB 本地跑完 MC 后 git add+commit+push 即生效.
+cfg.template_uncertainty_lut_path      = 'cfg/template_uncertainty_lut.mat';
+
 cfg.report_mode                        = 'simulation';
                                                     % 'simulation'  : 顶层显示 Algorithm QC, 有 truth/error/coverage
                                                     % 'measurement' : 顶层显示 Measurement Verdict, 无 truth

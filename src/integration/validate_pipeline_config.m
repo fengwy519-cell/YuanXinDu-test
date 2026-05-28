@@ -23,6 +23,7 @@ function cfg = validate_pipeline_config(cfg)
 %   8. (Task 4B) template_default_kappa             scalar > 0 finite
 %   9. (Task 4B) template_default_sigma_mc_floor_pix scalar >= 0 finite
 %  10. (Task 4B) template_default_sigma_model_pix    scalar >= 0 finite
+%  11. (Task 5C) template_uncertainty_lut_path       非空 char (字符路径)
 %
 % 输入/输出:
 %   cfg in/out 透传, 不修改任何字段. 非法配置直接 error, 不静默 fallback.
@@ -121,6 +122,17 @@ check_nonneg_finite_scalar(cfg, 'template_default_sigma_mc_floor_pix');
 
 % (10) (Task 4B) template_default_sigma_model_pix: scalar >= 0, finite
 check_nonneg_finite_scalar(cfg, 'template_default_sigma_model_pix');
+
+% (11) (Task 5C) template_uncertainty_lut_path: non-empty char (路径)
+if ~isfield(cfg, 'template_uncertainty_lut_path')
+    error('validate_pipeline_config:invalid', ...
+        'cfg.template_uncertainty_lut_path is missing');
+end
+p = cfg.template_uncertainty_lut_path;
+if ~((ischar(p) || (isstring(p) && isscalar(p))) && ~isempty(char(p)))
+    error('validate_pipeline_config:invalid', ...
+        'cfg.template_uncertainty_lut_path must be a non-empty char path');
+end
 
 end
 
