@@ -19,20 +19,23 @@ function mc_cfg = get_mc_preset(preset_name)
 %   .use_parfor         logical, true → parfor (MATLAB 推荐) / false → for
 %   .verbose            logical
 %   .save_per_fit_csv   logical, 是否同步写 CSV (Task 5B 用)
-%   .estimate_n_jobs    自动派生, n_patterns * n_z * n_noise * n_seeds
+%   .n_frames           uint32, 每 (ray,z) 帧数 (多帧 MC; 1=单帧)
+%   .estimate_n_jobs    自动派生, n_patterns * n_z * n_noise * n_seeds * n_frames
 %
-% === Task 5E Step A 重构 (Path B) ===
-%   原矩阵含离散 phase 维 {0.25,0.5,0.75} (人为三峰, 诊断 §4.4) — 已移除.
-%   现 phase 为 per-ray 连续采样 (build_mc_jobs 用 seed 派生); n_seeds 即每
-%   (pattern,noise) 的 ray 数, 一条 ray 跨所有 z 共享 phase (z 内层, zero-slope 方案 a).
-%   每 (pattern,z) cell 样本数 = n_noise × n_seeds (small: 1×100=100, 原 90).
+% === Task 5E (Path B) ===
+%   - 连续 phase (Step A): n_seeds 即每 (pattern,noise) 的 ray(measurement/phase) 数,
+%     一条 ray 跨所有 z 共享 phase (z 内层); 取代离散 {0.25,0.5,0.75} 三相位.
+%   - 多帧 MC (本次): n_frames 即每 (ray,z) 帧数 (同相位重复曝光). zero-slope 验收先把
+%     同 (ray,z) 帧平均成 per-z 质心再拟斜率 → 直接得交付物 θ_fake (随机噪声随帧平均
+%     缩, 跨相位 systematic 不缩), 无 σ 代理. 对齐真实测量每 z 拍 N_frame=10 帧.
+%   每 (pattern,z) cell 样本数 = n_noise × n_seeds × n_frames (small: 1×30×10=300).
 %
-% 规模对照 (Step A 后):
+% 规模对照:
 %   preset       n_jobs   MATLAB+parfor   说明
-%   smoke        2        N/A             1 pat × 1 z × 1 noise × 2 ray
-%   small        1,500    ~15min          3 × 5 × 1(20DN) × 100 ray
-%   full         13,500   ~2-3h           3 × 5 × 3 × 300 ray
-%   (Octave 单线程 ~30-80s/fit, 不建议跑 small/full; 用 MATLAB+parfor.)
+%   smoke        2        N/A             1 pat × 1 z × 1 noise × 2 ray × 1 frame
+%   small        4,500    ~30-60min       3 × 5 × 1(20DN) × 30 ray × 10 frame
+%   full         13,500   ~2-3h           3 × 5 × 3 × 30 ray × 10 frame
+%   (Octave 单线程慢, 不建议跑 small/full; 用 MATLAB+parfor.)
 %
 % 任何 preset 跑完后, 用 run_nominal_mc_matrix 的 records 进 Task 5B coverage
 % 统计, 再进 Task 5C 写 template_uncertainty_lut.mat.
@@ -49,7 +52,8 @@ mc_cfg = struct( ...
     'sigma_noise_DN',   [0, 10, 20], ...
     'phase_mode',       'continuous', ...
     'fixed_phase_pix',  0.5, ...
-    'n_seeds',          uint32(100), ...
+    'n_seeds',          uint32(30), ...
+    'n_frames',         uint32(1), ...
     'seed_base',        uint32(20260527), ...
     'use_parfor',       false, ...
     'verbose',          true, ...
@@ -68,19 +72,23 @@ switch lower(preset_name)
         mc_cfg.phase_mode     = 'fixed';
         mc_cfg.fixed_phase_pix = 0.5;
         mc_cfg.n_seeds        = uint32(2);
+        mc_cfg.n_frames       = uint32(1);
         mc_cfg.use_parfor     = false;
         mc_cfg.verbose        = false;
 
     case 'small'
-        % 默认: 3 pattern × 5 z × 1 noise × 100 ray = 1,500 fits.
+        % 3 pattern × 5 z × 1 noise × 30 ray × 10 frame = 4,500 fits.
         % 仅保留 noise = 20 DN (现实工况); 0/10 noise 留给 full.
+        % 30 ray(phase) → zero-slope RMS 样本; 10 frame/z → 帧平均得交付物 θ_fake.
         mc_cfg.sigma_noise_DN = 20;
-        mc_cfg.n_seeds        = uint32(100);
+        mc_cfg.n_seeds        = uint32(30);
+        mc_cfg.n_frames       = uint32(10);
 
     case 'full'
-        % 3 pattern × 5 z × 3 noise × 300 ray = 13,500 fits.
+        % 3 pattern × 5 z × 3 noise × 30 ray × 10 frame = 13,500 fits.
         mc_cfg.sigma_noise_DN = [0, 10, 20];
-        mc_cfg.n_seeds        = uint32(300);
+        mc_cfg.n_seeds        = uint32(30);
+        mc_cfg.n_frames       = uint32(10);
 
     case 'custom'
         % 默认骨架, 留给调用方手动覆盖各字段. 不做改动.
@@ -93,6 +101,7 @@ end
 mc_cfg.estimate_n_jobs = numel(mc_cfg.patterns) ...
                        * numel(mc_cfg.z_mm) ...
                        * numel(mc_cfg.sigma_noise_DN) ...
-                       * double(mc_cfg.n_seeds);
+                       * double(mc_cfg.n_seeds) ...
+                       * double(mc_cfg.n_frames);
 
 end

@@ -40,10 +40,10 @@ function test_mc_harness_smoke(test_output_dir_base)
         sprintf('T1: smoke n_jobs=%d expected 2', mc_smoke.estimate_n_jobs));
     assert(isequal(mc_smoke.patterns, {'A4'}), 'T1: smoke pattern');
     mc_small = get_mc_preset('small');
-    assert(mc_small.estimate_n_jobs == 3 * 5 * 1 * 100, ...
+    assert(mc_small.estimate_n_jobs == 3 * 5 * 1 * 30 * 10, ...
         sprintf('T1: small n_jobs=%d', mc_small.estimate_n_jobs));
     mc_full = get_mc_preset('full');
-    assert(mc_full.estimate_n_jobs == 3 * 5 * 3 * 300, ...
+    assert(mc_full.estimate_n_jobs == 3 * 5 * 3 * 30 * 10, ...
         sprintf('T1: full n_jobs=%d', mc_full.estimate_n_jobs));
     threw = false;
     try, get_mc_preset('does_not_exist'); catch, threw = true; end
@@ -55,39 +55,42 @@ function test_mc_harness_smoke(test_output_dir_base)
     jobs = build_mc_jobs(mc_smoke);
     assert(numel(jobs) == 2, sprintf('T2: jobs n=%d expected 2', numel(jobs)));
     expected_fields = {'job_idx','pattern','z_mm','sigma_noise_DN', ...
-                       'phase_u_pix','phase_v_pix','ray_idx','z_idx','seed'};
+                       'phase_u_pix','phase_v_pix','ray_idx','z_idx','frame_idx','seed'};
     got = fieldnames(jobs(1));
     assert(isequal(sort(got), sort(expected_fields(:))), ...
         'T2: job field set mismatch');
     fprintf('  T2 build_mc_jobs:     n_jobs=%d, fields ok  PASS\n', numel(jobs));
 
-    %% ===== T3: ray 结构 (z 内层) + 连续 phase + seed 确定性 (Step A) =====
+    %% ===== T3: ray/z/frame 结构 + 连续 phase + seed 确定性 (Step A + 多帧) =====
     mc_t3 = get_mc_preset('custom');
     mc_t3.patterns       = {'A2'};
     mc_t3.z_mm           = [-0.5, 0, 0.5];    % n_z = 3
     mc_t3.sigma_noise_DN = 0;
     mc_t3.n_seeds        = uint32(2);          % 2 rays
+    mc_t3.n_frames       = uint32(2);          % 2 帧/(ray,z)
     mc_t3.seed_base      = uint32(1000);
     jobs_t3 = build_mc_jobs(mc_t3);
-    assert(numel(jobs_t3) == 6, ...            % 2 ray × 3 z (z 内层)
-        sprintf('T3: n_jobs=%d expected 6', numel(jobs_t3)));
+    assert(numel(jobs_t3) == 12, ...           % 2 ray × 3 z × 2 frame (z 内层, frame 最内)
+        sprintf('T3: n_jobs=%d expected 12', numel(jobs_t3)));
     seeds = double([jobs_t3.seed]);
     assert(all(diff(seeds) == 1), 'T3: noise seeds not strictly +1');
     assert(seeds(1) == 1001, 'T3: seed = seed_base + job_idx (1-based)');
     ray = double([jobs_t3.ray_idx]);
     zix = double([jobs_t3.z_idx]);
-    assert(isequal(ray, [1 1 1 2 2 2]), 'T3: ray_idx (z 内层, 同 ray 连续)');
-    assert(isequal(zix, [1 2 3 1 2 3]),  'T3: z_idx 每 ray 循环 1..n_z');
+    fix = double([jobs_t3.frame_idx]);
+    assert(isequal(ray, [1 1 1 1 1 1 2 2 2 2 2 2]), 'T3: ray_idx (ray 最外)');
+    assert(isequal(zix, [1 1 2 2 3 3 1 1 2 2 3 3]), 'T3: z_idx (z 内层)');
+    assert(isequal(fix, [1 2 1 2 1 2 1 2 1 2 1 2]), 'T3: frame_idx (frame 最内)');
     phu = [jobs_t3.phase_u_pix];  phv = [jobs_t3.phase_v_pix];
-    assert(phu(1)==phu(2) && phu(2)==phu(3), 'T3: 同 ray 跨 z 应共享 phase');
-    assert(phu(1) ~= phu(4), 'T3: 跨 ray phase 应不同 (连续采样, 非离散重复)');
+    assert(all(phu(1:6)==phu(1)), 'T3: 同 ray 跨 z/frame 应共享 phase');
+    assert(phu(1) ~= phu(7), 'T3: 跨 ray phase 应不同 (连续采样)');
     assert(phu(1) ~= phv(1), 'T3: phase u/v 应独立');
     assert(all(phu>=0 & phu<1) && all(phv>=0 & phv<1), 'T3: phase 须 ∈ [0,1)');
     jobs_t3b = build_mc_jobs(mc_t3);           % 同 seed_base 重跑
     assert(isequal([jobs_t3.phase_u_pix], [jobs_t3b.phase_u_pix]), ...
         'T3: phase 应对 seed_base 确定性可复现');
-    fprintf('  T3 ray/phase/seed:    rays=%s z内层 phase_u=[%.3f,%.3f] 确定+连续  PASS\n', ...
-        mat2str(unique(ray)), phu(1), phu(4));
+    fprintf('  T3 ray/z/frame:       12 jobs (2ray×3z×2frame) phase_u=[%.3f,%.3f] 确定+连续  PASS\n', ...
+        phu(1), phu(7));
 
     %% ===== T4: run_single_mc_fit smoke =====
     rec = run_single_mc_fit(jobs(1), cfg);
