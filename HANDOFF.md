@@ -400,7 +400,14 @@ write_template_uncertainty_lut(coverage_table, ...
 
 ### 6.1 目标
 
-**验证 nominal (同模型仿真) 下** template estimator 的随机误差、coverage、κ inflation factor。**这是确认算法实现和不确定度计算正确性的第一关**。如果 nominal coverage 都不达标，不要进 Task 6 stress。
+**验证 nominal (同模型仿真) 下** template estimator 的随机误差、coverage、κ inflation factor。**这是确认算法实现和不确定度计算正确性的第一关**。
+
+> **Path B 重述 (Task 5E Step D)**: Task 5 的边界 = **仿真器对其自身 fit 的内部一致性**
+> (sim oversample=10 vs fit aa=4 的失配也在此暴露)。验收已从"单帧高斯 coverage"
+> 改为**交付物级 θ 门**: zero-slope RMS|θ_fake| < 0.005 mrad + per-cell chi2_red∈[0.8,1.5]
+> (κ 校准后), coverage 降为非阻塞辅助。**σ_model / σ_mc_floor 在 nominal 阶段不参与**
+> (置 0; 见 task5_nominal_mc): 它们是对 σ_fit 的保护性 floor, 真实量级由 Task 6 stress
+> 估出再回填 LUT。nominal 不达标时不要进 Task 6。
 
 ### 6.2 最小仿真矩阵 (第一版)
 
@@ -471,6 +478,14 @@ template_uncertainty_lut.mat
 ### 7.1 目标
 
 引入 **PSF / 背景 / 几何**三类扰动, 估算 `σ_model`（模型失配 bias 上限）, 输出 pattern × z acceptance 表（Pass / LowWeight / Reject）。
+
+> **Path B 边界 (Task 5E Step D)**: Task 6 = **在 Task 5 LUT 之上叠加显式扰动**。
+> σ_model 是 Task 6 的产物 —— **此处才把 per-(pattern,z) σ_model 量化并回填 LUT**
+> (届时 LUT schema 可加 `sigma_model_u/v_pix` 字段, 同步 write/lookup/test 三处)。
+> 注意探针 1 (诊断 §2.3) 已表明: 在**充分收敛**下 sim(os10)-vs-fit(aa4) 的纯模型
+> 失配**中心偏置可忽略** (~0, 仅抬高 σ_fit 残差底), 故 σ_model 主要来自 Task 6 的
+> **真实扰动** (PSF 形变 / 几何公差 / 背景), 而非 aa4≠os10 本身。在 Task 6 落地前,
+> σ_model 维持 cfg 级保守默认 (`cfg.template_default_sigma_model_pix`), 不进 LUT。
 
 ### 7.2 第一版扰动 (三类)
 
@@ -652,6 +667,12 @@ run_end_to_end_demo()   % 注入 θ_x=0.10, A2 全流程
 | 28 | `2ac5404` | Task 5D self-validation: post-κ coverage 才是验收正确指标 |
 | 29 | `bb7c67b` | Task 5D phase-split 诊断: 区分 phase-bias 失配 vs σ_fit 派生不准 |
 | 30 | `c9dcdc7` | docs(Task5): 复盘+诊断+Path B 计划 — 新增 TASK5_DIAGNOSIS_AND_PLAN.md |
+| 31 | `517a0e1` | docs+cleanup(Task5E): 修文档漂移 + 统一验收口径单一来源 |
+| 32 | `2653d1c` | probe(Task5E): 新增两个 Path B 动手前探针 (inverse-crime / bootstrap-σ) |
+| 33 | `6427aba` | docs(Task5E): 写入探针实测结论到诊断 §2.3 |
+| 34 | `d2ac326` | Task5E Step A: build_mc_jobs 连续 phase + z 内层 ray + 取消 max_iter 节流 |
+| 35 | `ec0e747` | Task5E Step B: 验收改 chi2 + 零斜率 θ_fake (取代单帧 coverage 硬门) |
+| 36 | `8fbea51` | docs(Task5E): 进度标记 Step A/B 完成 + Step C 改为待 MC 重跑定 |
 
 ---
 

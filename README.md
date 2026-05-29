@@ -33,7 +33,7 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 **Task 0-4 全部落地, Task 5A-5C (MC harness / coverage / LUT) 就位, 5D 已在本地 MATLAB 跑过一次 `small` (1350 fits)**. legacy 行为零破坏.
 首版验收 FAIL, 但经诊断确认: **核心质心定位算法健康** (干净亚像素点 0.0001-0.002 pix, σ_fit κ=1); FAIL 主因是**验收指标错位** (卡单帧高斯 coverage 而非交付物 θ 的 chi2/零斜率) + **离散 phase 人为非高斯**.
-下一步是 **Task 5E (Path B)**: 连续 phase 采样 / 验收改 chi2+零斜率 / B3 协方差修复 / σ_model 语义. 详见 **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)**.
+**Task 5E (Path B) 进行中**: Step A✓ (连续 phase + z 内层 ray + 取消 max_iter 节流) / Step B✓ (验收改 chi2 + 零斜率 RMS|θ_fake|) 已落地并自测; **Step C (B3 σ) 待 small MC 重跑定** / Step D (σ_model 语义 + 文档) 收尾中. 详见 **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)**.
 
 ---
 

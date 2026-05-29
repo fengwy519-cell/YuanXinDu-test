@@ -13,6 +13,12 @@
 
 ## 0. TL;DR (给赶时间的人)
 
+> **实测更新 (以 §2.3 为准)**: 下面 1-5 点写于探针前。探针实测 (§2.3) 对 A3/A4 与
+> B3 的归因有**修正/确认**: A3/A4 偏置主因是 **max_iter=12 欠收敛 + 离散 phase**
+> (非"随 |z| 增大的模型失配"; 充分收敛下偏置≈0, 失配仅抬高 σ_fit 残差底);
+> B3 κ 大是 **outlier/多盆地** (非协方差公式 bug)。Path B 验收已落地 (Step A✓/B✓),
+> **Step C 是否需要待 small MC 重跑定** (见 §8 进展)。
+
 1. **MC 仿真器无辜, 统计 (`compute_mc_coverage`) 无辜。** 问题在 fit 侧, 但
    **不在最核心的质心位置定位** —— 那个是健康的 (干净亚像素点上精度
    0.0001-0.002 pix, σ_fit 完美校准 κ=1)。
@@ -219,6 +225,12 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
 
 ### Step C — B3 协方差单独调查 (唯一真 bug 候选)
 
+> **探针2 结论 (§2.3) + 待定**: 探针2 已答 — B3 κ=43 是 **outlier/多盆地** (核心 robust
+> 散布≈Hessian σ, 仅差 ~1.5×), **非公式 bug**。故方向 = empirical/robust σ + outlier 门,
+> 而非修 Schur/σ_residual 公式。**且 Step C 是否要做本身待定**: Path B 新验收
+> (chi2+zero-slope, κ-inflation 吸收散布) 下 B3 很可能直接过; **仅当 small MC 重跑显示
+> B3 RMS|θ_fake| > 0.005 mrad 时才实现**。下方原候选 (1)-(3) 已被探针2 基本排除。
+
 - 回 Task 4 看 `template_center_covariance` 在细单线上的 Schur complement /
   σ_residual 估计。候选: (1) analytic vs FD Jacobian 已知差 10.8% (HANDOFF
   §4.0.1), 单线方向更敏感; (2) varpro 的 nuisance 协方差未充分扣除;
@@ -227,6 +239,13 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
   还是改用 bootstrap/empirical σ。
 
 ### Step D — 框架语义: 明确 σ_model 边界
+
+> **已落实 (文档, Task 5E)**: HANDOFF §6.1/§7.1 措辞已更新 (Task 5 = 仿真器内部一致性
+> + 交付物级 θ 门; Task 6 = 显式扰动 + per-cell σ_model 回填)。**关键修正**: 探针1 (§2.3)
+> 表明充分收敛下 sim(os10)-vs-fit(aa4) 纯失配**中心偏置≈0** (仅抬 σ_fit 残差底),
+> 故 σ_model **量级小**, 主要来自 Task 6 的真实扰动 (PSF/几何/背景), 不是 aa4≠os10。
+> **决定: σ_model 暂维持 cfg 级保守默认 (`cfg.template_default_sigma_model_pix`),
+> 不进 LUT schema**; per-cell σ_model 留 Task 6 量化时再加 LUT 字段 (同步 write/lookup/test)。
 
 - 把"sim oversample=10 vs fit aa=4"的失配明确**纳入 σ_model** (原属 Task 6),
   在 LUT 以 `σ_mc_floor = std_pooled` 落地。
