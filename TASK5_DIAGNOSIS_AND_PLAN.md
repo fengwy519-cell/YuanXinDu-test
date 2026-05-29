@@ -308,15 +308,24 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
 
 ## 8. 给下一个接手者的执行顺序
 
+> **进展 (2026-05-29)**: 步骤 1-5 已完成 (探针✓→§2.3; Step A✓ commit d2ac326;
+> Step B✓ commit ec0e747). **Step C (B3 协方差) 的必要性已变成"待 MC 重跑定":**
+> 探针2 表明 B3 的 κ=43 是 outlier/多盆地 (核心 robust 散布≈Hessian σ), 而
+> Path B 新验收已不要求单帧高斯 coverage —— κ-inflation 让 σ_used 吸收散布,
+> chi2 按构造≈1, zero-slope 用 σ_used 加权. 故 **B3 很可能在 Step A+B 后直接过
+> 新验收, 无需专门改协方差**. 正确做法: 先重跑 small MC (步骤 8) 看 B3 的
+> RMS|θ_fake| 是否 <0.005; 若仍超, 再做 Step C (empirical/robust σ + outlier 门).
+> 不要在未确认 B3 失败前提前实现 Step C (避免过度工程).
+
 ```
-1. 读本文 + HANDOFF §6 + 看 output/mc_nominal/ 下的 records / coverage_post CSV
-2. 写并跑探针 1 + 探针 2 (§6), 把结论补回本文 §2 末尾
-3. 据探针结论定稿 Step A-D 的具体实现 (尤其 B3 是修公式还是换 σ 估计)
-4. Step A (build_mc_jobs 连续 phase + z 内层 ray) → 更新 smoke 单测 → smoke 验
-5. Step B (新增 chi2 + zero-slope 验收函数 + 合成单测) → 改 task5_nominal_mc 判定
-6. Step C (B3 协方差修复) → 单测
-7. Step D (σ_model 语义 + LUT schema + 文档措辞)
-8. 重跑 small MC → 看新验收 (chi2≈1 + zero-slope θ<0.005 mrad) → 决定进 Task 6
+1. [✓] 读本文 + HANDOFF §6 + 看 output/mc_nominal/ 下的 records / coverage_post CSV
+2. [✓] 写并跑探针 1 + 探针 2 (§6), 把结论补回本文 §2 末尾 (→ §2.3)
+3. [✓] 据探针结论定稿 Step A-D (探针2: B3 走 empirical/robust σ 而非修公式)
+4. [✓] Step A (build_mc_jobs 连续 phase + z 内层 ray, 取消 max_iter 节流) → smoke 单测✓
+5. [✓] Step B (compute_theta_slope_acceptance: chi2 + zero-slope + 合成单测) → 改 task5 判定
+6. [⏳ 待定] Step C (B3 协方差修复) → 仅当步骤 8 显示 B3 仍超 zero-slope 门时才做
+7. [ ] Step D (σ_model 语义 + LUT schema + 文档措辞)
+8. [ ] 重跑 small MC → 看新验收 (chi2≈1 + zero-slope RMS|θ_fake|<0.005 mrad) → 决定 Step C / 进 Task 6
 ```
 
 **验收通过的新定义** (替代旧的单帧 coverage 门):
