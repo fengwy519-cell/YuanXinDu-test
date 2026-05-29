@@ -66,9 +66,18 @@ test_no_inv_usage()    % 验证全项目无 inv(), 这是硬性规则
 | 5A (MC harness 骨架) | ✅ | `3995c6e` | `src/mc/` 5 文件: `get_mc_preset` (smoke / small=1,350 / full=13,500) + `build_mc_jobs` (cross product → 扁平 jobs) + `make_mc_record_template` (32 字段固定 schema) + `run_single_mc_fit` (parfor-safe, error path 字段完整) + `run_nominal_mc_matrix` (主驱动 + 进度 + summary); 烟测 8 sub-test (preset/jobs/seeds/single fit/error path/driver/字段一致/确定性), Octave A4 小窗口 < 1s/fit |
 | 5B (coverage 统计) | ✅ | `f0d55b6` | `compute_mc_coverage.m`: per-(pattern, z) 切片 → bias/std/rmse + 1σ/2σ coverage (HANDOFF §6.3) + κ inflation = max(1, sqrt(E[r²])) + 2D Mahalanobis (sample cov, 禁 inv) + low_obs/error 过滤 + insufficient_samples 兜底; 25 字段固定 schema; 10 sub-test 合成 records 验公式 (N(0,σ)→cov≈0.683/κ=1, N(0,2σ)→cov≈0.38/κ=2, 2D iso→cov95≈0.95), < 5s |
 | 5C (LUT 写盘)   | ✅ | (本轮 commit) | `write_template_uncertainty_lut.m` + `lookup_template_uncertainty_lut` 升级 + cfg 新字段 `template_uncertainty_lut_path` (默认 `'cfg/template_uncertainty_lut.mat'`, 非 gitignore). 21 字段 LUT entry schema + meta (schema_version='5C-v1' / build_timestamp / n_pass/lowweight/reject). Preliminary nominal acceptance: Pass (cov1σ∈[0.63,0.75] 两轴) / LowWeight (∈[0.50,0.85]) / Reject (其他/insufficient/error_rate>0.20). lookup 改: 'lut' 模式真读 .mat (persistent cache + mtime 失效), 文件缺失/pattern 缺失 fallback 到 cfg 默认 (warn 一次). 10 sub-test (schema/classify/stub/fallback/hit/nearest-z/cache-invalidate/round-trip/validator). validate_pipeline_config + test 各 +1 校验 (T13). |
-| **5D (全量 MC 跑)** | **⏳ 下一轮 (本地 MATLAB)** | — | **`run_nominal_mc_matrix(get_mc_preset('small'), cfg)` ~15 min → `compute_mc_coverage` → `write_template_uncertainty_lut('cfg/template_uncertainty_lut.mat')` → `git push`; 远程 `mode='lut'` 即生效** |
-| 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance |
+| 5D (全量 MC 跑) | ✅ 已跑 (诊断中) | `bb7c67b` | 用户本地 MATLAB+parfor 跑 `small` (1350 fits) 完成 3 次迭代 (σ_model floor → 裸 σ_fit → post-κ self-validation)。**首版验收 FAIL, 但经诊断确认是验收指标错位 + 离散 phase 人为非高斯, 非核心算法坏。** 详见 ⚠️ 下方。 |
+| **5E (复盘+转向 Path B)** | **⏳ 下一轮 (决策已定, 代码未改)** | — | **见 [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)。先跑 2 个探针取证, 再 Step A-D: phase 连续采样 / 验收改 chi2+零斜率 / B3 协方差修复 / σ_model 语义。** |
+| 6 | ⏳ | — | Stress sim + sigma_model + pattern/z acceptance (边界将在 5E Step D 重画) |
 | 7 | ⏳ | — | 受控 WLS 接入 + zero-slope sweep + 报告完善 |
+
+> ⚠️ **Task 5 重要转折 (必读)**: 5D 首次全量跑验收 FAIL, 但经 phase-split 诊断
+> 确认: **核心质心定位算法健康** (干净亚像素点精度 0.0001-0.002 pix, σ_fit κ=1)。
+> FAIL 主因是 (a) 验收指标错位 (卡单帧高斯 coverage 而非交付物 θ 的 chi2/零斜率),
+> (b) 离散 3-phase 采样人为制造非高斯三峰。唯一真要修算法的是 **B3 细单线协方差
+> 低估** (Task 4 层)。已决策转 **Path B** (务实/按物理规律: 模型失配归 σ_model,
+> 验收对齐 θ 层面)。**完整复盘 / 诊断数据 / Step A-D 计划 / 动手前探针 / 测试建议
+> 全部见 [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)。**
 
 **已完成 Task 不破坏任何 legacy 行为**。所有新功能默认关闭（`cfg.estimator_mode='legacy'`）。Task 3 shadow 接入也是零侵入: legacy 模式下 `attach_template_shadow_fit` 立即 no-op return, 完全不调 `fit_template_center`. `test_run_pattern_template_shadow` 用 `isequaln` 守护 legacy / shadow 下 fr 顶层字段 bit-exact 一致.
 

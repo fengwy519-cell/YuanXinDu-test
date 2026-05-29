@@ -1,0 +1,268 @@
+# Task 5 复盘、诊断与下一步计划
+
+> 本文档记录 Task 5 (Nominal Monte Carlo + coverage calibration) 在首次真实
+> 全量跑 (用户本地 MATLAB+parfor, `small` preset, 1350 fits) 之后的复盘结论、
+> 根因诊断、方向决策 (采纳 Path B) 和动手前的测试建议。
+>
+> **状态: 决策已定, 代码未改。** 下一个接手者按本文 §6 的"动手前两个探针"
+> 先取证, 再按 §5 的 Step A-D 落地。
+>
+> 关联文件: [HANDOFF.md](./HANDOFF.md) §6 (Task 5), [CONTEXT.md](./CONTEXT.md) §6/§8。
+
+---
+
+## 0. TL;DR (给赶时间的人)
+
+1. **MC 仿真器无辜, 统计 (`compute_mc_coverage`) 无辜。** 问题在 fit 侧, 但
+   **不在最核心的质心位置定位** —— 那个是健康的 (干净亚像素点上精度
+   0.0001-0.002 pix, σ_fit 完美校准 κ=1)。
+2. 两个**机制不同**的边缘问题:
+   - **A3/A4 三峰**: fit 前向模型保真度不足 (template aa=4 渲染 vs 仿真器
+     oversample=10), 系统性、有界、随 |z| 增大。**这是 σ_model 该管的"模型
+     失配", 不是 bug。**
+   - **B3 重尾 (κ=35-55)**: `template_center_covariance` 的 Hessian/CRLB 在
+     细单线弱可辨识特征上**系统性低估方差**。**这是唯一真正要"修算法"的点,
+     且在协方差层 (Task 4), 不在位置层 (Task 3)。**
+3. 验收指标错位: 我们把硬门卡在"单帧 coverage ∈ [0.63, 0.75]", 但交付物是
+   θ 斜率的不确定度, 它只要求 **`chi2_red ≈ 1`** (κ 已按构造保证) + **零斜率
+   sweep 不伪造 θ**。单帧高斯 coverage 是下游用不到的、且对非高斯误差先天
+   不可能通过的指标。
+4. **决策: 采纳 Path B** (承认模型失配, 纳入 σ_model; 改判定准则为 chi2 +
+   零斜率; phase 改连续采样; B3 协方差单独修)。
+5. **动手前先跑两个零成本探针** (§6), 用数据钉死"仿真器 vs 算法"的归属,
+   再按 §5 改。
+
+---
+
+## 1. 背景: 三次跑的演变
+
+| 跑次 | 配置 | 结果 | 学到什么 |
+|---|---|---|---|
+| 第 1 次 | σ_model=0.05 (cfg 默认占位) 参与 max | z≈0 处 cov→1.0 | σ_used 被 0.05 floor 顶死, 假高。floor 是生产保护, 不该进 nominal 验收。 |
+| 第 2 次 | σ_model=0, σ_mc_floor=0 (裸 σ_fit) | cov=0.1-0.4, κ=3-45 | σ_fit 不含 cross-phase 系统偏差; κ 检测到低估。 |
+| 第 3 次 | + post-κ self-validation | post-κ cov: A3/A4≈0.5, B3≈0.8 | **误差非高斯**: A3/A4 三峰, B3 重尾。κ 标量 inflation 救不了非高斯。 |
+| 诊断 | phase-split (`task5_diagnose`) | 见 §2 | **两套不同病灶被分离。** |
+
+每次的代码修复都已 commit (见 HANDOFF §10.4 之后的 5A-5D 系列), 本文不重复。
+
+---
+
+## 2. 诊断数据 (phase-split, 决定性证据)
+
+`task5_diagnose('output/mc_nominal/records_20260528T163307.mat')` 输出的关键切片。
+核心是看**每个 (pattern, z) 的 phase=0.50 行** (亚像素对称点, 无 pixel-locking
+偏置) 和 `rat = phase_bias_spread / within_phase_std`。
+
+### 2.1 A3/A4: phase=0.5 干净, 0.25/0.75 系统偏置 (pixel-locking)
+
+```
+A3 z=-0.5 ph=0.50:  bias=(+0.0001,-0.0003)  cov=(0.97,0.93)  κ=(1.00,1.00)   ← 完美
+A3 z=0    ph=0.50:  bias=(+0.0001,+0.0000)  cov=(0.77,0.97)  κ=(1.00,1.00)   ← 完美
+A4 z=±1.5 ph=0.50:  bias≈±0.002             cov=(1.00,1.00)  κ=(1.00,1.00)   ← 完美(略保守)
+
+A4 ph=0.25 bias_u 随 z:  z=0→+0.013, z=±0.5→+0.05, z=±1.5→+0.135   (随|z|增大)
+rat (A3/A4 全部): 2.7 ~ 24   (phase-bias 远大于 within-phase scatter)
+```
+
+**结论**:
+- 在干净亚像素点, 质心精度 0.0001-0.002 pix, σ_fit 完美校准 → **核心定位算法健康**。
+- bias 随 |z| 增大 (z=0 最小), **排除** mask 边缘 aa=4 锯齿 (那应 z=0 最锐时最糟);
+  指向 **PSF 卷积后整体亚像素定心量化误差**, 大 PSF 放大。
+- 这是 **fit 前向模型保真度** (template aa=4 ≠ 仿真器 oversample=10), 优化器本身
+  无偏 —— 它正确地把"稍不准的模板"拟合上去了。
+
+### 2.2 B3: phase-bias 不主导, Hessian 系统低估
+
+```
+B3 z=-0.5:  rat=(0.44,0.36)   ph=0.5 cov=(0.43,0.57)  κ=(11.6,7.8)
+B3 z=0:     rat=(0.69,0.54)   ph=0.5 cov=(0.33,0.33)  κ=(54.9,35.3)   ← κ 爆表
+B3 z=+0.5:  rat=(1.37,0.67)
+三个 phase 的 std 都 ~0.03-0.04 pix (一致), bias≈0
+```
+
+**结论**:
+- rat < 1 → phase-bias **不**主导, 与 A3/A4 机制**不同**。
+- bias≈0 + std 跨 phase 一致 → 不是渲染失配。
+- κ=35-55 意味着真实散布 ~0.03 pix, 而 Hessian 报 σ_fit ~0.0006 pix (小 ~50 倍)。
+- 物理: B3 细单线, 目标函数在亚像素尺度浅而粗糙, 噪声把优化器推入不同局部盆地
+  (真实散布大), 但收敛点曲率陡 (Hessian 报 σ 很小)。**CRLB/Hessian 在弱可辨识
+  特征上系统低估方差。**
+- 这是 `template_center_covariance` 层 (Task 4) 的问题, **是唯一真正要修算法的点**。
+  当前 κ-inflation 是打补丁, 非根治。
+
+---
+
+## 3. 分层定位 (问题归属)
+
+| 层 | 组件 | 判定 | 证据 |
+|---|---|---|---|
+| 1 | MC 编排 (`build_mc_jobs`/`run_single_mc_fit`) | ✅ 无辜 | 调度而已; 1350/1350 success, 0 error |
+| 2 | 统计 (`compute_mc_coverage`) | ✅ 无辜 | 合成高斯数据下 cov=0.683/κ=1 精确复现 (单测 T3/T7) |
+| 3 | **质心位置定位** (NCC + varpro + LM) | ✅ **健康** | 干净点 0.0001-0.002 pix, κ=1 |
+| 4 | **不确定度估计** (`template_center_covariance` σ_fit) | ⚠️ B3 真低估 | κ=55, Hessian 对细线不适用 |
+
+**仿真器是"更精确的真值发生器" (oversample=10), 当 fit (aa=4) 与它不一致时,
+该质疑 fit 的前向模型, 不是仿真器。**
+
+---
+
+## 4. 指标 / 判定准则的问题 (为什么"FAIL"是假警报)
+
+1. **验收量错位**: 交付物是 θ 斜率不确定度。`compute_uncertainty_raw.m:53`
+   显示 θ 不确定度来自 WLS 斜率标准误, WLS 用 σ_used 当权重。其有效性只要求
+   **`chi2_red = mean((resid/σ_used)²) ≈ 1`** —— 这**恰是 κ 按构造保证的**
+   (κ=sqrt(mean(r²)) ⟹ 缩放后 mean=1)。单帧 coverage=0.683 是高斯专属、下游
+   用不到的额外性质。
+2. **非高斯下 coverage 带先天不可过**: 零均值三峰分布, 没有任何 σ 能让 1σ 和
+   2σ coverage 同时落进目标带 (σ 增大时 coverage 从 0.33 跳到 1.0, 0.683 是
+   被跳过的点)。
+3. **上界 0.75 惩罚"偏保守"(安全) 的 σ_used**: cov>0.75 表示 σ_used 偏大、
+   偏保守, 计量上是**安全**的, 不该判 FAIL (B3 cov=0.83 被卡就是此例)。
+4. **离散 3-phase 制造人为三峰**: 生产中亚像素位置连续; {0.25,0.5,0.75} 恰好
+   把 pixel-locking 偏置最大处 (0.25/0.75) 和零点 (0.5) 各采 30 个, 几乎是
+   "专门放大三峰假象", 不代表生产分布。
+5. **`classify_nominal_acceptance` 与 critical-cell 门自相矛盾**: 前者把 B3
+   判 LowWeight (可用降权), 后者判 FAIL (别推进)。同一数据两套结论。
+6. **cov_2σ 列了没用**: HANDOFF §6.3 写了 cov_2σ∈[0.93,0.98] 但代码只检 1σ。
+
+---
+
+## 5. 决策: Path B 落地 (Step A-D)
+
+> 用户已拍板 Path B (务实、符合物理规律: 承认模型失配纳入 σ_model, 改判定准则)。
+
+### Step A — phase 改连续采样
+
+- **为什么**: 消除人为三峰, 让标定基于生产代表分布 (亚像素位置连续)。
+- **怎么改**: `build_mc_jobs` 每个 job 用 seed 派生连续 phase ∈ [0,1) (u/v 独立);
+  矩阵改 100 seeds × 1 random phase = 100 samples/cell (原 90, 规模不增)。
+- **预期**: A3/A4 三峰消失 → cov_1σ 趋近 0.683; σ_used 自然吸收 phase 散布。
+  B3 依旧差 (Step A 不修 B3)。
+
+### Step B — 验收指标改 "chi2 + 零斜率", 废单帧 coverage 上限
+
+- **主门 (必过)**:
+  - `chi2_red ∈ [0.8, 1.5]` (验证 κ 真在工作)
+  - **simulated zero-slope check**: 跨 z 拟合 `u(z)=k·z+b`, 验 `|k_recovered|`
+    对应 θ < 0.005 mrad (HANDOFF §8.2 的 nominal 门, 提前到此当真验收)
+- **辅门 (看趋势, 不阻塞)**: cov_1σ ≥ 0.50, cov_2σ ≥ 0.85
+- **取消 cov 上界 0.75** —— σ_used 偏保守是计量安全行为, 不惩罚 (符合物理/计量
+  规律: 宁可保守不可冒进)。
+- 同步修正 `classify_nominal_acceptance` 与 critical-cell 门的口径矛盾。
+
+### Step C — B3 协方差单独调查 (唯一真 bug 候选)
+
+- 回 Task 4 看 `template_center_covariance` 在细单线上的 Schur complement /
+  σ_residual 估计。候选: (1) analytic vs FD Jacobian 已知差 10.8% (HANDOFF
+  §4.0.1), 单线方向更敏感; (2) varpro 的 nuisance 协方差未充分扣除;
+  (3) σ_residual 漏因子 (B3 z=0 σ_fit≈0.0008 pix 物理上过小)。
+- 先用探针 2 (§6) 确认是"公式 bug"还是"CRLB 本身不适用细线", 再决定修公式
+  还是改用 bootstrap/empirical σ。
+
+### Step D — 框架语义: 明确 σ_model 边界
+
+- 把"sim oversample=10 vs fit aa=4"的失配明确**纳入 σ_model** (原属 Task 6),
+  在 LUT 以 `σ_mc_floor = std_pooled` 落地。
+- **重画 Task 5 / Task 6 边界**: Task 5 = 当前仿真器对自身 fit 的内部一致性;
+  Task 6 = 在 Task 5 LUT 之上加显式扰动 (PSF mismatch / 几何 / 背景 / 环境)。
+- 同步更新 HANDOFF §6 (Task 5 目标) 和 §7 (Task 6 目标) 的措辞。
+
+### 已定的两个执行细节
+
+- **simulated zero-slope 用方案 (a)**: 改 `build_mc_jobs` 让 (pattern, phase,
+  seed) 成为一条 "ray", **z 放内层循环**, 同 ray 跨 5 个 z 共享同一 noise/phase
+  实现 (对应"同一次拍摄序列", 符合 telecentricity 实测语义)。**需要重跑 MC**
+  (~18 min small)。方案 (b) (只对 per-(pattern,z) 均值拟斜率) 测不到 random
+  noise 在 θ 上的方差贡献, 已弃用。
+- **取消 cov 上界**: 已认可, 计量上不惩罚保守。
+
+---
+
+## 6. 动手前必做: 两个零成本探针 (不重跑 MC, ~2 min)
+
+> 目的: 用数据**钉死**"仿真器 vs 算法"的归属, 让 Step A-D 的改动方向不靠猜。
+> 这两个探针应在改任何生产代码前先写、先跑、先看结论。
+
+### 探针 1 (A3/A4): inverse-crime 测试 `probe_inverse_crime.m`
+
+- **做什么**: 对 A4 z=±1.5 phase=0.25 (bias 最大处), 分别用
+  (i) 仿真器 oversample=10 渲染测试图, (ii) **与模板完全相同的 aa=4 + conv2**
+  渲染测试图, 各 fit 一次, 对比 bias。
+- **判读**:
+  - (ii) 的 bias → 0: **100% 证明是 fit 模板 ≠ 真值形状的模型失配**, 且优化器
+    无偏 → Step A (连续 phase) + σ_model 即可, 不必改优化器。
+  - (ii) 的 bias 仍在: 是优化器/NCC 自身 pixel-locking → 需改优化器 (`ncc_initial_center`
+    抛物面亚像素 / LM refine 力度)。
+- **预期**: bias 大幅缩小 (倾向模型失配)。
+
+### 探针 2 (B3): bootstrap σ vs Hessian σ `probe_bootstrap_sigma.m`
+
+- **做什么**: B3 z=0 固定 phase, 跑 ~100 个 noise seed; 比较 (i) 经验
+  std(u_fit) 与 (ii) Hessian 报的 median(σ_fit)。
+- **判读**:
+  - 经验 std ≫ Hessian σ (预期, 比值应 ~30-50, 印证 κ): 确认 covariance 低估。
+    再细分: 若收敛点本身散布大 (多盆地) → CRLB 不适用细线, 改用 empirical/bootstrap
+    σ; 若收敛点集中但 Hessian 仍报太小 → `template_center_covariance` 公式 bug。
+  - 两者接近: 那 B3 的 κ 大另有原因 (需进一步查 NCC 失败率 / outlier)。
+- **产出**: 决定 Step C 是"修公式"还是"换 σ 估计法"。
+
+### 探针实现注意
+
+- 探针是**一次性诊断脚本**, 放 `probe/` 或 `output/` 下, 不进 `code_test()` /
+  `run_all_tests()` (它们不是回归测试)。
+- 复用现有 `simulate_feature_patch` / `render_template_patch` / `fit_template_center`,
+  不改生产代码。
+- 探针 1 要能传 `opts` 让 render 用 aa=4 自渲染 (检查 `render_template_patch` 已支持
+  `opts.aa_factor`, 见该文件 :39)。
+
+---
+
+## 7. 修改前测试 / 回归基线建议
+
+1. **保住绿线**: 动 `build_mc_jobs` (Step A 改 phase / Step B 方案 a 改 z 内层
+   循环) 会改变 job 展开顺序和 seed→job 映射。`test_mc_harness_smoke` 的 T3
+   (seeds 严格递增) 和 T8 (确定性 bit-exact) 会受影响, **需同步更新断言**, 不是
+   放松, 是按新设计重写期望值。
+2. **`compute_mc_coverage` 不动**: 它是纯统计, Step A-D 不需要改它 (单测 T1-T10
+   应保持全过)。新增的 chi2 / 零斜率验收逻辑写在**新函数** + `task5_nominal_mc`
+   驱动里, 不污染统计层。
+3. **新增验收函数要有合成数据单测**: 比照 `test_apply_lut_calibration` 的风格,
+   用已知斜率/已知 chi2 的合成 records 验 zero-slope 拟合和 chi2_red 计算公式,
+   不依赖真实 fit (<5s)。
+4. **LUT schema 若变**: 若 Step D 给 LUT 加 σ_model 字段, `write_template_uncertainty_lut`
+   / `lookup_template_uncertainty_lut` / `test_template_uncertainty_lut_io` 三处
+   schema 要同步 (注意 5C 已有的 21 字段 entry + cache mtime 失效逻辑)。
+5. **重跑 MC 前先 smoke**: 改完 `build_mc_jobs` 先 `task5_nominal_mc('smoke', ...)`
+   (2 fits, Octave <1 min) 确认管线不崩, 再上 `small` (18 min)。
+6. **禁 inv() 仍是硬规则**: Step C 若改协方差/加 bootstrap, `test_no_inv_usage`
+   必须仍过。
+
+---
+
+## 8. 给下一个接手者的执行顺序
+
+```
+1. 读本文 + HANDOFF §6 + 看 output/mc_nominal/ 下的 records / coverage_post CSV
+2. 写并跑探针 1 + 探针 2 (§6), 把结论补回本文 §2 末尾
+3. 据探针结论定稿 Step A-D 的具体实现 (尤其 B3 是修公式还是换 σ 估计)
+4. Step A (build_mc_jobs 连续 phase + z 内层 ray) → 更新 smoke 单测 → smoke 验
+5. Step B (新增 chi2 + zero-slope 验收函数 + 合成单测) → 改 task5_nominal_mc 判定
+6. Step C (B3 协方差修复) → 单测
+7. Step D (σ_model 语义 + LUT schema + 文档措辞)
+8. 重跑 small MC → 看新验收 (chi2≈1 + zero-slope θ<0.005 mrad) → 决定进 Task 6
+```
+
+**验收通过的新定义** (替代旧的单帧 coverage 门):
+- `chi2_red ∈ [0.8, 1.5]` (per critical cell, κ 校准后)
+- simulated zero-slope: 跨 z 拟合斜率对应 |θ_fake| < 0.005 mrad
+- 辅助 (不阻塞): cov_1σ ≥ 0.50, cov_2σ ≥ 0.85, B3 的 κ 来源已查清
+
+---
+
+## 9. 一句话给管理层 / 自己
+
+> **最核心的质心定位算法是健康的** (干净点 0.0001-0.002 pix)。当前的 FAIL 主要
+> 是 (a) 用错了验收指标 (卡单帧高斯 coverage, 而非交付物 θ 的 chi2/零斜率),
+> (b) 离散 phase 采样人为制造非高斯。真正要修算法的只有 B3 细线的协方差低估
+> (Task 4 层)。方向已转向 Path B: 务实、按物理规律, 把模型失配归 σ_model,
+> 验收对齐到 θ 层面。
