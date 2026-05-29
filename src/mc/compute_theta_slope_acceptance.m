@@ -67,10 +67,10 @@ assert(isfield(records, 'ray_idx'), ...
 ray_all = double([records.ray_idx]);
 uniq_rays = unique(ray_all(ray_all > 0));
 
-% 收集 per-ray (pattern, θ_fake_x, θ_fake_y)
+% 收集 per-ray (pattern, θ_fake_x/y, 单帧 noise θ-slope 方差 sens²·Var(k_noise))
 ray_pat = {};
-ray_tx  = [];
-ray_ty  = [];
+ray_tx  = [];  ray_ty  = [];
+ray_vtx = [];  ray_vty = [];   % 每 ray 的 noise θ-slope 方差 (解析, 由 σ_used 派生)
 for r = uniq_rays(:).'
     m = (ray_all == r);
     recs_r = records(m);
@@ -89,15 +89,23 @@ for r = uniq_rays(:).'
     k_x = local_wls_slope(z, u, wu, cfg);
     k_y = local_wls_slope(z, v, wv, cfg);
     if ~isfinite(k_x) || ~isfinite(k_y), continue; end
-    ray_pat{end+1} = recs_r(1).pattern; %#ok<AGROW>
-    ray_tx(end+1)  = opts.sens_um_per_pix * k_x; %#ok<AGROW>  θ_fake_x (mrad)
-    ray_ty(end+1)  = opts.sens_um_per_pix * k_y; %#ok<AGROW>
+    vk_x = local_wls_slope_var(z, wu);   % Var(k_noise) | 权重 (= 单帧 noise 斜率方差)
+    vk_y = local_wls_slope_var(z, wv);
+    ray_pat{end+1} = recs_r(1).pattern;             %#ok<AGROW>
+    ray_tx(end+1)  = opts.sens_um_per_pix * k_x;    %#ok<AGROW>  θ_fake_x (mrad)
+    ray_ty(end+1)  = opts.sens_um_per_pix * k_y;    %#ok<AGROW>
+    ray_vtx(end+1) = opts.sens_um_per_pix^2 * vk_x; %#ok<AGROW>  Var(θ_noise_x) 单帧
+    ray_vty(end+1) = opts.sens_um_per_pix^2 * vk_y; %#ok<AGROW>
 end
 
-% 按 pattern 聚合
+% 按 pattern 聚合 + systematic/noise 分解 + N_frame 折算
+% E[θ_fake²] = sys_meansq (per-phase bias 斜率, 不随帧平均缩) + noise_meansq (随 /N_frame).
+% 交付物每 z 平均 N_frame 帧 → noise 方差 /N_frame, systematic 不变.
+Nf = opts.n_frame_avg;
 uniq_pat = unique(ray_pat);
 per_pattern = repmat(make_empty_pattern_theta(), numel(uniq_pat), 1);   % 0 ray → 0×1 空
-worst_rms = 0;
+worst_rms_nframe = 0;   % gate 用: N_frame 折算后 per-pattern per-axis 最大 RMS
+worst_rms_1frame = 0;   % 参考: 单帧
 zero_slope_pass = ~isempty(uniq_pat);   % 无 ray → 不通过 (没数据)
 for ip = 1:numel(uniq_pat)
     pm = strcmp(ray_pat, uniq_pat{ip});
@@ -105,17 +113,33 @@ for ip = 1:numel(uniq_pat)
     e = per_pattern(ip);
     e.pattern      = uniq_pat{ip};
     e.n_rays       = numel(tx);
-    e.rms_x_mrad   = sqrt(mean(tx .^ 2));
-    e.rms_y_mrad   = sqrt(mean(ty .^ 2));
+    e.n_frame_avg  = Nf;
+    % 单帧 RMS (观测)
+    ms_x = mean(tx .^ 2);  ms_y = mean(ty .^ 2);
+    e.rms_x_mrad   = sqrt(ms_x);
+    e.rms_y_mrad   = sqrt(ms_y);
     mag = hypot(tx, ty);
     e.rms_mag_mrad = sqrt(mean(mag .^ 2));
     e.mean_abs_mrad = mean(abs([tx, ty]));
     e.max_abs_mrad  = max(abs([tx, ty]));
     e.p95_abs_mrad  = local_quantile(abs([tx, ty]), 0.95);
+    % systematic / noise 分解
+    noise_ms_x = mean(ray_vtx(pm));   % E[Var(θ_noise_x)] 单帧 (解析)
+    noise_ms_y = mean(ray_vty(pm));
+    sys_ms_x = max(0, ms_x - noise_ms_x);
+    sys_ms_y = max(0, ms_y - noise_ms_y);
+    e.theta_sys_x_mrad      = sqrt(sys_ms_x);
+    e.theta_sys_y_mrad      = sqrt(sys_ms_y);
+    e.theta_noise_1f_x_mrad = sqrt(noise_ms_x);
+    e.theta_noise_1f_y_mrad = sqrt(noise_ms_y);
+    % N_frame 折算 (交付物等效)
+    e.rms_x_nframe_mrad = sqrt(sys_ms_x + noise_ms_x / Nf);
+    e.rms_y_nframe_mrad = sqrt(sys_ms_y + noise_ms_y / Nf);
     per_pattern(ip) = e;
-    pat_rms = max(e.rms_x_mrad, e.rms_y_mrad);   % per-axis (对齐 §8.2 abs(θ_x))
-    worst_rms = max(worst_rms, pat_rms);
-    if pat_rms > opts.theta_fake_rms_max_mrad
+    pat_rms_nf = max(e.rms_x_nframe_mrad, e.rms_y_nframe_mrad);   % gate 用折算量, per-axis
+    worst_rms_nframe = max(worst_rms_nframe, pat_rms_nf);
+    worst_rms_1frame = max(worst_rms_1frame, max(e.rms_x_mrad, e.rms_y_mrad));
+    if pat_rms_nf > opts.theta_fake_rms_max_mrad
         zero_slope_pass = false;
     end
 end
@@ -191,13 +215,16 @@ end
 % ============================================================
 acceptance_pass = zero_slope_pass && chi2_pass;
 if acceptance_pass
-    reason = sprintf('PASS: RMS|θ_fake|≤%.4f mrad (worst %.4f) + chi2_red∈[%.1f,%.1f]', ...
-        opts.theta_fake_rms_max_mrad, worst_rms, opts.chi2_red_lo, opts.chi2_red_hi);
+    reason = sprintf(['PASS: N_frame=%d 折算 RMS|θ_fake|≤%.4f mrad (worst %.4f; ', ...
+        '单帧 %.4f) + chi2_red∈[%.1f,%.1f]'], ...
+        Nf, opts.theta_fake_rms_max_mrad, worst_rms_nframe, worst_rms_1frame, ...
+        opts.chi2_red_lo, opts.chi2_red_hi);
 else
     parts = {};
     if ~zero_slope_pass
-        parts{end+1} = sprintf('zero-slope FAIL (worst RMS|θ_fake|=%.4f > %.4f mrad)', ...
-            worst_rms, opts.theta_fake_rms_max_mrad); %#ok<AGROW>
+        parts{end+1} = sprintf(['zero-slope FAIL (N_frame=%d 折算 worst RMS|θ_fake|=', ...
+            '%.4f > %.4f mrad; 单帧 %.4f)'], ...
+            Nf, worst_rms_nframe, opts.theta_fake_rms_max_mrad, worst_rms_1frame); %#ok<AGROW>
     end
     if ~chi2_pass
         parts{end+1} = 'chi2_red 自洽 FAIL (κ 校准异常或 critical cell 数据不足)'; %#ok<AGROW>
@@ -206,13 +233,15 @@ else
 end
 
 verdict = struct( ...
-    'acceptance_pass',                  acceptance_pass, ...
-    'zero_slope_pass',                  zero_slope_pass, ...
-    'chi2_pass',                        chi2_pass, ...
-    'coverage_aux_pass',                coverage_aux_pass, ...
-    'theta_fake_rms_max_mrad_observed', worst_rms, ...
-    'theta_fake_rms_max_mrad_gate',     opts.theta_fake_rms_max_mrad, ...
-    'reason',                           reason);
+    'acceptance_pass',                   acceptance_pass, ...
+    'zero_slope_pass',                   zero_slope_pass, ...
+    'chi2_pass',                         chi2_pass, ...
+    'coverage_aux_pass',                 coverage_aux_pass, ...
+    'theta_fake_rms_max_mrad_observed',  worst_rms_nframe, ...   % N_frame 折算 (gate 量)
+    'theta_fake_rms_1frame_max_mrad',    worst_rms_1frame, ...   % 单帧参考
+    'theta_fake_rms_max_mrad_gate',      opts.theta_fake_rms_max_mrad, ...
+    'n_frame_avg',                       Nf, ...
+    'reason',                            reason);
 
 detail = struct( ...
     'per_pattern_theta', per_pattern, ...
@@ -236,6 +265,13 @@ if ~isfield(opts, 'sens_um_per_pix')
     if isfield(cfg, 'p_um_per_pix'), opts.sens_um_per_pix = cfg.p_um_per_pix;
     else, opts.sens_um_per_pix = 2.5; end
 end
+if ~isfield(opts, 'n_frame_avg')   % 交付物每 z 平均的帧数 (zero-slope noise 折算用)
+    if isfield(cfg, 'N_frame') && isfinite(cfg.N_frame) && cfg.N_frame >= 1
+        opts.n_frame_avg = double(cfg.N_frame);
+    else
+        opts.n_frame_avg = 10;
+    end
+end
 end
 
 
@@ -257,6 +293,22 @@ k = beta(2);
 end
 
 
+function vk = local_wls_slope_var(z, w)
+% WLS 斜率估计量方差 Var(k) = Sww / (Sww*Swzz - Swz²), 权重 w=1/σ².
+% 即 (XᵀWX)⁻¹ 的 (2,2) 元 (显式 2×2, 禁 inv). 病态/退化返回 NaN.
+z = z(:); w = w(:);
+good = isfinite(z) & isfinite(w) & (w > 0);
+z = z(good); w = w(good);
+if numel(z) < 3 || numel(unique(z)) < 2, vk = NaN; return; end
+Sww  = sum(w);
+Swz  = sum(w .* z);
+Swzz = sum(w .* z .^ 2);
+D = Sww * Swzz - Swz ^ 2;
+if ~(D > 0), vk = NaN; return; end
+vk = Sww / D;
+end
+
+
 function q = local_quantile(x, p)
 x = sort(x(isfinite(x))); x = x(:).'; n = numel(x);
 if n == 0, q = NaN; return; end
@@ -267,8 +319,11 @@ end
 
 
 function e = make_empty_pattern_theta()
-e = struct('pattern', '', 'n_rays', 0, ...
+e = struct('pattern', '', 'n_rays', 0, 'n_frame_avg', NaN, ...
     'rms_x_mrad', NaN, 'rms_y_mrad', NaN, 'rms_mag_mrad', NaN, ...
+    'rms_x_nframe_mrad', NaN, 'rms_y_nframe_mrad', NaN, ...
+    'theta_sys_x_mrad', NaN, 'theta_sys_y_mrad', NaN, ...
+    'theta_noise_1f_x_mrad', NaN, 'theta_noise_1f_y_mrad', NaN, ...
     'mean_abs_mrad', NaN, 'max_abs_mrad', NaN, 'p95_abs_mrad', NaN);
 end
 
