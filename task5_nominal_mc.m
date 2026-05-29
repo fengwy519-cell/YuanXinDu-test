@@ -252,7 +252,14 @@ for p = 1:numel(critical_patterns)
         c1v = coverage_post(idx).coverage_1sigma_v;
         ku_raw = coverage_raw(idx).kappa_u;
         kv_raw = coverage_raw(idx).kappa_v;
-        in_range = (c1u >= 0.63 && c1u <= 0.75 && c1v >= 0.63 && c1v <= 0.75);
+        % 验收口径单一来源 (Task 5E 去重): 复用 classify_nominal_acceptance,
+        % 不再在此硬编码 [0.63, 0.75], 消除 classify 与 critical-gate 的口径分裂.
+        % 对干净 nominal 数据行为等价 (Pass ⇔ 两轴 cov1σ∈[0.63,0.75]); 对
+        % insufficient / error_rate>0.20 的病态 cell 现在也正确判非-Pass.
+        % NOTE(Path B Step B): 后续 PRIMARY 验收将改为 chi2_red∈[0.8,1.5] + 零斜率
+        %   θ_fake<0.005 mrad, coverage 降为非阻塞辅助门并取消 0.75 上界. 届时
+        %   critical LowWeight cell 不再硬 FAIL. 详见 TASK5_DIAGNOSIS_AND_PLAN.md §5.
+        in_range = strcmp(classify_nominal_acceptance(coverage_post(idx)), 'Pass');
         if in_range
             n_critical_pass = n_critical_pass + 1;
         else

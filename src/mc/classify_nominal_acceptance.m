@@ -19,6 +19,10 @@ function [cls, reason] = classify_nominal_acceptance(cov_entry)
 %   Task 6 stress 后会拿这个做 acceptance 表种子, 然后在 stress 加严或放松.
 %   现在 (Task 5C/5D) 是 nominal 视角, 只保证"理想模型下 σ_used 跟真实误差量级
 %   匹配"; 不涵盖 PSF mismatch / background tilt 等扰动 (那些 Task 6 才有).
+%
+% 单一来源 (Task 5E): task5_nominal_mc 的 critical-cell 门已复用本函数判 'Pass',
+%   不再各自硬编码阈值. Path B Step B 会把 PRIMARY 验收改为 chi2_red + 零斜率,
+%   coverage 降为非阻塞辅助门并取消 0.75 上界 (见 TASK5_DIAGNOSIS_AND_PLAN.md §5).
 
 if cov_entry.insufficient_samples
     cls = 'Reject';

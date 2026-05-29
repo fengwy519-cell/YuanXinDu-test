@@ -11,6 +11,7 @@
 |---|---|
 | **[CONTEXT.md](./CONTEXT.md)** | 项目背景, 硬件, 算法路径, **架构原则 (开发必读)** |
 | **[HANDOFF.md](./HANDOFF.md)** | 当前进度 + **Task 3-7 路线图 (接手用)** |
+| **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)** | **Task 5 复盘 + Path B 计划 (当前任务, 必读)** |
 | **[HOW_TO_USE.md](./HOW_TO_USE.md)** | 操作 demo 手册 (跑端到端 / 改参数 / 看图) |
 
 ---
@@ -20,7 +21,7 @@
 MATLAB R2020a+, `cd` 到项目根目录:
 
 ```matlab
-code_test()              % 跑 Task 0-2 相关 11 个测试 + 关键回归, < 3 分钟
+code_test()              % 跑 Task 0-5C 相关 ~20 个测试 + 关键回归, < 5 分钟
 run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 ```
 
@@ -30,8 +31,9 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 ## 一句话状态
 
-**Task 0-2 已落地**, legacy 行为零破坏, 模板渲染 + NCC 基础设施就位但**未接入主拟合**.
-下一步是 **Task 3** (template centroid fit, shadow mode 接入). 详见 [HANDOFF.md](./HANDOFF.md).
+**Task 0-4 全部落地, Task 5A-5C (MC harness / coverage / LUT) 就位, 5D 已在本地 MATLAB 跑过一次 `small` (1350 fits)**. legacy 行为零破坏.
+首版验收 FAIL, 但经诊断确认: **核心质心定位算法健康** (干净亚像素点 0.0001-0.002 pix, σ_fit κ=1); FAIL 主因是**验收指标错位** (卡单帧高斯 coverage 而非交付物 θ 的 chi2/零斜率) + **离散 phase 人为非高斯**.
+下一步是 **Task 5E (Path B)**: 连续 phase 采样 / 验收改 chi2+零斜率 / B3 协方差修复 / σ_model 语义. 详见 **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)**.
 
 ---
 
@@ -62,8 +64,8 @@ test/
 
 ```matlab
 % 测试
-code_test()              % 11 个相关测试, < 3 分钟
-run_all_tests()          % 30 个全量, < 10 分钟
+code_test()              % ~20 个相关测试, < 5 分钟
+run_all_tests()          % 全量, < 10 分钟
 test_no_inv_usage()      % 静态检查: 禁 inv()
 
 % 端到端
@@ -82,10 +84,10 @@ res = run_pattern_telecentricity('B3', field_uv, truth, cfg, opts);
 ## 当前开发分支
 
 ```
-claude/admiring-fermi-b0oon
+claude/admiring-cerf-O6n4N
 ```
 
-11 个 commit, Task 0 / 1A / 1B / 1C / 1D / 2 已完成 + 各类 fix. commit 列表见 [HANDOFF.md §10.4](./HANDOFF.md).
+Task 0 / 1 / 2 / 3 / 4A-4C / 5A-5D + 复盘诊断已完成. 完整 commit 列表见 [HANDOFF.md §10.4](./HANDOFF.md). **Task 5E (Path B) 进行中**.
 
 ---
 

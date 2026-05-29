@@ -12,7 +12,7 @@
 ```bash
 git clone <repo>
 cd test
-git checkout claude/admiring-fermi-b0oon   # 当前开发分支
+git checkout claude/admiring-cerf-O6n4N   # 当前开发分支
 ```
 
 ### 1.2 跑测试 (验证环境)
@@ -328,7 +328,10 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 | `src/mc/compute_mc_coverage.m` | 5B: records → per-(pattern, z) coverage_table (25 字段). HANDOFF §6.3 公式: bias/std/rmse + 1σ/2σ coverage + κ=max(1,sqrt(E[r²])) inflation + 2D Mahalanobis (sample cov, 禁 inv) + low_obs/error 过滤 + insufficient_samples 兜底 |
 | `src/mc/write_template_uncertainty_lut.m` | 5C: coverage_table → `template_uncertainty_lut.mat` (-v7 通用). LUT entry 21 字段 (κ/σ_mc_floor/σ_model/coverage/bias/rmse + source='lut_file') + meta (schema_version='5C-v1'/preset/n_pass/lw/reject). Acceptance 调 `classify_nominal_acceptance` |
 | `src/mc/classify_nominal_acceptance.m` | 5C 公共 classifier: coverage cell → 'Pass'/'LowWeight'/'Reject'/'unknown' + 说明. 被 `write_template_uncertainty_lut` 和 `task5_nominal_mc` 复用, 保证 LUT entry 和 task5 验收口径一致 |
-| `task5_nominal_mc.m` (项目根) | 5D 驱动脚本: 5 步流水 (preset → run_nominal_mc_matrix → compute_mc_coverage → write_template_uncertainty_lut → acceptance 验收). 写出 records_*.mat / coverage_*.csv / summary_*.txt 到 output/mc_nominal/. acceptance 验收看 critical cells (A3/A4/B3 × z∈{-0.5,0,+0.5}) 全部 cov1σ ∈ [0.63, 0.75]. 用法: `task5_nominal_mc('small', true, true)` |
+| `src/mc/apply_lut_calibration_to_records.m` | 5D self-validation: 把 coverage_raw 的 κ_post + std (=σ_mc_floor) 应用回 records.sigma_used, 供 `compute_mc_coverage` 二次跑出 **post-κ coverage** (生产真实校准, 验收看这个不看 raw) |
+| `src/mc/compute_mc_coverage_split_by_phase.m` | 5D 诊断: 按 (pattern, z, **phase**) 三切, 暴露 cross-phase bias vs within-phase scatter (区分 A3/A4 phase-locking 失配 与 σ_fit 派生不准). 供 `task5_diagnose` 调用, 不进生产路径 |
+| `task5_nominal_mc.m` (项目根) | 5D 驱动脚本: 5 步流水 (preset → run_nominal_mc_matrix → compute_mc_coverage → write_template_uncertainty_lut → acceptance 验收). 写出 records_*.mat / coverage_*.csv / summary_*.txt 到 output/mc_nominal/. acceptance 验收看 critical cells (A3/A4/B3 × z∈{-0.5,0,+0.5}) 全部 cov1σ ∈ [0.63, 0.75] (**注: Path B Step B 将改为 chi2+零斜率主门, 见 §6.5 / TASK5_DIAGNOSIS_AND_PLAN.md**). 用法: `task5_nominal_mc('small', true, true)` |
+| `task5_diagnose.m` (项目根) | 5D 诊断驱动: load records → `compute_mc_coverage_split_by_phase` → 打印 per-(pattern,z) 各 phase 的 bias/std/cov/κ + rat=phase_bias_spread/within_phase_std. rat≫1 → phase-bias 主导 (A3/A4); rat<1 → within-phase scatter 主导 (B3). 用法: `task5_diagnose('output/mc_nominal/records_<ts>.mat')` |
 | `src/fit/lookup_template_uncertainty_lut.m` (5C 升级) | 'lut' 模式真读 `.mat`. persistent cache + mtime 失效防 stale. 同 pattern 中最近邻 z. 文件缺失/pattern 缺失 → fallback cfg 默认 + warn 一次. source 字段 ∈ {'cfg_default', 'cfg_default_fallback', 'lut_file'} |
 | `cfg/cfg_default.m` (5C +1 字段) | `cfg.template_uncertainty_lut_path = 'cfg/template_uncertainty_lut.mat'` (cfg/ 不 gitignore, 用户在本地跑完 MC 写到这里再 push) |
 | `src/integration/validate_pipeline_config.m` (+1 校验) | `template_uncertainty_lut_path` 必须为非空 char |
@@ -336,6 +339,7 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 | `tests/mc/test_mc_coverage.m` | 5B: T1 schema 25 字段 / T2 零误差 → cov=1, κ=1 / T3 N(0,σ) → cov1σ≈0.683 / T4 N(0,2σ) → cov1σ≈0.38, κ≈2 / T5 bias 检测 / T6 (pattern,z) 切片 / T7 insufficient → NaN+flag / T8 low_obs 过滤 / T9 2D iso → cov95≈0.95 / T10 error_rate |
 | `tests/mc/test_template_uncertainty_lut_io.m` | 5C: T1 write schema / T2 4 类 acceptance / T3 stub / T4 missing file fallback / T5 hit / T6 nearest z (0.2→0, 0.4→0.5, -1.0→-0.5) / T7 pattern missing fallback / T8 cache mtime 失效 reload / T9 e2e 合成 records → coverage → LUT round-trip / T10 cfg path validator |
 | `tests/mc/test_classify_nominal_acceptance.m` | 5C: T1 Pass / T2 LowWeight / T3 Reject (cov<0.5) / T4 insufficient 优先 / T5 error_rate 优先 / T6 NaN → unknown |
+| `tests/mc/test_apply_lut_calibration.m` | 5D: 合成 records + 已知 κ/std coverage → 验 `apply_lut_calibration_to_records` 正确重算 sigma_used = max(κ·σ_fit, std, σ_floor) + 跳过 (success=false / insufficient / 无匹配 cell) |
 
 5A + 5B + 5C 已挂入 `code_test()` 和 `run_all_tests()`. 不破坏任何既有测试 (test_compute_sigma_used T6 / test_validate_pipeline_config 都通过). 默认全部不进入 fit / WLS / 报告路径 — 仅当调用方:
   (1) 显式调 `run_nominal_mc_matrix` + `compute_mc_coverage` + `write_template_uncertainty_lut`, 或
@@ -447,6 +451,13 @@ template_uncertainty_lut.mat
 `cfg.template_uncertainty_mode='lut'` 切换到查 LUT.
 
 ### 6.5 退出条件
+
+> ⚠️ **Path B 修订 (Task 5E)**: 下方"单帧 coverage ∈ [0.63, 0.75]"已被诊断认定为
+> **错位指标** (交付物是 θ 斜率不确定度, 它只要求 chi2_red≈1 + 零斜率不伪造 θ).
+> Step B 会把 **PRIMARY 验收改为 chi2_red ∈ [0.8,1.5] + simulated zero-slope θ_fake < 0.005 mrad**,
+> coverage 降为非阻塞辅助门 (cov_1σ≥0.50 / cov_2σ≥0.85) 并**取消 0.75 上界** (σ_used
+> 偏保守是计量安全, 不罚). 完整准则见 [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md) §5/§8.
+> 下面是被取代的旧准则, 保留供对照:
 
 - `nominal_uncertainty_results.csv` 生成
 - `template_uncertainty_lut.mat` 生成
@@ -626,7 +637,21 @@ run_end_to_end_demo()   % 注入 θ_x=0.10, A2 全流程
 | 13 | `7463354` | docs audit fix: 文档与代码一致性修正 |
 | 14 | `91a27ba` | Task 3 骨架: fit_template_center + variable projection + LM 兜底 + 10 单元测试 |
 | 15 | `e300536` | chore: gitignore output/ (测试运行时 artifact 目录) |
-| 16 | (本轮) | Task 3 shadow 接入: attach_template_shadow_fit + run_pattern_telecentricity 5 行 + 7 sub-test bit-exact 守护 |
+| 16 | `bd3c3e0` | Task 3 shadow 接入: attach_template_shadow_fit + run_pattern_telecentricity 5 行 + 7 sub-test bit-exact 守护 |
+| 17 | `4ca27d6` | test fix: shadow bit-exact 比较剥离 summary.cfg_snapshot / timestamp |
+| 18 | `c422628` | test fix: shadow bit-exact 比较也跳过 res.elapsed_s (wall-clock) |
+| 19 | `dedd796` | test 强化: assert_res_top_bit_exact 加双向 fieldname 校验 |
+| 20 | `efbd3b0` | Task 4A: 模板中心 2×2 协方差 (Schur complement + 解析/FD Jacobian) |
+| 21 | `7113e6d` | Task 4B: sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor) + LUT stub |
+| 22 | `742a129` | Task 4C: template_primary 模式主结果替换 (白名单 pattern) |
+| 23 | `3995c6e` | Task 5A: Nominal MC harness 骨架 (presets / jobs / single fit / driver + smoke) |
+| 24 | `f0d55b6` | Task 5B: compute_mc_coverage — per-(pattern,z) coverage 统计 + κ inflation |
+| 25 | `cf36450` | Task 5C: template_uncertainty_lut.mat write + lookup 切到读盘 |
+| 26 | `536735f` | Task 5D 驱动 + classify_nominal_acceptance 抽离公共 helper |
+| 27 | `726ff3b` | Task 5D fix: nominal MC 不带 σ_model/σ_mc_floor floor + records 重算路径 |
+| 28 | `2ac5404` | Task 5D self-validation: post-κ coverage 才是验收正确指标 |
+| 29 | `bb7c67b` | Task 5D phase-split 诊断: 区分 phase-bias 失配 vs σ_fit 派生不准 |
+| 30 | `c9dcdc7` | docs(Task5): 复盘+诊断+Path B 计划 — 新增 TASK5_DIAGNOSIS_AND_PLAN.md |
 
 ---
 
