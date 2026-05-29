@@ -83,6 +83,7 @@ test_names = { ...
     'test_template_uncertainty_lut_io', ... % Task 5C: LUT .mat write + lookup round-trip
     'test_classify_nominal_acceptance', ... % Task 5C: Pass/LowWeight/Reject 分类公共 helper
     'test_apply_lut_calibration', ...       % Task 5D: post-κ self-validation (LUT 应用回 records)
+    'test_theta_slope_acceptance', ...      % Task 5E Step B: θ 零斜率 + chi2 验收 (合成单测)
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上

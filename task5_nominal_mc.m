@@ -220,9 +220,9 @@ end
 % ============================================================
 % Step 5: acceptance 验收 (用 coverage_post — 生产真实校准)
 % ============================================================
-fprintf('[5/5] acceptance 验收 (HANDOFF §6.5, 基于 post-κ coverage)\n');
+fprintf('[5/5] acceptance 验收 (Path B Step B: θ 零斜率 + chi2 主门; coverage 辅助)\n');
 
-% (5.1) 总体 Pass 比例 — 用 post-κ
+% (5.1) coverage 分类分布 (informational, post-κ; 不再决定 acceptance)
 classes = cell(numel(coverage_post), 1);
 for kk = 1:numel(coverage_post)
     classes{kk} = classify_nominal_acceptance(coverage_post(kk));
@@ -232,81 +232,78 @@ n_lw   = sum(strcmp(classes, 'LowWeight'));
 n_rej  = sum(strcmp(classes, 'Reject'));
 n_unk  = sum(strcmp(classes, 'unknown'));
 n_total = numel(coverage_post);
-pass_pct = 100 * n_pass / max(1, n_total);
-fprintf('      总体: Pass=%d/%d (%.0f%%)  LowWeight=%d  Reject=%d  unknown=%d\n', ...
-    n_pass, n_total, pass_pct, n_lw, n_rej, n_unk);
+fprintf('      [info] coverage 分类 (post-κ): Pass=%d/%d  LowWeight=%d  Reject=%d  unknown=%d\n', ...
+    n_pass, n_total, n_lw, n_rej, n_unk);
 
-% (5.2) HANDOFF §6.5 critical cells: A3/A4/B3 × z ∈ {-0.5, 0, +0.5}
-critical_patterns = {'A3', 'A4', 'B3'};
-critical_z = [-0.5, 0, 0.5];
-n_critical_total = 0;
-n_critical_pass  = 0;
-critical_fails = {};
-critical_kappas = {};
-for p = 1:numel(critical_patterns)
-    for z = 1:numel(critical_z)
-        idx = find_cell(coverage_post, critical_patterns{p}, critical_z(z));
-        if isempty(idx), continue; end
-        n_critical_total = n_critical_total + 1;
-        c1u = coverage_post(idx).coverage_1sigma_u;
-        c1v = coverage_post(idx).coverage_1sigma_v;
-        ku_raw = coverage_raw(idx).kappa_u;
-        kv_raw = coverage_raw(idx).kappa_v;
-        % 验收口径单一来源 (Task 5E 去重): 复用 classify_nominal_acceptance,
-        % 不再在此硬编码 [0.63, 0.75], 消除 classify 与 critical-gate 的口径分裂.
-        % 对干净 nominal 数据行为等价 (Pass ⇔ 两轴 cov1σ∈[0.63,0.75]); 对
-        % insufficient / error_rate>0.20 的病态 cell 现在也正确判非-Pass.
-        % NOTE(Path B Step B): 后续 PRIMARY 验收将改为 chi2_red∈[0.8,1.5] + 零斜率
-        %   θ_fake<0.005 mrad, coverage 降为非阻塞辅助门并取消 0.75 上界. 届时
-        %   critical LowWeight cell 不再硬 FAIL. 详见 TASK5_DIAGNOSIS_AND_PLAN.md §5.
-        in_range = strcmp(classify_nominal_acceptance(coverage_post(idx)), 'Pass');
-        if in_range
-            n_critical_pass = n_critical_pass + 1;
-        else
-            critical_fails{end+1} = sprintf( ...
-                '%s z=%+.1f: post-κ cov1σ=(%.3f, %.3f) κ_lut=(%.2f, %.2f)', ...
-                critical_patterns{p}, critical_z(z), c1u, c1v, ku_raw, kv_raw); %#ok<AGROW>
-        end
-        critical_kappas{end+1} = sprintf('%s z=%+.1f κ=(%.2f, %.2f)', ...
-            critical_patterns{p}, critical_z(z), ku_raw, kv_raw); %#ok<AGROW>
+% (5.2) PRIMARY: zero-slope θ_fake (RMS) + chi2_red 自洽 (Step B 主门)
+% records 须含 ray_idx (Step A 后的 build_mc_jobs). 旧 records 优雅降级为 FAIL.
+if ~isfield(records_calibrated, 'ray_idx')
+    fprintf('      [PRIMARY] records 无 ray_idx (Step A 前的旧 MC) → 无法做 zero-slope 验收.\n');
+    fprintf('                请用最新 build_mc_jobs 重跑 MC: task5_nominal_mc(''small'').\n');
+    verdict = struct( ...
+        'acceptance_pass', false, 'zero_slope_pass', false, 'chi2_pass', false, ...
+        'coverage_aux_pass', false, 'theta_fake_rms_max_mrad_observed', NaN, ...
+        'theta_fake_rms_max_mrad_gate', 0.005, ...
+        'reason', 'records 无 ray_idx: 需 Step A 后重跑 MC');
+    acc_detail = struct('per_pattern_theta', [], 'per_cell_chi2', [], 'per_cell_cov_aux', []);
+else
+    [verdict, acc_detail] = compute_theta_slope_acceptance( ...
+        records_calibrated, coverage_post, cfg, struct());
+    fprintf('      [PRIMARY-1] zero-slope: worst per-pattern RMS|θ_fake|=%.4f mrad (门 < %.4f) → %s\n', ...
+        verdict.theta_fake_rms_max_mrad_observed, verdict.theta_fake_rms_max_mrad_gate, ...
+        local_passfail(verdict.zero_slope_pass));
+    for ii = 1:numel(acc_detail.per_pattern_theta)
+        pt = acc_detail.per_pattern_theta(ii);
+        fprintf('                  %-3s n_rays=%-4d RMS|θ|=(x %.4f, y %.4f) mean=%.4f max=%.4f p95=%.4f mrad\n', ...
+            pt.pattern, pt.n_rays, pt.rms_x_mrad, pt.rms_y_mrad, ...
+            pt.mean_abs_mrad, pt.max_abs_mrad, pt.p95_abs_mrad);
+    end
+    fprintf('      [PRIMARY-2] chi2_red 自洽 (critical cells ∈ [0.8,1.5]): %s\n', ...
+        local_passfail(verdict.chi2_pass));
+    for ii = 1:numel(acc_detail.per_cell_chi2)
+        ch = acc_detail.per_cell_chi2(ii);
+        fprintf('                  %-3s z=%+.1f chi2_red=(u %.3f, v %.3f) %s\n', ...
+            ch.pattern, ch.z_mm, ch.chi2_red_u, ch.chi2_red_v, local_passfail(ch.ok));
+    end
+    fprintf('      [AUX] critical coverage (cov1σ≥0.50 & cov2σ≥0.85, 非阻塞): %s\n', ...
+        local_passfail(verdict.coverage_aux_pass));
+    for ii = 1:numel(acc_detail.per_cell_cov_aux)
+        cv = acc_detail.per_cell_cov_aux(ii);
+        fprintf('                  %-3s z=%+.1f cov1σ=(%.2f,%.2f) cov2σ=(%.2f,%.2f) %s\n', ...
+            cv.pattern, cv.z_mm, cv.cov1_u, cv.cov1_v, cv.cov2_u, cv.cov2_v, ...
+            local_passfail(cv.aux_ok));
     end
 end
-fprintf('      critical (A3/A4/B3 × z={-0.5,0,+0.5}): %d/%d post-κ cov1σ 在 [0.63, 0.75]\n', ...
-    n_critical_pass, n_critical_total);
 
-acceptance_pass = (n_critical_total > 0) && (n_critical_pass == n_critical_total);
+acceptance_pass = verdict.acceptance_pass;
 
 fprintf('\n================================================================\n');
 if acceptance_pass
-    fprintf('  Task 5D acceptance: PASS\n');
+    fprintf('  Task 5E acceptance (Path B): PASS\n');
+    fprintf('  %s\n', verdict.reason);
     fprintf('  → 可进入 Task 6 (stress + sigma_model + pattern/z acceptance)\n');
 else
-    fprintf('  Task 5D acceptance: FAIL\n');
-    fprintf('  → 不要进 Task 6. 回 Task 3/4 检查 Jacobian / 渲染 / 优化 / σ_used 公式.\n');
-    for k = 1:numel(critical_fails)
-        fprintf('  - %s\n', critical_fails{k});
-    end
+    fprintf('  Task 5E acceptance (Path B): FAIL\n');
+    fprintf('  %s\n', verdict.reason);
+    fprintf('  → 不要进 Task 6. 回 Step C (B3 协方差) / 检查 Jacobian / 渲染 / σ_used.\n');
 end
 fprintf('  总耗时: %.1f min\n', toc(t_total) / 60);
 fprintf('================================================================\n\n');
 
-% 写 ASCII summary (含 raw vs post-κ 双列)
+% 写 ASCII summary (含 raw vs post-κ 双列 + θ-slope verdict)
 summary_path = fullfile(out_dir_mc, sprintf('summary_%s.txt', ts_safe));
 write_summary_txt(summary_path, preset_name, summary, coverage_raw, coverage_post, ...
-    n_pass, n_lw, n_rej, n_unk, n_critical_pass, n_critical_total, ...
-    critical_fails, acceptance_pass);
+    n_pass, n_lw, n_rej, n_unk, verdict, acc_detail);
 fprintf('summary 已写: %s\n', summary_path);
 
 % 不在脚本里 error — 让调用方拿到返回值自己决定. 但状态字段附在 summary 上.
-summary.acceptance_pass = acceptance_pass;
-summary.n_critical_pass  = n_critical_pass;
-summary.n_critical_total = n_critical_total;
-summary.critical_fails   = critical_fails;
+summary.acceptance_pass     = acceptance_pass;
+summary.theta_slope_verdict = verdict;
+summary.theta_slope_detail  = acc_detail;
 
 if nargout == 0
     if ~acceptance_pass
-        error('task5_nominal_mc:acceptance_fail', ...
-            'Critical cells %d/%d in [0.63, 0.75]', n_critical_pass, n_critical_total);
+        error('task5_nominal_mc:acceptance_fail', '%s', verdict.reason);
     end
 end
 
@@ -319,10 +316,8 @@ if cond, y = a; else, y = b; end
 end
 
 
-function idx = find_cell(cov, pat, z_target)
-% 找 (pattern, z_target 精确匹配) 的 cell idx; 没找到返回 [].
-mask = strcmp({cov.pattern}, pat) & (abs([cov.z_mm] - z_target) < 1e-9);
-idx = find(mask, 1);
+function s = local_passfail(tf)
+if tf, s = 'PASS'; else, s = 'FAIL'; end
 end
 
 
@@ -354,13 +349,12 @@ end
 
 
 function write_summary_txt(path, preset, summary, cov_raw, cov_post, ...
-        n_pass, n_lw, n_rej, n_unk, n_crit_pass, n_crit_total, fails, acc_ok)
-% summary 含 raw vs post-κ 双列 per-cell 表
-% (acceptance 用 post-κ; raw 的 κ 才是要写进 LUT 的 inflation 值)
+        n_pass, n_lw, n_rej, n_unk, verdict, acc_detail)
+% summary: 头部 + Path B 验收 (θ 零斜率 + chi2 主门 + cov 辅助) + raw vs post-κ 双列表
 fid = fopen(path, 'w');
 if fid < 0, error('write_summary_txt:open_fail', '无法打开 %s', path); end
-fprintf(fid, 'Task 5D Nominal MC summary\n');
-fprintf(fid, '============================\n');
+fprintf(fid, 'Task 5E Nominal MC summary (Path B)\n');
+fprintf(fid, '====================================\n');
 fprintf(fid, 'preset           : %s\n', preset);
 fprintf(fid, 'timestamp        : %s\n', summary.timestamp_iso);
 fprintf(fid, 'n_jobs           : %u\n', summary.n_jobs);
@@ -369,20 +363,38 @@ fprintf(fid, 'n_low_obs        : %u\n', summary.n_low_obs);
 fprintf(fid, 'n_error          : %u\n', summary.n_error);
 fprintf(fid, 'total_elapsed_s  : %.1f\n', summary.total_elapsed_s);
 fprintf(fid, 'per_fit_mean_s   : %.3f\n', summary.per_fit_mean_s);
-fprintf(fid, '\nacceptance distribution (post-κ):\n');
-fprintf(fid, '  Pass       %d\n', n_pass);
-fprintf(fid, '  LowWeight  %d\n', n_lw);
-fprintf(fid, '  Reject     %d\n', n_rej);
-fprintf(fid, '  unknown    %d\n', n_unk);
-fprintf(fid, '\ncritical cells (A3/A4/B3 × z={-0.5, 0, +0.5}), post-κ:\n');
-fprintf(fid, '  %d/%d in [0.63, 0.75]\n', n_crit_pass, n_crit_total);
-if ~isempty(fails)
-    fprintf(fid, '  fails:\n');
-    for k = 1:numel(fails)
-        fprintf(fid, '    - %s\n', fails{k});
+
+fprintf(fid, '\n[PRIMARY] acceptance (Path B Step B):\n');
+fprintf(fid, '  acceptance_pass   : %d\n', verdict.acceptance_pass);
+fprintf(fid, '  reason            : %s\n', verdict.reason);
+fprintf(fid, '  zero_slope_pass   : %d  (worst RMS|θ_fake|=%.4f mrad, gate < %.4f)\n', ...
+    verdict.zero_slope_pass, verdict.theta_fake_rms_max_mrad_observed, ...
+    verdict.theta_fake_rms_max_mrad_gate);
+fprintf(fid, '  chi2_pass         : %d  (critical cells chi2_red ∈ [0.8,1.5])\n', verdict.chi2_pass);
+fprintf(fid, '  coverage_aux_pass : %d  (AUX 非阻塞; cov1σ≥0.50 & cov2σ≥0.85)\n', verdict.coverage_aux_pass);
+
+if isfield(acc_detail, 'per_pattern_theta') && ~isempty(acc_detail.per_pattern_theta)
+    fprintf(fid, '\n  per-pattern zero-slope θ_fake (mrad):\n');
+    fprintf(fid, '    %-4s %6s %8s %8s %8s %8s %8s\n', ...
+        'pat', 'nrays', 'rms_x', 'rms_y', 'mean', 'max', 'p95');
+    for ii = 1:numel(acc_detail.per_pattern_theta)
+        pt = acc_detail.per_pattern_theta(ii);
+        fprintf(fid, '    %-4s %6d %8.4f %8.4f %8.4f %8.4f %8.4f\n', ...
+            pt.pattern, pt.n_rays, pt.rms_x_mrad, pt.rms_y_mrad, ...
+            pt.mean_abs_mrad, pt.max_abs_mrad, pt.p95_abs_mrad);
     end
 end
-fprintf(fid, '\nacceptance_pass  : %d\n', acc_ok);
+if isfield(acc_detail, 'per_cell_chi2') && ~isempty(acc_detail.per_cell_chi2)
+    fprintf(fid, '\n  per-cell chi2_red (critical):\n');
+    for ii = 1:numel(acc_detail.per_cell_chi2)
+        ch = acc_detail.per_cell_chi2(ii);
+        fprintf(fid, '    %-4s z=%+.1f  chi2_red=(u %.3f, v %.3f)  %s\n', ...
+            ch.pattern, ch.z_mm, ch.chi2_red_u, ch.chi2_red_v, local_passfail(ch.ok));
+    end
+end
+
+fprintf(fid, '\n[info] coverage 分类 (post-κ): Pass=%d LowWeight=%d Reject=%d unknown=%d\n', ...
+    n_pass, n_lw, n_rej, n_unk);
 
 fprintf(fid, '\nper-cell coverage table (raw = σ_used=σ_fit, post = σ_used=κ·σ_fit):\n');
 fprintf(fid, '  %-4s %+5s %4s   %7s %7s %5s %5s   %7s %7s   %s\n', ...
