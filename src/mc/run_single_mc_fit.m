@@ -79,13 +79,11 @@ try
     patch = simulate_feature_patch(spec, params, cfg);
 
     % --- fit (初值给几何中心, 模拟 NCC 之前的真实场景) ---
+    % Task 5E: 取消原 |z|>=1 的 max_iter=12 节流. 探针 1 (诊断 §2.3) 证实该节流
+    % 在大离焦下导致欠收敛 → 假性"随 |z| 增长"的中心偏置 (曾被误判为模型失配).
+    % 充分收敛 (默认 max_iter=30) 后该偏置基本消失. 代价是大 |z| fit 更慢, 但
+    % nominal 标定的正确性优先 (重负载在 MATLAB+parfor 跑).
     fit_opts = struct();
-    if abs(job.z_mm) >= 1.0
-        % 大离焦下渲染开销大, 限制 LM 迭代避免 MC 总耗时爆炸.
-        % Task 5D 全量跑时可在 mc_cfg.fit_opts_override 暴露此选项;
-        % 5A harness 默认全部走 fit_template_center 默认.
-        fit_opts.max_iter = 12;
-    end
     res = fit_template_center(patch.I_DN, spec, N/2, N/2, job.z_mm, cfg, fit_opts);
 
     % --- 装填 record (按字段) ---

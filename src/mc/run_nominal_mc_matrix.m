@@ -47,8 +47,8 @@ if nargin < 2 || isempty(cfg)
     cfg = cfg_default();
 end
 
-% 输入校验
-required = {'patterns','z_mm','sigma_noise_DN','phases_pix','n_seeds','seed_base'};
+% 输入校验 (Task 5E Step A: phases_pix 不再是矩阵维度, 改 per-ray 连续 phase)
+required = {'patterns','z_mm','sigma_noise_DN','n_seeds','seed_base'};
 for k = 1:numel(required)
     assert(isfield(mc_cfg, required{k}), ...
         'run_nominal_mc_matrix:missing_field', 'mc_cfg.%s 缺失', required{k});
@@ -68,8 +68,9 @@ if mc_cfg.verbose
     fprintf('  patterns = %s\n', local_join(mc_cfg.patterns, ','));
     fprintf('  z_mm     = %s\n', mat2str(mc_cfg.z_mm(:)'));
     fprintf('  sigma_DN = %s\n', mat2str(mc_cfg.sigma_noise_DN(:)'));
-    fprintf('  phases   = %s\n', mat2str(mc_cfg.phases_pix(:)'));
-    fprintf('  n_seeds  = %d  seed_base = %u\n', mc_cfg.n_seeds, mc_cfg.seed_base);
+    pm = 'continuous'; if isfield(mc_cfg, 'phase_mode'), pm = char(mc_cfg.phase_mode); end
+    fprintf('  phase    = %s (per-ray 连续, z 内层 ray)\n', pm);
+    fprintf('  n_seeds(rays) = %d  seed_base = %u\n', mc_cfg.n_seeds, mc_cfg.seed_base);
     fprintf('  use_parfor = %d\n', logical(mc_cfg.use_parfor));
     fprintf('========================================\n');
 end
