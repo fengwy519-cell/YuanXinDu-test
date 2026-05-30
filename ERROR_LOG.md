@@ -99,6 +99,13 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 **根因**：增量打补丁，未回到「nominal 该验证交付物 U(θ)」的第一性问题。
 **建议**：按 §6 修正框架，**精简**为「跑真实链路 + 验无偏 + 验 θ 层 coverage」，让 LUT/κ/classify 这套要么接回真实链路要么退役。
 
+### E11 [LOW, OPEN] 仿真器与模板的放大率 M 处理不一致（被 |M|=1 掩盖）
+**现象**（逐行核查渲染发现）：
+- 模板 `render_ideal_pattern_mask`：`du_um = du_pix · p / |M|`（**除 M**，把 image 像素正确映回 object μm，再比 object 半径 `R_um`）。
+- 仿真器 `render_concentric_circles`/`render_crosshair`：`r_um = canvas_dist · sim_sub_pix_um`（`sim_sub_pix_um=p/oversample` 是 **image-plane** 子像素，**不除 M**），却直接比 object 半径 `R_um`。
+**判定**：物理上 `r_image_um = |M|·r_object_um`，暗区应判 `r_image < |M|·R_object`。模板做对了，仿真器漏了 `×|M|`。**|M|=1（本项目，M=−1）时两者一致、无影响**；**|M|≠1 时仿真器会按错误尺度渲染、且与模板失配。**
+**建议**：仿真器渲染统一除 M（或显式注明"radii 已是 image-plane"），加 `|M|≠1` 的单测守护。
+
 ---
 
 ## 5. 已修正但留痕的「弯路」（过程记录，非未决 bug）
@@ -121,3 +128,27 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
    - (V3) 适用性（预算）：典型/分位 `U(θ)_m(k=2, 含全项) ≤ U_target`。绝对预算判定在此/Task 7，不在孤立 RMS 门。
 3. **σ_model 的正确归类**：跨单元（相位/视场）的系统性是 **Type-B (σ_model)**，应在预算里作系统项，**不应**靠 κ 把它塞进 per-frame 随机 σ（E1/E2 的混淆）。Task 6 stress 量化 σ_model。
 4. **统计严谨性**：所有「散布」给抽样误差（30 phase → RMS ±13%）；区分 Type A(随机) / Type B(系统)；区分 within-measurement / cross-measurement 两层方差。
+
+---
+
+## 7. 核心拟合算法核查结论（已逐行验证 — 数学正确）
+
+> 对"核心拟合算法"做了逐行核查，结论：**前向模型、拟合、Jacobian、协方差数学正确。**
+> 之前自称"已完整审查"不准确（当时只读了入口/集成层），此节为补做的真核查。
+
+| 模块 | 核查点 | 结论 |
+|---|---|---|
+| `solve_linear_nuisance_qr` | `α=R\(Q'b)` 解 LS, A=QR economy, 禁 inv | ✓ 正确 |
+| `template_objective_center_only` | 模型 `I=b0+bu·Δu+bv·Δv−a·T`, varpro, 残差 `A·α−I` | ✓ 正确 |
+| `template_jacobian_center_analytic` | 平移不变 `∂T/∂u_c=−∂T/∂u_pix`, 中心差分+复制边界 | ✓ 推导正确 |
+| `template_center_covariance` | `J_θ=[−bu−a∂T/∂u_c, …]`(**含背景重定心 −bu, 常被漏, 此处对**); Schur `Σ_θ=σ̂²(J_θ⊥'J_θ⊥)⁻¹`, `σ̂²=‖r‖²/(n−6)`, 全 backslash | ✓ 标准 profile-likelihood 协方差, 正确 |
+| `render_ideal_pattern_mask` vs `render_concentric_circles`/`render_crosshair` | 暗区几何 | ✓ 一致 |
+| `simulate_feature_patch` truth 注入 | `u_c_canvas=(u_true−0.5)·S+0.5` ↔ 输出像素 u_true 中心 | ✓ 精确, 特征确在声称的 u_true |
+| `apply_PSF`(仿真) vs `build_psf_kernel_gaussian`+`apply_psf_to_template`(模板) | 有效像素 PSF σ | ✓ 都=σ_pix (仿真多一个 box-downsample, 属有意失配) |
+| `ncc_initial_center` | 符号对齐 + normxcorr2 + 抛物线亚像素 (仅初值) | ✓ 功能性正确 (LM 精化) |
+
+**计量注记（非 bug，标准局限）**：
+1. 协方差 `σ̂²·G⁻¹` 假设残差 i.i.d. 白噪声；模型失配残差有色 → σ_fit 在有失配时偏**保守**（安全方向）。
+2. 像素锁定 (pixel-locking)：干净亚像素点精度 0.0001–0.002 pix（phase=0.5），偏离点（phase=0.25/0.75）单帧 bias 可达 ~0.015 pix。**但因 PSF 偶对称（E6），该 bias 偶于 z → 对 θ 斜率贡献≈0**（实测 mean θ_fake≈0.002 印证）。故不损 θ 无偏性。
+
+**待核（本轮未读，建议后续补）**：legacy `fit_concentric_center`/`fit_crosshair_center`/`extract_radial_edges`（A/B 旧 edge-based，模板路径已取代但 legacy 默认仍走它）；`global_synth`/`combine_object_image_verdict`（顶层判定）；`template_jacobian_center_fd`（FD 兜底，与解析在单测交叉校验过）。
