@@ -146,6 +146,15 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 | `simulate_feature_patch` truth 注入 | `u_c_canvas=(u_true−0.5)·S+0.5` ↔ 输出像素 u_true 中心 | ✓ 精确, 特征确在声称的 u_true |
 | `apply_PSF`(仿真) vs `build_psf_kernel_gaussian`+`apply_psf_to_template`(模板) | 有效像素 PSF σ | ✓ 都=σ_pix (仿真多一个 box-downsample, 属有意失配) |
 | `ncc_initial_center` | 符号对齐 + normxcorr2 + 抛物线亚像素 (仅初值) | ✓ 功能性正确 (LM 精化) |
+| `compute_sigma_used` | `max(κσ_fit,σ_mc_floor,σ_model,σ_floor)` 保守; NaN/Inf 传递 | ✓ 公式正确 |
+| `per_zpoint` | 四类 σ (repeat 帧散布/√N_eff + fit 协方差/√N_eff + max) + AR(1) N_eff | ✓ 正确 |
+| `per_feature_round.wls_qr_fit` | QR 禁 inv + `cov=R\(R'\I)·max(1,chi2_red)` 外缩放 | ✓ 正确 |
+| `compute_uncertainty_raw` | `u²=sens²u_k²+u_stage²+u_rep²` RSS + 矢量合成 + k=2 | ✓ 正确 |
+| `global_synth`+`combine_object_image_verdict` | worst-feature θ + 其 U; `θ̂+U_k2≤θ_spec` (ISO 14253-1 护带) | ✓ 正确 |
+
+> **总结论**：**交付物「测量→θ̂±U→判定」整条链路数学正确、计量稳健。** 所有未决问题
+> (E1–E5/E10) **局限在 Task 5 的 nominal-MC 标定脚手架**(校准了脱节/同义反复的旁路量),
+> **不影响交付物测量本身的正确性**。修正 = 让标定接回这条已验证的真实链路 (§6 / PROJECT_SPEC §5)。
 
 **计量注记（非 bug，标准局限）**：
 1. 协方差 `σ̂²·G⁻¹` 假设残差 i.i.d. 白噪声；模型失配残差有色 → σ_fit 在有失配时偏**保守**（安全方向）。
