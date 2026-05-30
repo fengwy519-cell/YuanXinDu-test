@@ -1,0 +1,123 @@
+# 错误日志 / 审计记录 (ERROR_LOG)
+
+> 本文件以数学/统计/计量的严谨视角，记录项目（尤其 Task 4–5E）在框架、算法、统计
+> 推断上的**错误、逻辑缺陷、疏漏与误判**，含根因、证据、状态、修复或建议。
+> 目的：让后续开发避免重蹈，并为框架修正（见 [PROJECT_SPEC.md](./PROJECT_SPEC.md)）提供依据。
+>
+> 严重度：CRIT(根本性/会导致结论错误) · HIGH(显著) · MED(中) · LOW(轻/运维) · DOC(文档)。
+> 状态：OPEN(待处理) · FIXED(已修) · MITIGATED(已缓解/绕过) · WONTFIX(确认不修) · INSIGHT(认知更正，非代码bug)。
+
+---
+
+## 0. 一句话总结
+
+Task 5 把不确定度校准建立在**与交付物实际链路脱节**的量（`fit_template_center` 的 per-frame
+`σ_used`）上，且其核心统计量（`chi2_red`、`κ`）**同义反复**；由此衍生出一连串在错误层面
+打转的判定门（单帧 coverage→RMS 阈值→κ_θ）。根因是：**nominal MC 没有验证交付物真正
+报告的 θ 不确定度 U(θ)（由 `per_zpoint`+`per_feature_round` 产生），而是验证了一个旁路量。**
+修正方向：让 nominal MC 跑**真实交付物链路**，验证「无偏 + U(θ) 诚实(θ层 coverage)」。
+
+---
+
+## 1. CRIT 级（根本性，会导致结论错误）
+
+### E1 [CRIT, OPEN] nominal MC 验证的不确定度 ≠ 交付物报告的不确定度
+**现象/证据**：
+- 交付物的 θ 标准不确定度链路（读 `per_zpoint.m` / `per_feature_round.m`）：
+  - per z：`σ_mean_wls = max(σ_repeat, σ_fit)/√N_eff`，其中 `σ_repeat=std(帧)/√N_eff`（Type A 经验帧散布），`σ_fit=RMS(per-frame σ)/√N_eff`；
+  - over z：`wls_qr_fit` → `u_kx = WLS_SE(σ_mean_wls) × √max(1,chi2_red)`（含 external scatter scaling）；
+  - → `U(θ)=sens·u_kx`（再 k=2 / RSS stage/rep/model，见 `compute_uncertainty_raw`）。
+- Task 5 校准的是 `fit_template_center` 的 **per-frame `σ_used`**（经 `compute_mc_coverage` 的 κ 调），
+  并以 per-(pattern,z) **跨相位池化**残差定义 κ。
+- **二者不是同一个量**：交付物用 `σ_used` 仅作 per-z 的 `σ_fit` 分量、且在**单测量内(within-phase)**
+  使用，还要与 `σ_repeat` 取 max、再被 WLS 的 `√chi2_red` 缩放；而 κ 是按**跨相位**池化定的。
+**根因**：Task 4B/5 在 `fit_template_center` 的 `σ_used` 上孤立地做校准，没接到 `per_zpoint`→`per_feature_round`
+的真实 U(θ) 链路上。
+**后果**：coverage/κ/σ_mc_floor/LUT 这套机器校准的是一个**交付物 θ-不确定度并不直接消费**的旁路量；
+nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
+**修复方向**：nominal MC 直接跑 `per_zpoint`+`per_feature_round`，对**它输出的 U(θ)** 做 θ 层 coverage 验证（见 §6 修正框架 / PROJECT_SPEC）。
+
+### E2 [CRIT, MITIGATED] `chi2_red`/`κ` 门同义反复 (tautological)
+**现象**：`compute_mc_coverage` 定义 `κ = max(1, √(mean(r²)))`，则 post-κ 的 `chi2_red = mean(r²)/κ² ≡ 1`（κ>1 时）。
+**证据**：4500-run 所有 critical cell `chi2_red`=0.96–1.00（被构造成 1）。
+**后果**：「chi2≈1 → κ 在工作」是循环论证，验证不了任何东西；它**唯一**非平凡作用是抓 κ=1 clamp 且 `chi2<lo` 的「σ_fit 过保守」cell（本项目未出现）。
+**状态**：已在 `compute_theta_slope_acceptance` 把 chi2 降为 AUX 并注释「同义反复」。但**整套 coverage 校准仍以此为基**（E1 的一部分）。
+**注**：交付物 `wls_qr_fit` 里的 `chi2_red` 是**另一个** chi2（单测量内、跨 z 的线性拟合优度），**非**同义反复、是有意义的；勿与 `compute_mc_coverage` 的混淆。
+
+### E3 [CRIT, FIXED] σ_used 的 N_frame 解析折算在数学上错误（commit 8d52e6c）
+**现象**：用 `σ_used`(=κ·σ_fit，跨相位池化散布) 当「每帧噪声」做 `rms_Nframe²=sys²+σ_used²/N` 折算。
+**铁证**：A4 折算后 `rmsNf=0.0395 > 单帧 rms1f=0.0332`——帧平均居然增大散布，物理上不可能。
+**根因**：把**跨相位池化散布**当成**同相位每帧随机噪声**（前者 ≫ 后者，含 phase-locking 系统项）。
+**修复**：改为**多帧 MC**（每 z 真拍 N_frame 帧、先帧平均再拟斜率，直接测量，无 σ 代理）——commit b55632a。
+
+---
+
+## 2. HIGH 级
+
+### E4 [HIGH, OPEN] zero-slope「RMS ≤ 孤立阈值」门欠定且冗余
+**现象**：先后用 0.005、0.025 当 `RMS|θ_fake|` 硬门，均无法严格定值。
+**根因**：θ 的**绝对预算**判定属于交付物 U(θ)（含 stage/rep/model 全项，下游 Task 7）；nominal 单拎一个 RMS 阈值，其「正确值」依赖尚未核算的全预算分配 → 欠定。且在 chi2≈1 下，`RMS|θ_fake|` ≈ 交付物 u(θ)，与下游判定**冗余**。
+**教训**：这是「未经核算直接给门」的来源（用户两次叫停）。**绝对阈值不该在 nominal 层孤立设定。**
+
+### E5 [HIGH, OPEN] `κ_θ` 实现与交付物链路不一致 → κ_θ 值不可靠
+**现象**：`compute_theta_slope_acceptance` 里
+- θ_fake 斜率用 **`σ_used`(κ-inflated) 权重**：`local_wls_slope(z, ubar, 1./sbu.²)`；
+- `U_wp` 的 SE 用 **`σ_wz`(within-phase 帧 std) 权重**：`local_wls_slope_se(z, σ_wz/√n)`。
+  **两者权重不一致** → `κ_θ = std(θ_fake)/U_wp` 不是「同一估计量的实测散布÷解析SE」，不可直接解释。
+- 且 `U_wp` 漏了交付物的 `max(σ_repeat,σ_fit)` 与 `√max(1,chi2_red)` 外缩放。
+**后果**：4500-run 得 `κ_θ=1.4–2.3` 并据此说「均匀 phase-locking systematic / 需 σ_model」——**此结论不牢靠**，部分是实现不一致的假象。
+**修复方向**：κ_θ 必须基于**交付物自己报告的 u(θ)**（即跑真实 `per_feature_round` 拿 `u_kx`），实测 std(θ̂) ÷ 报告 u(θ)，权重天然一致。
+
+---
+
+## 3. MED 级（含认知更正）
+
+### E6 [MED, INSIGHT] PSF 偶对称 ⟹ 对称 z 扫描下系统性 θ 斜率应 ≈ 0
+**依据**：`compute_psf_sigma` 用 `|z|`，PSF 在 ±z 完全相同（偶函数）。质心 bias `b(phase, z)=b(phase,|z|)` 是 z 的**偶函数**；对**对称** z 扫描 `z=[-1.5,-.5,0,.5,1.5]`，偶函数的最小二乘斜率 = Σz·b/Σz² = 0（奇×偶在对称区间求和=0）。
+**推论**：truth=0 时的 `θ_fake` **理论上应主要是随机噪声**（随帧/轮平均可缩），系统性伪斜率 ≈ 0。
+**与既有叙事的冲突**：诊断 §2.1 与我的 κ_θ 都声称存在「随 |z| 增大/phase-locking 的系统性」——**与此对称性矛盾**。实测 `mean θ_fake ≈ 0.002 mrad`（很小）支持「基本无偏」；而 κ_θ>1 很可能是 E5 的实现假象，**不是真实系统性**。
+**意义**：算法可能比之前判断的更好（无偏 + 噪声主导、可由平均压低）。**「需要 σ_model 覆盖 phase-locking」的结论需重新用正确方法核验。**
+
+### E7 [MED, FIXED] `max_iter=12` 节流造成大 |z| 欠收敛假象
+**现象**：`run_single_mc_fit`（Step A 前）对 |z|≥1 限 LM 12 迭代 → 大离焦欠收敛 → 假性「随 |z| 增长的偏置」，被误判为模型失配（诊断 §2.1）。
+**修复**：Step A 取消节流（探针1 §2.3 取证）。代价：大 |z| fit 变慢（见 E8）。
+
+### E8 [MED→LOW, OPEN] 取消节流后大 |z| fit 偏慢 + 4500-run 15h 异常
+**现象**：4500-run `per_fit_mean=97s`、单帧 max=14h、总 15h。前次 1500-run 仅 5.9s/fit。
+**判断**：单帧 14h 是机器层 stall（夜跑/休眠/换页），**非算法**（4500 全成功/0 error/chi2≈1，数据有效）。但取消节流确使大 |z| 充分收敛更慢（30 vs 12 迭代 × 大 PSF 模板渲染）。
+**建议**：nominal MC 用 per-fit 看门狗 + 限 LM 迭代上界（够收敛即可，如 ≤20）+ 必要时缩 window；或大 |z| 用更省的渲染。
+
+---
+
+## 4. LOW / DOC
+
+### E9 [DOC, FIXED] 文档漂移
+README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 Task 3 —— 已在清理 commit 修正并登记 5D 文件。
+
+### E10 [HIGH, OPEN] Task 5 机器过度生长且建立在错误基底
+**现象**：Task 5 衍生出 `compute_mc_coverage`(κ) / `write_template_uncertainty_lut` / `classify_nominal_acceptance` / `apply_lut_calibration_to_records` / `compute_theta_slope_acceptance`(重实现交付物斜率)，多数**与交付物链路脱节**且以 E2 的同义反复 κ 为基。
+**根因**：增量打补丁，未回到「nominal 该验证交付物 U(θ)」的第一性问题。
+**建议**：按 §6 修正框架，**精简**为「跑真实链路 + 验无偏 + 验 θ 层 coverage」，让 LUT/κ/classify 这套要么接回真实链路要么退役。
+
+---
+
+## 5. 已修正但留痕的「弯路」（过程记录，非未决 bug）
+
+| 弯路 | 错在哪 | 已被什么取代 |
+|---|---|---|
+| 单帧高斯 coverage∈[0.63,0.75] 硬门 | 离散 3-phase 人为三峰 + 卡单帧而非交付物 θ | 连续 phase (Step A) + θ 层验收 |
+| σ_used 解析 N_frame 折算 (E3) | 池化散布当每帧噪声 | 多帧 MC 直接测量 |
+| RMS|θ_fake|≤0.005/0.025 门 (E4) | 孤立阈值欠定 | （应）下沉交付物 U(θ) |
+| κ_θ≤2 硬门 + 「均匀 σ_model」结论 (E5,E6) | 权重不一致 + 与偶对称矛盾 | （应）基于交付物 u(θ) 的 θ 层 coverage |
+
+---
+
+## 6. 修正框架要点（详见 PROJECT_SPEC §「nominal 验证的正确设计」）
+
+1. **nominal MC 跑真实交付物链路**：每个「测量」(一个亚像素位置/视场点 × N_frame 帧/z × N_round) → `per_zpoint`→`per_feature_round` → 得 `(θ̂_m, u(θ)_m)`。**不重实现**斜率/SE。
+2. **三个非冗余判据**：
+   - (V1) 无偏：`|mean_m θ̂_m| ≪ U_target`（Type-B 系统）。
+   - (V2) U(θ) 诚实（θ 层 coverage）：`κ_θ = std_m(θ̂_m)/rms_m(u(θ)_m) ≈ 1` 或 1σ coverage≈68%。**用交付物自己的 u(θ)**，非同义反复、权重一致。
+   - (V3) 适用性（预算）：典型/分位 `U(θ)_m(k=2, 含全项) ≤ U_target`。绝对预算判定在此/Task 7，不在孤立 RMS 门。
+3. **σ_model 的正确归类**：跨单元（相位/视场）的系统性是 **Type-B (σ_model)**，应在预算里作系统项，**不应**靠 κ 把它塞进 per-frame 随机 σ（E1/E2 的混淆）。Task 6 stress 量化 σ_model。
+4. **统计严谨性**：所有「散布」给抽样误差（30 phase → RMS ±13%）；区分 Type A(随机) / Type B(系统)；区分 within-measurement / cross-measurement 两层方差。
