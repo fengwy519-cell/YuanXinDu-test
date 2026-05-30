@@ -35,15 +35,20 @@ cfg = cfg_default();
 mode = 'image';   % sens = p_um_per_pix (=2.5), 与探针 sens 一致; κ_θ_real 与 mode 无关(sens 抵消)
 pats = unique({recs.pattern});
 
+% 静音 per_feature_round 的 large_chi2 告警: 本探针故意在高 chi2(偶 bias)区跑上百 fit,
+% 告警会刷屏。仅在本探针内关闭, 生产管线里该告警仍有效(提示线性拟合差)。save/restore 无副作用。
+ws = warning('off', 'wls_qr_fit:large_chi2');
+restore_w = onCleanup(@() warning(ws));
+
 fprintf('\n================================================================\n');
 fprintf('  §6 真实交付物 per-phase: κ_θ_real = std(θ̂) / mean(交付物 U_kx)\n');
 fprintf('================================================================\n');
 fprintf('  records: %s  (%d recs)\n', records_path, numel(recs));
 fprintf('  每 ray(相位) 过 per_zpoint→per_feature_round 得 (θ̂, U_kx); 跨 ray 统计.\n');
 fprintf('  κθ_real≈1 ⟹ 交付物 U(θ) 诚实; >1 ⟹ 仍低估 (需改 WLS 权重/补 σ_model).\n\n');
-fprintf('%-4s %2s %5s | %10s %10s %10s | %7s %7s | %8s\n', ...
-    'pat','ax','nOK','std_theta','mean_U','bias','U/std','chi2','κθ_real');
-fprintf('-------------------------------------------------------------------------------------\n');
+fprintf('%-4s %2s %5s %5s | %10s %10s %10s | %7s %7s | %8s\n', ...
+    'pat','ax','nOK','nFail','std_theta','mean_U','bias','U/std','chi2','κθ_real');
+fprintf('-------------------------------------------------------------------------------------------\n');
 
 out = struct('pattern',{},'axis',{},'n_ok',{},'std_theta_mrad',{},'mean_U_mrad',{}, ...
     'bias_mrad',{},'kappa_theta_real',{},'mean_chi2_red',{},'n_fail',{});
@@ -76,8 +81,8 @@ for ip = 1:numel(pats)
         if strcmp(a,'u'), T=TX; U=UX; C=C2u; else, T=TY; U=UY; C=C2v; end
         if numel(T) < 2, continue; end
         st = std(T); mu = mean(U); bi = mean(T); kr = st / max(eps, mu);
-        fprintf('%-4s %2s %5d | %10.4f %10.4f %+10.4f | %7.2f %7.2f | %8.2f\n', ...
-            pat, a, numel(T), st, mu, bi, mu/max(eps,st), mean(C), kr);
+        fprintf('%-4s %2s %5d %5d | %10.4f %10.4f %+10.4f | %7.2f %7.2f | %8.2f\n', ...
+            pat, a, numel(T), nfail, st, mu, bi, mu/max(eps,st), mean(C), kr);
         out(end+1) = struct('pattern',pat,'axis',a,'n_ok',numel(T), ...
             'std_theta_mrad',st,'mean_U_mrad',mu,'bias_mrad',bi, ...
             'kappa_theta_real',kr,'mean_chi2_red',mean(C),'n_fail',nfail); %#ok<AGROW>
