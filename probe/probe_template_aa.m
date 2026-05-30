@@ -44,7 +44,7 @@ fprintf('  probe_template_aa: 模板保真度 aa 对 pixel-locking 的影响  (n
 fprintf('================================================================\n');
 fprintf('  curv_rms = 偶 bias 去线性后残差 rms (pix) = per_feature_round chi2/QC 的驱动量.\n');
 fprintf('  对照: σ_noise/√10 ~ 0.002-0.005 pix; curv_rms 远大 ⟹ chi2≫1, QC 易 fail.\n');
-fprintf('  init=truth + NCC 关闭: 一步收敛到模型失配最小值, 隔离 FIT 模板 aa 对偶 bias 的影响.\n\n');
+fprintf('  真实管线设置(NCC + init=N/2 + lsqnonlin); 仅变 FIT 模板 aa, 量偶 bias 曲率.\n\n');
 fprintf('%-4s %5s | %12s %12s %12s | %11s\n', ...
     'pat','aa','curv_rms_u','curv_rms_v','curv_max','peak_bias');
 fprintf('----------------------------------------------------------------------------\n');
@@ -75,11 +75,11 @@ for ip = 1:numel(probe_opts.patterns)
                 'seed', uint32(probe_opts.seed));
             patch = simulate_feature_patch(spec, params, cfg);   % 图像只依赖 (phase,z), 渲染一次
             for ia = 1:naa
-                fitopts = struct('template_aa_factor', probe_opts.aa_list(ia), ...
-                                 'use_ncc_init', false);
-                % init=truth: 收敛偏置是目标函数(模板 aa)的性质, 与 init 无关; init=truth
-                % 一步即收敛到模型失配最小值(=偶 bias), 既快又稳(避开远距收敛/NCC 512 开销).
-                res = fit_template_center(patch.I_DN, spec, u_true, v_true, zz, cfg, fitopts);
+                % 与真实管线一致: NCC(默认)粗定位 + init=N/2 → lsqnonlin 收敛到偶 bias 最小值.
+                % (MC 已证 NCC+lsqnonlin 在 MATLAB 上 4500/4500 收敛; init=truth 会让某些
+                %  solver 在起点 stall 而假报 e≈0, 故用真实管线设置.)
+                fitopts = struct('template_aa_factor', probe_opts.aa_list(ia));
+                res = fit_template_center(patch.I_DN, spec, N/2, N/2, zz, cfg, fitopts);
                 EU(ia,iz) = res.u_fit_pix - u_true;
                 EV(ia,iz) = res.v_fit_pix - v_true;
             end
