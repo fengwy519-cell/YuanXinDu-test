@@ -16,6 +16,8 @@ function [verdict, detail] = compute_theta_slope_acceptance(records, coverage_po
 %     (2) θ 层传播一致性 κ_θ: κ_θ = u_alg / U_wp, 其中
 %           u_alg = std(θ_fake) 跨 ray  (实测算法标准不确定度, 帧平均)
 %           U_wp  = 用单测量内 (within-phase) 每 z 帧 std 传播的 WLS U(θ) (= 交付物会报告的 U)
+%         (E5 修复: θ_fake 斜率与 U_wp 同用 within-phase 帧散布 1/umu² 加权, 使 κ_θ 是
+%          "同一估计量的实测散布 ÷ 其解析 SE", 纯噪声 → 1; 否则权重 z-形状不同会假性 ≠1)
 %         κ_θ≈1 → 传播诚实; κ_θ>1 → 单测量 U(θ) 低估跨相位 θ 散布 (= θ 层 σ_model 因子,
 %         需 σ_model 覆盖). 门: κ_θ ≤ kappa_theta_max (默认 2.0, 宽松 sanity).
 %         注: κ_θ 不像 chi2 同义反复 — 它检验帧平均高斯性/跨 z 独立性/跨相位 systematic.
@@ -108,8 +110,14 @@ for r = uniq_rays(:).'
         s1u(iz) = fr.sigma_used_u_pix;  s1v(iz) = fr.sigma_used_v_pix;
     end
     if numel(unique(zc)) < 2, continue; end
-    k_x_avg = local_wls_slope(zc, ubar, 1 ./ sbu .^ 2, cfg);
-    k_y_avg = local_wls_slope(zc, vbar, 1 ./ sbv .^ 2, cfg);
+    % E5 修复: κ_θ 分子(帧平均斜率 θ_fake→u_alg)与分母(U_wp)须用同一权重, 否则纯噪声下
+    % κ_θ≠1 (σ_used(z) 与 within-phase 帧散布 umu(z) 的 z-形状不同造成假象). U_wp 用 umu
+    % 加权 → 斜率也用 1/umu²; umu 不全有限(单帧)时回退 σ_used 权重(此时 U_wp=NaN、κ_θ 本就
+    % 退化, 回退仅保 bias 门与单帧 WLS 降权行为). umu⊥ubar(样本均值⊥样本std, 高斯) → 仍无偏.
+    wu_avg = consistent_slope_weights(umu, sbu);
+    wv_avg = consistent_slope_weights(umv, sbv);
+    k_x_avg = local_wls_slope(zc, ubar, wu_avg, cfg);
+    k_y_avg = local_wls_slope(zc, vbar, wv_avg, cfg);
     if ~isfinite(k_x_avg) || ~isfinite(k_y_avg), continue; end
     k_x_1f = local_wls_slope(zc, u1, 1 ./ s1u .^ 2, cfg);
     k_y_1f = local_wls_slope(zc, v1, 1 ./ s1v .^ 2, cfg);
@@ -342,6 +350,20 @@ Sww  = sum(w);  Swz = sum(w .* z);  Swzz = sum(w .* z .^ 2);
 D = Sww * Swzz - Swz ^ 2;
 if ~(D > 0), se = NaN; return; end
 se = sqrt(Sww / D);
+end
+
+
+function w = consistent_slope_weights(um, sb)
+% E5: 帧平均斜率与 U_wp 用一致权重. um=within-phase 每 z 均值不确定度(=帧std/√nfz):
+%   全有限 → 1/um² (与 local_wls_slope_se(...,um) 同权重) → 纯噪声 κ_θ→1;
+%   否则(单帧 um=NaN) → 回退 σ_used 权重 1/sb² (保 bias 门 + 单帧 WLS 降权行为).
+% 注: 权重只影响相对加权(尺度无关), 不影响斜率无偏性; um⊥ubar(高斯样本 mean⊥std).
+um = um(:); sb = sb(:);
+if all(isfinite(um)) && all(um > 0)
+    w = 1 ./ um .^ 2;
+else
+    w = 1 ./ sb .^ 2;
+end
 end
 
 

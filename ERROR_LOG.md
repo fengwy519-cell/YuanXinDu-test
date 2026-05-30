@@ -59,7 +59,7 @@ nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 **根因**：θ 的**绝对预算**判定属于交付物 U(θ)（含 stage/rep/model 全项，下游 Task 7）；nominal 单拎一个 RMS 阈值，其「正确值」依赖尚未核算的全预算分配 → 欠定。且在 chi2≈1 下，`RMS|θ_fake|` ≈ 交付物 u(θ)，与下游判定**冗余**。
 **教训**：这是「未经核算直接给门」的来源（用户两次叫停）。**绝对阈值不该在 nominal 层孤立设定。**
 
-### E5 [HIGH, OPEN] `κ_θ` 实现与交付物链路不一致 → κ_θ 值不可靠
+### E5 [HIGH, 权重不一致已 FIXED(最小修); 接真实链路仍属 §6] `κ_θ` 实现与交付物链路不一致 → κ_θ 值不可靠
 **现象**：`compute_theta_slope_acceptance` 里
 - θ_fake 斜率用 **`σ_used`(κ-inflated) 权重**：`local_wls_slope(z, ubar, 1./sbu.²)`；
 - `U_wp` 的 SE 用 **`σ_wz`(within-phase 帧 std) 权重**：`local_wls_slope_se(z, σ_wz/√n)`。
@@ -73,6 +73,12 @@ nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 - **最小修**（若暂不做 §6 重构）：把帧平均斜率 `k_x_avg` 也用 `1/umu²`(within-phase) 权重（与 U_wp 一致）→ 纯噪声下 κ_θ→1，cross-phase systematic 下 κ_θ>1，恢复可解释性。**根治**仍是 §6 接真实 `per_feature_round`。
 - **脆点**：单帧（`n_frames=1`）时 `umu=NaN` → `max(eps,NaN)=eps` → `κ_θ=u_alg/eps` 爆大 → 必然 fail（fail-safe 但脆）；κ_θ 门要求 `n_frames≥2`，已在 verdict.reason 注明。
 - **死字段**：`make_empty_pattern_theta` 声明 `rms_mag_mrad` 但循环内从未赋值（恒 NaN，无害）。
+
+**最小修已落地（commit 见 git；权重一致性这一项 FIXED）**：
+- 改动：`compute_theta_slope_acceptance` 帧平均斜率 `k_avg` 改用 `consistent_slope_weights(umu,sbu)` —— umu 全有限时用 `1/umu²`（与 `U_wp` 同权重），单帧回退 `1/σ_used²`（保 bias 门 + T6 单帧 WLS 降权行为）。
+- **实证（合成数据，z-变噪声 sn=[.04,.008,.004,.008,.04] U形 + flat σ_used=.01）**：旧权重 `κ_θ=1.77`（纯噪声却 ≠1，正是 4500-run 的 1.4–2.3 假象之源）；修后 `κ_θ=1.07`（诚实 ≈1）。
+- **新增回归单测 T8**（`test_theta_slope_acceptance`）：z-变噪声 + 失配 flat σ_used 下断言 `κ_θ<1.5` —— 旧码(1.77)会 FAIL、修后(1.04)PASS；填补"T1 因 z-无关 σ 无法暴露 E5"的盲区。T1–T8 全过。
+- **未触及**：无偏门(WLS 斜率对任何噪声无关权重无偏，umu⊥ubar 高斯 mean⊥std)、单帧路径、交付物链路。**残留 §6**：κ_θ 真正应基于交付物 `per_feature_round` 自报的 `u(θ)`（最小修让 κ_θ 自洽可解释，但仍是 MC 内部重实现；接回真实链路属 E1/§6 重构）。
 
 ---
 

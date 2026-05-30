@@ -98,7 +98,23 @@ function test_theta_slope_acceptance(test_output_dir_base)
     assert(threw, 'T7: 缺 ray_idx 应报错');
     fprintf('  T7 缺 ray_idx 报错:   PASS\n');
 
-    fprintf('test_theta_slope_acceptance: PASSED (T1-T7)\n');
+    %% ===== T8: E5 回归 — z-变噪声 + 失配 flat σ_used → 纯噪声 κ_θ 仍≈1 =====
+    % 真噪声 sigma_n U形(边缘 0.04, 中心 0.004), σ_used 记成 flat 0.01.
+    % 老码(斜率用 σ_used flat=OLS, U_wp 用 umu∝sigma_n=GLS): κ_θ≈2 假象;
+    % 修复(斜率/U_wp 同用 1/umu²): κ_θ≈1. 这是单测能暴露 E5 的关键用例 (T1 因 z-无关 σ 不能).
+    sn_vec = [0.04, 0.008, 0.004, 0.008, 0.04];   % U形, 对称, 边缘=10×中心
+    recs8 = mk_dataset({'A4'}, z_vec, 150, 10, 'noise_zvar', ...
+        struct('sigma_n_vec', sn_vec, 'sigma_used', 0.01), 18);
+    [v8, d8] = compute_theta_slope_acceptance(recs8, [], cfg);
+    a4 = d8.per_pattern_theta(strcmp({d8.per_pattern_theta.pattern},'A4'));
+    assert(abs(a4.bias_x_mrad) < v8.bias_gate_mrad, ...
+        sprintf('T8: 纯噪声 bias_x=%.4f 应<门 %.4f', a4.bias_x_mrad, v8.bias_gate_mrad));
+    assert(a4.kappa_theta_x > 0.7 && a4.kappa_theta_x < 1.5, ...
+        sprintf('T8: κ_θ_x=%.2f 应≈1 (E5 修复后; 老码权重失配会给~2)', a4.kappa_theta_x));
+    fprintf('  T8 E5回归(z变噪声):   κ_θ_x=%.2f (失配flat σ_used 下仍≈1; T1 测不到此项)  PASS\n', ...
+        a4.kappa_theta_x);
+
+    fprintf('test_theta_slope_acceptance: PASSED (T1-T8)\n');
 
 end
 
@@ -131,6 +147,11 @@ for ip = 1:np
                         eu = p.kx*z + p.sigma*randn;  ev = p.sigma*randn;  su = max(p.sigma,1e-6); sv = su;
                     case 'sys_phase'
                         eu = k_ray*z + p.sigma_n*randn;  ev = p.sigma_n*randn;  su = p.sigma_n; sv = p.sigma_n;
+                    case 'noise_zvar'
+                        % E5 回归: 真噪声 sigma_n 随 z 变(U形), σ_used 记成 flat → 帧散布
+                        % umu∝sigma_n(z) 与 σ_used flat 的 z-形状不同 (暴露权重失配).
+                        sn = p.sigma_n_vec(iz);
+                        eu = sn*randn;  ev = sn*randn;  su = p.sigma_used;  sv = p.sigma_used;
                 end
                 idx = idx + 1;
                 recs(idx) = mk_rec(pat_list{ip}, z, ray, iff, eu, ev, su, sv);
