@@ -44,8 +44,16 @@ u_c_tpl = u_c - ctx.u_lo + 1;
 v_c_tpl = v_c - ctx.v_lo + 1;
 
 % 渲染当前假设下的模板 (peak-normalized: max(T)=1 表示暗特征)
-T_full = render_template_patch(ctx.feature_spec, ctx.N_win, ...
-                                u_c_tpl, v_c_tpl, ctx.sigma_psf_pix, ctx.cfg);
+% render_opts (aa_factor/psf_radius_factor 等) 可由 ctx 传入 (pixel-locking 实验/调参);
+% 缺省走 render_template_patch 默认 (aa=4), 与历史行为 bit-exact.
+if isfield(ctx, 'render_opts') && ~isempty(ctx.render_opts)
+    T_full = render_template_patch(ctx.feature_spec, ctx.N_win, ...
+                                    u_c_tpl, v_c_tpl, ctx.sigma_psf_pix, ctx.cfg, ...
+                                    ctx.render_opts);
+else
+    T_full = render_template_patch(ctx.feature_spec, ctx.N_win, ...
+                                    u_c_tpl, v_c_tpl, ctx.sigma_psf_pix, ctx.cfg);
+end
 
 T_vec = T_full(ctx.mask_lin_idx);
 
