@@ -1,403 +1,141 @@
-function [coverage_table, summary] = task5_nominal_mc(preset_name, use_parfor, write_lut, records_path)
-% task5_nominal_mc  (Task 5D 驱动) Nominal Monte Carlo 全量跑 + 验收
+function [verdict, summary] = task5_nominal_mc(preset_name, use_parfor, records_path)
+% task5_nominal_mc  (Nominal MC 验收驱动 — §6 真实链路口径)
+%
+% 跑 (或复用) MC per-frame records, 过【真实交付物链路】per_zpoint→per_feature_round
+% 每相位验 κ_θ_real = std(θ̂)/mean(交付物 U_kx), 核交付物 U(θ) 是否诚实(覆盖真实散布)。
 %
 % 用法 (MATLAB R2020a+ 项目根目录):
-%   task5_nominal_mc();                          % 默认 preset='small', parfor=true, 写 LUT
-%   task5_nominal_mc('small');                   % 1,350 fits, ~15 min (parfor) / ~1h (单核)
-%   task5_nominal_mc('full');                    % 13,500 fits, ~2-3h (parfor)
-%   task5_nominal_mc('smoke');                   % 2 fits, 烟测 (不写 LUT)
-%   task5_nominal_mc('small', false);            % 不用 parfor
-%   task5_nominal_mc('small', true, false);      % 跑但不写 LUT (dry run)
-%   [cov, sum] = task5_nominal_mc(...);          % 返回 coverage_table + summary
+%   task5_nominal_mc();                  % preset='small', parfor=true, 跑 MC + 验证
+%   task5_nominal_mc('small');           % 4500 fits, ~30-90min(parfor)
+%   task5_nominal_mc('full');            % 13500 fits
+%   task5_nominal_mc('small', false);    % 不用 parfor
+%   % 复用已存 records (跳过 MC, 秒级):
+%   task5_nominal_mc('small', false, 'output/mc_nominal/records_<ts>.mat');
+%   [v, s] = task5_nominal_mc(...);      % 返回 verdict + summary
 %
-%   % 用已有 records.mat 重算 coverage + LUT (跳过 MC, 30 秒):
-%   task5_nominal_mc('small', false, true, 'output/mc_nominal/records_<ts>.mat');
-%   % preset_name/use_parfor 此时仅用于打印, MC 不跑.
+% 这不是单元测试 (单测见 code_test(): test_validate_nominal_deliverable 合成验公式);
+% 而是算法验收脚本: 真实跑 simulate+fit 收集 records, 再过真实链路核 U(θ) 诚实性。
+% 只在用户 MATLAB+parfor 环境跑 (重负载), 不放 code_test。
 %
-% 这不是单元测试 (单元测试见 code_test()), 而是 **算法验收脚本**:
-%   - code_test() 验代码正确性 (合成 records 验公式), <5 min
-%   - task5_nominal_mc 真实跑 simulate_feature_patch + fit_template_center 13,500
-%     次 (full) 收集 coverage 实测分布, 与工程允许范围 [0.63, 0.75] 比对.
-%     这一步只能在用户的 MATLAB+parfor 环境跑, 不放 code_test (太慢).
+% === §6 重构记录 ===
+% 旧版编排 compute_mc_coverage(κ)/apply_lut_calibration/write_template_uncertainty_lut/
+% classify_nominal_acceptance/compute_theta_slope_acceptance —— 这些校准的是 per-frame
+% σ_used 旁路量(E1)、统计同义反复(E2)、κ_θ 被相位相关偶 bias 污染(E13)。已全部退役。
+% 现在直接验【交付物自报的 U(θ)】: κ_θ_real ≤ 1 即诚实。详见 ERROR_LOG §6 / E1/E2/E10/E13。
 %
-% 流水 (HANDOFF §6.0.1):
-%   Step 1  get_mc_preset(preset) → mc_cfg
-%   Step 2  run_nominal_mc_matrix(mc_cfg, cfg) → records (扁平 N×1 struct array)
-%   Step 3  compute_mc_coverage(records) → coverage_table (per (pattern,z), 25 字段)
-%   Step 4  write_template_uncertainty_lut(coverage_table, path, summary) → .mat
-%   Step 5  acceptance 验收: Pass/LowWeight/Reject 比例 + HANDOFF §6.5 critical cell 检查
-%
-% 退出条件 (HANDOFF §6.5):
-%   - A3/A4/B3 在 z ∈ {-0.5, 0, +0.5} 的 coverage_1σ 都 ∈ [0.63, 0.75]
-%   - nominal_uncertainty_results.csv (本脚本写出) 生成
-%   - template_uncertainty_lut.mat 生成
-%
-% Acceptance 不达标时不要进 Task 6, 回 Task 3/4 检查 Jacobian / 渲染.
-%
-% 输出文件:
-%   <cfg.template_uncertainty_lut_path>           5C LUT 主输出 (默认 cfg/...mat)
-%   output/mc_nominal/records_<timestamp>.mat     原始 records (用于复跑分析)
-%   output/mc_nominal/coverage_<timestamp>.csv    coverage_table 平面化 CSV
-%   output/mc_nominal/summary_<timestamp>.txt     人读 ASCII 报告
+% 输出:
+%   verdict  validate_nominal_deliverable 输出 (.pass / .worst_kappa_real / .per_pattern / ...)
+%   summary  run_nominal_mc_matrix 输出 (n_jobs/n_success/timing/...) + .verdict 附加
 
 if nargin < 1 || isempty(preset_name), preset_name = 'small'; end
 if nargin < 2 || isempty(use_parfor),  use_parfor  = true;    end
-if nargin < 3 || isempty(write_lut),   write_lut   = true;    end
-if nargin < 4, records_path = ''; end
+if nargin < 3, records_path = ''; end
 reuse_records = ~isempty(records_path);
 
 % 路径
 this_file = mfilename('fullpath');
-if isempty(this_file)
-    proj_root = pwd;
-else
-    proj_root = fileparts(this_file);
-end
+if isempty(this_file), proj_root = pwd; else, proj_root = fileparts(this_file); end
 addpath(fullfile(proj_root, 'cfg'));
 addpath(genpath(fullfile(proj_root, 'src')));
-
-% Octave 兼容 (虽然 5D 推荐 MATLAB+parfor, smoke preset 可在 Octave 跑)
 if exist('OCTAVE_VERSION', 'builtin') ~= 0
     try, pkg load image;  catch, end
-    try, pkg load signal; catch, end
+    try, pkg load optim;  catch, end
 end
 
-% --- Banner ---
-fprintf('\n');
-fprintf('================================================================\n');
-fprintf('  Task 5D - Nominal Monte Carlo 全量跑 + acceptance 验收\n');
+cfg = cfg_default();
+
+fprintf('\n================================================================\n');
+fprintf('  Nominal Monte Carlo 验收 (§6 真实交付物链路口径)\n');
 fprintf('================================================================\n');
 fprintf('  preset      : %s\n', preset_name);
 fprintf('  use_parfor  : %d\n', logical(use_parfor));
-fprintf('  write_lut   : %d\n', logical(write_lut));
-fprintf('  records_path: %s\n', records_path);
 fprintf('  mode        : %s\n', local_iif(reuse_records, 'REUSE_RECORDS (skip MC)', 'FULL_MC'));
-fprintf('  proj_root   : %s\n', proj_root);
 fprintf('================================================================\n\n');
 
 t_total = tic;
-
-% ============================================================
-% Step 1: preset
-% ============================================================
-fprintf('[1/5] get_mc_preset(''%s'')\n', preset_name);
-mc_cfg = get_mc_preset(preset_name);
-mc_cfg.use_parfor = logical(use_parfor);
-mc_cfg.verbose    = true;
-cfg = cfg_default();
-
-% Task 5 nominal MC 视角: σ_used 仅取 κ·σ_fit (Hessian 直接派生).
-% σ_model / σ_mc_floor 是生产环境对 σ_fit 的保护性 floor; nominal 验收里参与
-% 会让 σ_used 被 0.05 pix 顶死, 导致 z≈0 处 cov_1σ → 1.0 (恒在 1σ 内, 假高).
-% 这两项 Task 6 stress 才能估出真实值 (PSF mismatch / 几何扰动) 回填 LUT.
-% sigma_floor_pix=1e-4 是数值安全下限, 不影响 nominal 校准.
-cfg.template_default_sigma_model_pix    = 0;
-cfg.template_default_sigma_mc_floor_pix = 0;
-cfg = validate_pipeline_config(cfg);
-fprintf('      [nominal] σ_model = 0, σ_mc_floor = 0 (Task 6 才回填)\n');
-fprintf('      N_jobs estimate = %d\n\n', mc_cfg.estimate_n_jobs);
-
-% ============================================================
-% Step 2: run_nominal_mc_matrix  (或 复用已有 records.mat)
-% ============================================================
 out_dir_mc = fullfile(proj_root, 'output', 'mc_nominal');
 if ~exist(out_dir_mc, 'dir'), mkdir(out_dir_mc); end
 
+% ============================================================
+% Step 1: 取 (或复用) records
+% ============================================================
 if reuse_records
-    fprintf('[2/5] load existing records (skip MC)\n');
-    fprintf('      from: %s\n', records_path);
+    fprintf('[1/2] load existing records (skip MC)\n      from: %s\n', records_path);
     S = load(records_path, 'records', 'summary');
     records = S.records;
-    summary = S.summary;
-    fprintf('      loaded %d records (success=%d / low_obs=%d / error=%d)\n', ...
-        numel(records), summary.n_success, summary.n_low_obs, summary.n_error);
-
-    % 用更新后的 cfg (σ_model=0, σ_mc_floor=0) 重算 records.sigma_used_u/v.
-    % records 字段不动, 只 mutate sigma_used_u_pix / sigma_used_v_pix.
-    n_rec = numel(records);
-    for k = 1:n_rec
-        if ~records(k).success || ~isfinite(records(k).sigma_fit_u_pix)
-            continue;
-        end
-        % sigma_used 公式 (HANDOFF §5.2): max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
-        kappa_u = records(k).kappa_u;
-        kappa_v = records(k).kappa_v;
-        if ~isfinite(kappa_u), kappa_u = cfg.template_default_kappa; end
-        if ~isfinite(kappa_v), kappa_v = cfg.template_default_kappa; end
-        new_su = max([kappa_u * records(k).sigma_fit_u_pix, ...
-                      cfg.template_default_sigma_mc_floor_pix, ...
-                      cfg.template_default_sigma_model_pix, ...
-                      cfg.sigma_floor_pix]);
-        new_sv = max([kappa_v * records(k).sigma_fit_v_pix, ...
-                      cfg.template_default_sigma_mc_floor_pix, ...
-                      cfg.template_default_sigma_model_pix, ...
-                      cfg.sigma_floor_pix]);
-        records(k).sigma_used_u_pix = new_su;
-        records(k).sigma_used_v_pix = new_sv;
-    end
-    fprintf('      [recompute] %d records.sigma_used 用新 cfg 重算 (σ_model=0, σ_mc_floor=0)\n\n', n_rec);
+    if isfield(S, 'summary'), summary = S.summary; else, summary = struct(); end
+    fprintf('      loaded %d records\n\n', numel(records));
 else
-    fprintf('[2/5] run_nominal_mc_matrix (%d jobs)\n', mc_cfg.estimate_n_jobs);
-    t_mc = tic;
+    fprintf('[1/2] run_nominal_mc_matrix\n');
+    mc_cfg = get_mc_preset(preset_name);
+    mc_cfg.use_parfor = logical(use_parfor);
+    mc_cfg.verbose    = true;
+    fprintf('      N_jobs estimate = %d\n', mc_cfg.estimate_n_jobs);
     [records, summary] = run_nominal_mc_matrix(mc_cfg, cfg);
-    fprintf('      done in %.1f s. success=%d / low_obs=%d / error=%d.\n\n', ...
-        toc(t_mc), summary.n_success, summary.n_low_obs, summary.n_error);
-
-    % 持久化 records (供后续分析 / 复跑 coverage 不同 opts)
-    ts = summary.timestamp_iso;
-    ts_safe = strrep(strrep(ts, ':', ''), '-', '');
+    fprintf('      done. success=%d / low_obs=%d / error=%d\n', ...
+        summary.n_success, summary.n_low_obs, summary.n_error);
+    ts_safe = strrep(strrep(summary.timestamp_iso, ':', ''), '-', '');
     records_path = fullfile(out_dir_mc, sprintf('records_%s.mat', ts_safe));
     save(records_path, 'records', 'summary', '-v7');
     fprintf('      records 已存: %s\n\n', records_path);
 end
 
-% 通用 ts_safe (来自 summary, 适用于两路径)
-ts = summary.timestamp_iso;
-ts_safe = strrep(strrep(ts, ':', ''), '-', '');
-if reuse_records
-    % 重算 mode 用新后缀避免覆盖原 csv/summary
-    ts_safe = [ts_safe, '_recomputed'];
-end
-
 % ============================================================
-% Step 3: compute_mc_coverage (raw → 拿 κ) + post-κ 自验证
+% Step 2: 真实交付物链路 per-phase 验证 (κ_θ_real ≤ 1 = U(θ) 诚实)
 % ============================================================
-fprintf('[3/5] compute_mc_coverage (raw, σ_used = σ_fit) → 拿 κ_post per cell\n');
-coverage_raw = compute_mc_coverage(records, struct('verbose', true));
-fprintf('      done. %d (pattern, z) cells (raw coverage).\n\n', numel(coverage_raw));
+fprintf('[2/2] validate_nominal_deliverable (per_zpoint→per_feature_round per-phase)\n');
+[verdict, detail] = validate_nominal_deliverable(records, cfg, struct('verbose', true));
 
-fprintf('[3b/5] post-κ self-validation: apply LUT κ → recompute coverage\n');
-% 把 coverage_raw 的 κ_post + std_pix (=σ_mc_floor) 应用回 records.sigma_used,
-% 重算 coverage. 这才是"生产环境用 LUT 后的真实校准". 校验门槛 [0.63, 0.75]
-% 应用到 coverage_post, 不是 coverage_raw.
-records_calibrated = apply_lut_calibration_to_records(records, coverage_raw, cfg);
-coverage_post = compute_mc_coverage(records_calibrated, struct('verbose', true));
-fprintf('      done. %d cells (post-κ coverage).\n\n', numel(coverage_post));
-
-% 写两套 CSV (raw / post-κ)
-csv_raw_path  = fullfile(out_dir_mc, sprintf('coverage_raw_%s.csv',  ts_safe));
-csv_post_path = fullfile(out_dir_mc, sprintf('coverage_post_%s.csv', ts_safe));
-write_coverage_csv(coverage_raw,  csv_raw_path);
-write_coverage_csv(coverage_post, csv_post_path);
-fprintf('      CSV (raw)  : %s\n',   csv_raw_path);
-fprintf('      CSV (post-κ): %s\n\n', csv_post_path);
-
-% Coverage_table for downstream: 用 raw 给 LUT 的 κ / σ_mc_floor / std 字段;
-% cov_1sigma 用 post-κ 派生的 (反映 LUT 应用后真实校准). 这样 LUT 里
-% nominal_acceptance_class 是生产视角下的分类.
-coverage_for_lut = coverage_raw;
-for kk = 1:numel(coverage_for_lut)
-    coverage_for_lut(kk).coverage_1sigma_u   = coverage_post(kk).coverage_1sigma_u;
-    coverage_for_lut(kk).coverage_1sigma_v   = coverage_post(kk).coverage_1sigma_v;
-    coverage_for_lut(kk).coverage_2sigma_u   = coverage_post(kk).coverage_2sigma_u;
-    coverage_for_lut(kk).coverage_2sigma_v   = coverage_post(kk).coverage_2sigma_v;
-    coverage_for_lut(kk).coverage_95_ellipse = coverage_post(kk).coverage_95_ellipse;
-end
-coverage_table = coverage_for_lut;   % 兼容老 API (函数返回此变量)
-
-% ============================================================
-% Step 4: write_template_uncertainty_lut
-% ============================================================
-if write_lut
-    fprintf('[4/5] write_template_uncertainty_lut (κ from raw, classify from post-κ)\n');
-    lut_path = cfg.template_uncertainty_lut_path;
-    if ~strncmp(lut_path, '/', 1) && ~strncmp(lut_path, '~', 1)
-        lut_path_abs = fullfile(proj_root, lut_path);
-    else
-        lut_path_abs = lut_path;
-    end
-    lut_struct = write_template_uncertainty_lut( ...
-        coverage_for_lut, lut_path_abs, summary);
-    fprintf('      LUT 已写: %s\n', lut_path_abs);
-    fprintf('      acceptance distribution: Pass=%d  LowWeight=%d  Reject=%d  unknown=%d\n', ...
-        lut_struct.meta.n_pass, lut_struct.meta.n_lowweight, ...
-        lut_struct.meta.n_reject, lut_struct.meta.n_unknown);
-    fprintf('\n');
+fprintf('================================================================\n');
+if verdict.pass
+    fprintf('  Nominal 验收: PASS\n  %s\n', verdict.reason);
+    fprintf('  → 交付物 U(θ) 诚实(覆盖真实跨相位散布); 算法层验证完成, 可进 Task 6(σ_model).\n');
 else
-    fprintf('[4/5] write_template_uncertainty_lut  SKIPPED (write_lut=false)\n\n');
+    fprintf('  Nominal 验收: FAIL\n  %s\n', verdict.reason);
+    fprintf('  → 交付物 U(θ) 低估: 查 per_feature_round 权重(改对称) / 补 σ_model.\n');
 end
-
-% ============================================================
-% Step 5: acceptance 验收 (用 coverage_post — 生产真实校准)
-% ============================================================
-fprintf('[5/5] acceptance 验收 (Path B 数学家重构: 无偏 bias_θ + κ_θ 传播一致; 绝对预算→Task7)\n');
-
-% (5.1) coverage 分类分布 (informational, post-κ; 不再决定 acceptance)
-classes = cell(numel(coverage_post), 1);
-for kk = 1:numel(coverage_post)
-    classes{kk} = classify_nominal_acceptance(coverage_post(kk));
-end
-n_pass = sum(strcmp(classes, 'Pass'));
-n_lw   = sum(strcmp(classes, 'LowWeight'));
-n_rej  = sum(strcmp(classes, 'Reject'));
-n_unk  = sum(strcmp(classes, 'unknown'));
-n_total = numel(coverage_post);
-fprintf('      [info] coverage 分类 (post-κ): Pass=%d/%d  LowWeight=%d  Reject=%d  unknown=%d\n', ...
-    n_pass, n_total, n_lw, n_rej, n_unk);
-
-% (5.2) PRIMARY: 无偏性 bias_θ + θ 层传播一致性 κ_θ (数学家重构; chi2/coverage 降 AUX)
-% records 须含 ray_idx (Step A 后的 build_mc_jobs). 旧 records 优雅降级为 FAIL.
-if ~isfield(records_calibrated, 'ray_idx')
-    fprintf('      [PRIMARY] records 无 ray_idx (Step A 前的旧 MC) → 无法做 zero-slope 验收.\n');
-    fprintf('                请用最新 build_mc_jobs 重跑 MC: task5_nominal_mc(''small'').\n');
-    verdict = struct('acceptance_pass', false, 'unbiased_pass', false, ...
-        'kappa_theta_pass', false, 'chi2_sanity_pass', false, 'coverage_aux_pass', false, ...
-        'worst_abs_bias_mrad', NaN, 'bias_gate_mrad', NaN, 'worst_kappa_theta', NaN, ...
-        'kappa_theta_max', NaN, 'worst_u_alg_mrad', NaN, 'u_target_mrad', NaN, ...
-        'n_frame_avg', NaN, 'reason', 'records 无 ray_idx: 需 Step A 后重跑 MC');
-    acc_detail = struct('per_pattern_theta', [], 'per_cell_chi2', [], 'per_cell_cov_aux', []);
-else
-    [verdict, acc_detail] = compute_theta_slope_acceptance( ...
-        records_calibrated, coverage_post, cfg, struct());
-    fprintf('      [PRIMARY-1] 无偏性: worst |bias_θ|=%.4f mrad (门 ≤ %.4f) → %s\n', ...
-        verdict.worst_abs_bias_mrad, verdict.bias_gate_mrad, local_passfail(verdict.unbiased_pass));
-    fprintf('      [PRIMARY-2] θ 层传播一致性: worst κ_θ=%.2f (门 ≤ %.2f) → %s\n', ...
-        verdict.worst_kappa_theta, verdict.kappa_theta_max, local_passfail(verdict.kappa_theta_pass));
-    fprintf('      [报告] worst u_alg=%.4f mrad (→ Task 7 预算 u_target=%.4f); %d 帧平均\n', ...
-        verdict.worst_u_alg_mrad, verdict.u_target_mrad, verdict.n_frame_avg);
-    for ii = 1:numel(acc_detail.per_pattern_theta)
-        pt = acc_detail.per_pattern_theta(ii);
-        fprintf(['                  %-3s n=%-4d f=%d bias=(x%+.4f,y%+.4f) u_alg=(x%.4f,y%.4f) ', ...
-                 'U_wp=(x%.4f,y%.4f) κ_θ=(x%.2f,y%.2f)\n'], ...
-            pt.pattern, pt.n_rays, pt.n_frames, pt.bias_x_mrad, pt.bias_y_mrad, ...
-            pt.u_alg_x_mrad, pt.u_alg_y_mrad, pt.U_wp_x_mrad, pt.U_wp_y_mrad, ...
-            pt.kappa_theta_x, pt.kappa_theta_y);
-    end
-    fprintf('      [AUX 非阻塞] chi2_red 自洽(同义反复): %s; critical coverage: %s\n', ...
-        local_passfail(verdict.chi2_sanity_pass), local_passfail(verdict.coverage_aux_pass));
-end
-
-acceptance_pass = verdict.acceptance_pass;
-
-fprintf('\n================================================================\n');
-if acceptance_pass
-    fprintf('  Task 5E acceptance (Path B): PASS\n');
-    fprintf('  %s\n', verdict.reason);
-    fprintf('  → nominal 算法层通过 (无偏 + 传播一致); 绝对预算 U(θ)≤0.05 见 Task 7\n');
-else
-    fprintf('  Task 5E acceptance (Path B): FAIL\n');
-    fprintf('  %s\n', verdict.reason);
-    fprintf('  → 检查: 无偏(渲染/优化器) / κ_θ(协方差/σ_model; B3 outlier→Step C).\n');
-end
-fprintf('  总耗时: %.1f min\n', toc(t_total) / 60);
+fprintf('  总耗时: %.1f min\n', toc(t_total)/60);
 fprintf('================================================================\n\n');
 
-% 写 ASCII summary (含 raw vs post-κ 双列 + θ-slope verdict)
-summary_path = fullfile(out_dir_mc, sprintf('summary_%s.txt', ts_safe));
-write_summary_txt(summary_path, preset_name, summary, coverage_raw, coverage_post, ...
-    n_pass, n_lw, n_rej, n_unk, verdict, acc_detail);
+% ASCII summary
+ts = datestr(now, 'yyyymmddTHHMMSS');
+summary_path = fullfile(out_dir_mc, sprintf('validate_summary_%s.txt', ts));
+local_write_summary(summary_path, preset_name, verdict, detail);
 fprintf('summary 已写: %s\n', summary_path);
 
-% 不在脚本里 error — 让调用方拿到返回值自己决定. 但状态字段附在 summary 上.
-summary.acceptance_pass     = acceptance_pass;
-summary.theta_slope_verdict = verdict;
-summary.theta_slope_detail  = acc_detail;
+if isstruct(summary), summary.verdict = verdict; end
 
-if nargout == 0
-    if ~acceptance_pass
-        error('task5_nominal_mc:acceptance_fail', '%s', verdict.reason);
-    end
+if nargout == 0 && ~verdict.pass
+    error('task5_nominal_mc:fail', '%s', verdict.reason);
 end
 
 end
 
 
 % =========================================================================
-function y = local_iif(cond, a, b)
-if cond, y = a; else, y = b; end
+function y = local_iif(c, a, b)
+if c, y = a; else, y = b; end
 end
 
 
-function s = local_passfail(tf)
-if tf, s = 'PASS'; else, s = 'FAIL'; end
-end
-
-
-function write_coverage_csv(cov, path)
+function local_write_summary(path, preset, verdict, detail)
 fid = fopen(path, 'w');
-if fid < 0, error('write_coverage_csv:open_fail', '无法打开 %s', path); end
-% 表头
-fprintf(fid, ['pattern,z_mm,n_used,n_input,insufficient,', ...
-    'bias_u,bias_v,std_u,std_v,rmse_u,rmse_v,', ...
-    'mean_sigma_used_u,mean_sigma_used_v,', ...
-    'cov_1sigma_u,cov_1sigma_v,cov_2sigma_u,cov_2sigma_v,', ...
-    'kappa_u,kappa_v,cov_95_ellipse,', ...
-    'low_obs_rate,error_rate\n']);
-for k = 1:numel(cov)
-    c = cov(k);
-    fprintf(fid, ['%s,%g,%u,%u,%d,', ...
-        '%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,', ...
-        '%.6g,%.6g,%.4f,%.4f,%.4f,%.4f,', ...
-        '%.4f,%.4f,%.4f,%.4f,%.4f\n'], ...
-        c.pattern, c.z_mm, c.n_seeds_used, c.n_seeds_input, c.insufficient_samples, ...
-        c.bias_u_pix, c.bias_v_pix, c.std_u_pix, c.std_v_pix, c.rmse_u_pix, c.rmse_v_pix, ...
-        c.mean_sigma_used_u_pix, c.mean_sigma_used_v_pix, ...
-        c.coverage_1sigma_u, c.coverage_1sigma_v, c.coverage_2sigma_u, c.coverage_2sigma_v, ...
-        c.kappa_u, c.kappa_v, c.coverage_95_ellipse, ...
-        c.low_obs_rate, c.error_rate);
-end
-fclose(fid);
-end
-
-
-function write_summary_txt(path, preset, summary, cov_raw, cov_post, ...
-        n_pass, n_lw, n_rej, n_unk, verdict, acc_detail)
-% summary: 头部 + Path B 验收 (θ 零斜率 + chi2 主门 + cov 辅助) + raw vs post-κ 双列表
-fid = fopen(path, 'w');
-if fid < 0, error('write_summary_txt:open_fail', '无法打开 %s', path); end
-fprintf(fid, 'Task 5E Nominal MC summary (Path B)\n');
+if fid < 0, error('task5_nominal_mc:io', '无法打开 %s', path); end
+fprintf(fid, 'Nominal MC 验收 (§6 真实交付物链路)\n');
 fprintf(fid, '====================================\n');
-fprintf(fid, 'preset           : %s\n', preset);
-fprintf(fid, 'timestamp        : %s\n', summary.timestamp_iso);
-fprintf(fid, 'n_jobs           : %u\n', summary.n_jobs);
-fprintf(fid, 'n_success        : %u\n', summary.n_success);
-fprintf(fid, 'n_low_obs        : %u\n', summary.n_low_obs);
-fprintf(fid, 'n_error          : %u\n', summary.n_error);
-fprintf(fid, 'total_elapsed_s  : %.1f\n', summary.total_elapsed_s);
-fprintf(fid, 'per_fit_mean_s   : %.3f\n', summary.per_fit_mean_s);
-
-fprintf(fid, '\n[PRIMARY] acceptance (Path B, 数学家重构: 无偏 + κ_θ; 绝对预算 → Task 7):\n');
-fprintf(fid, '  acceptance_pass   : %d\n', verdict.acceptance_pass);
-fprintf(fid, '  reason            : %s\n', verdict.reason);
-fprintf(fid, '  unbiased_pass     : %d  (worst |bias_θ|=%.4f mrad, gate ≤ %.4f)\n', ...
-    verdict.unbiased_pass, verdict.worst_abs_bias_mrad, verdict.bias_gate_mrad);
-fprintf(fid, '  kappa_theta_pass  : %d  (worst κ_θ=%.2f, gate ≤ %.2f)\n', ...
-    verdict.kappa_theta_pass, verdict.worst_kappa_theta, verdict.kappa_theta_max);
-fprintf(fid, '  worst_u_alg_mrad  : %.4f  (→ Task 7 绝对预算; u_target(k=1)=%.4f)\n', ...
-    verdict.worst_u_alg_mrad, verdict.u_target_mrad);
-fprintf(fid, '  [AUX] chi2_sanity_pass=%d (同义反复) coverage_aux_pass=%d\n', ...
-    verdict.chi2_sanity_pass, verdict.coverage_aux_pass);
-
-if isfield(acc_detail, 'per_pattern_theta') && ~isempty(acc_detail.per_pattern_theta)
-    fprintf(fid, '\n  per-pattern (mrad; %d 帧平均): bias=无偏性, u_alg=实测u, U_wp=单测量U, κ_θ=u_alg/U_wp:\n', ...
-        verdict.n_frame_avg);
-    fprintf(fid, '    %-4s %5s %3s %8s %8s %8s %8s %8s %8s %6s %6s\n', ...
-        'pat', 'nrays', 'f', 'bias_x', 'bias_y', 'ualg_x', 'ualg_y', 'Uwp_x', 'Uwp_y', 'kt_x', 'kt_y');
-    for ii = 1:numel(acc_detail.per_pattern_theta)
-        pt = acc_detail.per_pattern_theta(ii);
-        fprintf(fid, '    %-4s %5d %3d %+8.4f %+8.4f %8.4f %8.4f %8.4f %8.4f %6.2f %6.2f\n', ...
-            pt.pattern, pt.n_rays, pt.n_frames, pt.bias_x_mrad, pt.bias_y_mrad, ...
-            pt.u_alg_x_mrad, pt.u_alg_y_mrad, pt.U_wp_x_mrad, pt.U_wp_y_mrad, ...
-            pt.kappa_theta_x, pt.kappa_theta_y);
-    end
+fprintf(fid, 'preset            : %s\n', preset);
+fprintf(fid, 'pass              : %d\n', verdict.pass);
+fprintf(fid, 'worst_kappa_real  : %.3f  (gate ≤ %.2f)\n', verdict.worst_kappa_real, verdict.kappa_real_max);
+fprintf(fid, 'reason            : %s\n\n', verdict.reason);
+fprintf(fid, 'per-pattern (κθ_real=std(θ̂)/mean(交付物U_kx); ≤1 即 U 诚实):\n');
+fprintf(fid, '  %-4s %2s %5s %5s %10s %10s %10s %8s %8s\n', ...
+    'pat','ax','nOK','nFail','std_theta','mean_U','bias','chi2','κθ_real');
+for k = 1:numel(verdict.per_pattern)
+    p = verdict.per_pattern(k);
+    fprintf(fid, '  %-4s %2s %5d %5d %10.4f %10.4f %+10.4f %8.1f %8.2f\n', ...
+        p.pattern, p.axis, p.n_ok, p.n_fail, p.std_theta_mrad, p.mean_U_mrad, ...
+        p.bias_mrad, p.mean_chi2_red, p.kappa_real);
 end
-
-fprintf(fid, '\n[info] coverage 分类 (post-κ): Pass=%d LowWeight=%d Reject=%d unknown=%d\n', ...
-    n_pass, n_lw, n_rej, n_unk);
-
-fprintf(fid, '\nper-cell coverage table (raw = σ_used=σ_fit, post = σ_used=κ·σ_fit):\n');
-fprintf(fid, '  %-4s %+5s %4s   %7s %7s %5s %5s   %7s %7s   %s\n', ...
-    'pat', 'z_mm', 'n', ...
-    'rawC1u', 'rawC1v', 'κu', 'κv', ...
-    'postC1u', 'postC1v', 'class');
-for k = 1:numel(cov_post)
-    cr = cov_raw(k);
-    cp = cov_post(k);
-    cls = classify_nominal_acceptance(cp);
-    fprintf(fid, '  %-4s %+5.2f %4u   %7.3f %7.3f %5.2f %5.2f   %7.3f %7.3f   %s\n', ...
-        cr.pattern, cr.z_mm, cr.n_seeds_used, ...
-        cr.coverage_1sigma_u, cr.coverage_1sigma_v, cr.kappa_u, cr.kappa_v, ...
-        cp.coverage_1sigma_u, cp.coverage_1sigma_v, cls);
-end
+fprintf(fid, '\n注: chi2≫1 是 pixel-locking 偶 bias 进残差所致, 已被交付物 √chi2 缩放计入 U (E13).\n');
 fclose(fid);
 end

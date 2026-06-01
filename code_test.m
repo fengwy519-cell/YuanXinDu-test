@@ -34,11 +34,8 @@ function results = code_test(verbose)
 %     - test_compute_sigma_used         8 sub-test
 %   Task 5A (Nominal Monte Carlo harness 骨架):
 %     - test_mc_harness_smoke           8 sub-test (preset/jobs/single fit/driver/determinism)
-%   Task 5B (coverage 统计公式):
-%     - test_mc_coverage                10 sub-test (schema/N(0,σ)/N(0,2σ)/bias/Mahalanobis/filters)
-%   Task 5C (LUT .mat write + lookup round-trip):
-%     - test_template_uncertainty_lut_io 10 sub-test (schema/classify/stub/fallback/hit/nearest-z/cache)
-%     - test_classify_nominal_acceptance 6 sub-test (Pass/LowWeight/Reject/insufficient/error_rate/NaN)
+%   §6 (真实交付物链路 nominal 验证, 取代退役的 coverage/κ/LUT 旁路量机器):
+%     - test_validate_nominal_deliverable 3 sub-test (κ_θ_real 口径/缺 ray_idx/明细)
 %   回归 (验 isfield 兜底 + struct array 一致性不破):
 %     - test_per_zpoint
 %     - test_per_feature_round
@@ -79,11 +76,7 @@ test_names = { ...
     'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 (Schur complement) + 解析/FD Jacobian
     'test_compute_sigma_used', ...          % Task 4B: sigma_used 公式 + LUT stub + validator
     'test_mc_harness_smoke', ...            % Task 5A: Nominal MC harness 烟测 (A4 小窗口)
-    'test_mc_coverage', ...                 % Task 5B: coverage 统计公式 (合成 records)
-    'test_template_uncertainty_lut_io', ... % Task 5C: LUT .mat write + lookup round-trip
-    'test_classify_nominal_acceptance', ... % Task 5C: Pass/LowWeight/Reject 分类公共 helper
-    'test_apply_lut_calibration', ...       % Task 5D: post-κ self-validation (LUT 应用回 records)
-    'test_theta_slope_acceptance', ...      % Task 5E Step B: θ 零斜率 + chi2 验收 (合成单测)
+    'test_validate_nominal_deliverable', ...% §6: 真实链路 per-phase κ_θ_real (交付物 U 诚实性, 合成)
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
     'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
     'test_per_feature_round', ...           % 回归: 同上

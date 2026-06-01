@@ -56,11 +56,7 @@ test_names = { ...
     'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 + 解析/FD Jacobian
     'test_compute_sigma_used', ...          % Task 4B: sigma_used 公式 + LUT stub + validator
     'test_mc_harness_smoke', ...            % Task 5A: Nominal MC harness 烟测 (A4 小窗口)
-    'test_mc_coverage', ...                 % Task 5B: coverage 统计公式 (合成 records)
-    'test_template_uncertainty_lut_io', ... % Task 5C: LUT .mat write + lookup round-trip
-    'test_classify_nominal_acceptance', ... % Task 5C: 分类 helper
-    'test_apply_lut_calibration', ...       % Task 5D: post-κ self-validation
-    'test_theta_slope_acceptance', ...      % Task 5E Step B: θ 零斜率 + chi2 验收 (合成)
+    'test_validate_nominal_deliverable', ...% §6: 真实链路 per-phase κ_θ_real (交付物 U 诚实性, 合成)
     'test_validate_cfg', ...                % --- 集成侧单元测试 ---
     'test_validate_pipeline_config', ...    % Task 0: Pipeline 模式开关二次校验
     'test_frame_alias_truth', ...           % Task 1A: truth 注入 + fit/QC alias 三件套
