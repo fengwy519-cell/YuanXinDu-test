@@ -55,7 +55,7 @@ simulate/{drivers,glue,report}  驱动 + truth/alias 粘合 + 报告      solve/
 
 **integration**：`run_pattern_telecentricity`(单pattern驱动) · `per_zpoint` · `per_feature_round`(WLS) · `wls_qr_fit`(内) · `fit_truth_slope_equal_weight` · `compute_uncertainty_raw`(预算) · `global_synth` · `combine_object_image_verdict` · `attach_template_shadow_fit`(shadow/primary 接入) · `validate_cfg`/`validate_pipeline_config` · `write_summary_json`/`write_chinese_report`。
 
-**mc** (Nominal MC 验证)：**harness**(生成 per-frame records) `get_mc_preset` · `build_mc_jobs`(pattern→noise→ray(phase)→z→frame) · `make_mc_record_template` · `run_single_mc_fit` · `run_nominal_mc_matrix`；**验证** `validate_nominal_deliverable`(消费**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`)。根目录 `reliability/task5_nominal_mc`(瘦身驱动: harness→records→validate)/`probe/`(诊断证据链)。
+**mc** (Nominal MC 验证)：**harness**(生成 per-frame records) `get_mc_preset` · `build_mc_jobs`(pattern→noise→ray(phase)→z→frame) · `make_mc_record_template` · `run_single_mc_fit` · `run_nominal_mc_matrix`；**验证** `validate_nominal_deliverable`(消费**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`)。根目录 `reliability/run_nominal_validation`(瘦身驱动: harness→records→validate)/`probe/`(诊断证据链)。
 > **§6 清理已落地**：旧 coverage/κ/LUT/acceptance 机器(`compute_mc_coverage`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`/`compute_theta_slope_acceptance`/`task5_diagnose`)已**删除**(E1/E2/E10/E13 确认为 θ-无关旁路量)。`lookup_template_uncertainty_lut` 保留(接交付物模板路径，Task 6 改存 σ_model)。
 
 ---
@@ -96,7 +96,7 @@ simulate/{drivers,glue,report}  驱动 + truth/alias 粘合 + 报告      solve/
 - `run_all_tests()`：全量。
 - `test_no_inv_usage()`：禁 inv 静态扫描。
 - MC 层快测（合成、秒级）：`test_mc_harness_smoke`（harness）/ `test_validate_nominal_deliverable`（§6 真实链路 κ_θ_real 口径）。
-- 重负载验收脚本（**非单测**，MATLAB）：`task5_nominal_mc('small'|'full')`（harness→records→`validate_nominal_deliverable`）。
+- 重负载验收脚本（**非单测**，MATLAB）：`run_nominal_validation('small'|'full')`（harness→records→`validate_nominal_deliverable`）。
 - `probe/`：一次性诊断脚本（inverse-crime / bootstrap-σ），不进 code_test。
 
 ---
@@ -108,7 +108,7 @@ simulate/{drivers,glue,report}  驱动 + truth/alias 粘合 + 报告      solve/
 | 模块 | 原问题 | 处置(已完成) |
 |---|---|---|
 | `compute_theta_slope_acceptance` | 重实现斜率/SE，权重不一致 (E5) | **删**；由 `validate_nominal_deliverable` 消费真实 `per_feature_round` 的 `(θ̂,U_kx)` 算 κ_θ_real |
-| nominal 驱动 `reliability/task5_nominal_mc` | 只批量单帧 fit，不跑 per_zpoint/per_feature_round (E1) | **瘦身**：harness→records→`validate_nominal_deliverable`(每"测量"聚合 N_frame→per_zpoint→per_feature_round) |
+| nominal 驱动 `reliability/run_nominal_validation` | 只批量单帧 fit，不跑 per_zpoint/per_feature_round (E1) | **瘦身**：harness→records→`validate_nominal_deliverable`(每"测量"聚合 N_frame→per_zpoint→per_feature_round) |
 | `compute_mc_coverage`(κ) / `apply_lut_calibration` / `_split_by_phase` / `task5_diagnose` | per-frame κ 同义反复 + 跨相位池化 (E2) | **删** |
 | `classify_nominal_acceptance` / `write_template_uncertainty_lut` | coverage 分类 / 存 per-frame κ (E10) | **删**(writer)；`lookup_template_uncertainty_lut` 保留待 Task 6 改存 σ_model |
 | `run_single_mc_fit` | 取消节流后大 |z| 慢 (E8) | 待办(Task 6 前可加 LM 迭代上界看门狗)；非 blocker |

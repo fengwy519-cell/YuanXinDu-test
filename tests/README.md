@@ -50,4 +50,4 @@ legacy 边缘法部件(`fit_concentric` / `fit_crosshair` / `extract_radial_edge
 
 ## 缺口与约定(非单元测试,补充覆盖)
 - **真图像→θ 的交互验证**:`demos/run_end_to_end_demo`(看图,非断言)。
-- **重负载 MC 验收**(数千次真实 fit):`reliability/task5_nominal_mc('small'|'full')`,MATLAB+parfor。
+- **重负载 MC 验收**(数千次真实 fit):`reliability/run_nominal_validation('small'|'full')`,MATLAB+parfor。

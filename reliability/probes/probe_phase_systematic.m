@@ -4,7 +4,7 @@ function out = probe_phase_systematic(records_path)
 % 用法 (MATLAB/Octave 项目根目录):
 %   probe_phase_systematic('output/mc_nominal/records_<时间戳>.mat')
 %
-% 背景: task5_nominal_mc('small') 给出 κ_θ=5-21 (远超 E5 修复后预期的 ~1)。E5 已确认修好
+% 背景: run_nominal_validation('small') 给出 κ_θ=5-21 (远超 E5 修复后预期的 ~1)。E5 已确认修好
 % (合成纯噪声 κ_θ→1)，故残留巨大 κ_θ 是真实信号。但远心度斜率只由质心轨迹的 ODD-in-z 分量
 % 决定；PSF 偶对称 ⟹ 无噪声 bias 应 EVEN-in-z ⟹ 真斜率≈0。则 u_alg 大有两种可能:
 %   (a) even bias × 噪声权重(umu ~47% 噪声)投影成假斜率 → 改对称权重可消 (可约估计器问题);

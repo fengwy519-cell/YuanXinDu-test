@@ -1,17 +1,17 @@
-function [verdict, summary] = task5_nominal_mc(preset_name, use_parfor, records_path)
-% task5_nominal_mc  (Nominal MC 验收驱动 — §6 真实链路口径)
+function [verdict, summary] = run_nominal_validation(preset_name, use_parfor, records_path)
+% run_nominal_validation  (Nominal MC 验收驱动 — §6 真实链路口径)
 %
 % 跑 (或复用) MC per-frame records, 过【真实交付物链路】per_zpoint→per_feature_round
 % 每相位验 κ_θ_real = std(θ̂)/mean(交付物 U_kx), 核交付物 U(θ) 是否诚实(覆盖真实散布)。
 %
 % 用法 (MATLAB R2020a+ 项目根目录):
-%   task5_nominal_mc();                  % preset='small', parfor=true, 跑 MC + 验证
-%   task5_nominal_mc('small');           % 4500 fits, ~30-90min(parfor)
-%   task5_nominal_mc('full');            % 13500 fits
-%   task5_nominal_mc('small', false);    % 不用 parfor
+%   run_nominal_validation();                  % preset='small', parfor=true, 跑 MC + 验证
+%   run_nominal_validation('small');           % 4500 fits, ~30-90min(parfor)
+%   run_nominal_validation('full');            % 13500 fits
+%   run_nominal_validation('small', false);    % 不用 parfor
 %   % 复用已存 records (跳过 MC, 秒级):
-%   task5_nominal_mc('small', false, 'output/mc_nominal/records_<ts>.mat');
-%   [v, s] = task5_nominal_mc(...);      % 返回 verdict + summary
+%   run_nominal_validation('small', false, 'output/mc_nominal/records_<ts>.mat');
+%   [v, s] = run_nominal_validation(...);      % 返回 verdict + summary
 %
 % 这不是单元测试 (单测见 code_test(): test_validate_nominal_deliverable 合成验公式);
 % 而是算法验收脚本: 真实跑 simulate+fit 收集 records, 再过真实链路核 U(θ) 诚实性。
@@ -105,7 +105,7 @@ fprintf('summary 已写: %s\n', summary_path);
 if isstruct(summary), summary.verdict = verdict; end
 
 if nargout == 0 && ~verdict.pass
-    error('task5_nominal_mc:fail', '%s', verdict.reason);
+    error('run_nominal_validation:fail', '%s', verdict.reason);
 end
 
 end
@@ -119,7 +119,7 @@ end
 
 function local_write_summary(path, preset, verdict, detail)
 fid = fopen(path, 'w');
-if fid < 0, error('task5_nominal_mc:io', '无法打开 %s', path); end
+if fid < 0, error('run_nominal_validation:io', '无法打开 %s', path); end
 fprintf(fid, 'Nominal MC 验收 (§6 真实交付物链路)\n');
 fprintf(fid, '====================================\n');
 fprintf(fid, 'preset            : %s\n', preset);

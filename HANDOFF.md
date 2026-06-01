@@ -341,7 +341,7 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 | ~~`src/mc/apply_lut_calibration_to_records.m`~~ | **已删除**: κ 回写(E2 同义反复) |
 | ~~`src/mc/compute_mc_coverage_split_by_phase.m`~~ | **已删除**: phase-split coverage 诊断(旁路量) |
 | `reliability/mc/validate_nominal_deliverable.m` | **§6 新增(替代上述)**: 已存 records 过真实 `per_zpoint`→`per_feature_round` per-phase → 核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1` = 交付物 U(θ) 诚实 |
-| `reliability/task5_nominal_mc.m` (项目根) | **§6 瘦身驱动**: harness→records→`validate_nominal_deliverable`. 写 records_*.mat / validate_summary_*.txt 到 output/mc_nominal/. 用法: `task5_nominal_mc('small')` 或 `task5_nominal_mc('small',false,'records_<ts>.mat')`(复用) |
+| `reliability/run_nominal_validation.m` (项目根) | **§6 瘦身驱动**: harness→records→`validate_nominal_deliverable`. 写 records_*.mat / validate_summary_*.txt 到 output/mc_nominal/. 用法: `run_nominal_validation('small')` 或 `run_nominal_validation('small',false,'records_<ts>.mat')`(复用) |
 | ~~`task5_diagnose.m`~~ | **已删除**: 用退役的 `compute_mc_coverage_split_by_phase` |
 | `task5_diagnose.m` (项目根) | 5D 诊断驱动: load records → `compute_mc_coverage_split_by_phase` → 打印 per-(pattern,z) 各 phase 的 bias/std/cov/κ + rat=phase_bias_spread/within_phase_std. rat≫1 → phase-bias 主导 (A3/A4); rat<1 → within-phase scatter 主导 (B3). 用法: `task5_diagnose('output/mc_nominal/records_<ts>.mat')` |
 | `solve/single_frame/lookup_template_uncertainty_lut.m` (5C 升级) | 'lut' 模式真读 `.mat`. persistent cache + mtime 失效防 stale. 同 pattern 中最近邻 z. 文件缺失/pattern 缺失 → fallback cfg 默认 + warn 一次. source 字段 ∈ {'cfg_default', 'cfg_default_fallback', 'lut_file'} |
@@ -367,10 +367,10 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 
 ```matlab
 % 在 MATLAB R2020a+ 项目根目录, git pull 到最新:
-task5_nominal_mc();                       % 默认 'small' + parfor + 写 LUT
-task5_nominal_mc('full');                 % 全量 13,500 fits, ~3h
-task5_nominal_mc('small', false);         % 单核 (无 Parallel Computing Toolbox)
-task5_nominal_mc('small', true, false);   % 跑不写 LUT (dry run)
+run_nominal_validation();                       % 默认 'small' + parfor + 写 LUT
+run_nominal_validation('full');                 % 全量 13,500 fits, ~3h
+run_nominal_validation('small', false);         % 单核 (无 Parallel Computing Toolbox)
+run_nominal_validation('small', true, false);   % 跑不写 LUT (dry run)
 ```
 
 驱动会自动:
@@ -416,7 +416,7 @@ write_template_uncertainty_lut(coverage_table, ...
 > (sim oversample=10 vs fit aa=4 的失配也在此暴露)。验收已从"单帧高斯 coverage"
 > 改为**交付物级 θ 门**: zero-slope RMS|θ_fake| < 0.005 mrad + per-cell chi2_red∈[0.8,1.5]
 > (κ 校准后), coverage 降为非阻塞辅助。**σ_model / σ_mc_floor 在 nominal 阶段不参与**
-> (置 0; 见 reliability/task5_nominal_mc): 它们是对 σ_fit 的保护性 floor, 真实量级由 Task 6 stress
+> (置 0; 见 reliability/run_nominal_validation): 它们是对 σ_fit 的保护性 floor, 真实量级由 Task 6 stress
 > 估出再回填 LUT。nominal 不达标时不要进 Task 6。
 
 ### 6.2 最小仿真矩阵 (第一版)

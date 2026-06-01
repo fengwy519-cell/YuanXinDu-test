@@ -101,7 +101,7 @@ nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 **已证实 (E13 探针)**：对称权重(OLS)斜率的 `kth_OLS≈1.1`、odd 分量 `odd/flr≈0.9`（在噪声底）——质心 bias 严格偶对称、θ 斜率确无系统项。**E6 从推论升为实测定论。**「需 σ_model 覆盖 phase-locking」的旧结论**作废**。
 
 ### E13 [HIGH→RESOLVED(诊断), INSIGHT] κ_θ/coverage 被相位相关 EVEN-in-z bias 污染；算法实为健康（探针定论）
-**触发**：`task5_nominal_mc('small')`(E5 修复后) 给 κ_θ=5–21（A4 最坏 21.5），远超预期的 ~1；单帧 coverage κ=5–46。两 PRIMARY 门(无偏 + κ_θ)皆 FAIL。
+**触发**：`run_nominal_validation('small')`(E5 修复后) 给 κ_θ=5–21（A4 最坏 21.5），远超预期的 ~1；单帧 coverage κ=5–46。两 PRIMARY 门(无偏 + κ_θ)皆 FAIL。
 **诊断**（`probe_phase_systematic`，在已存 4500-run records 上做 even/odd-in-z 分解 + 三种权重重算斜率，不重拟合）：
 
 | pat·ax | ualg_umu(当前) | ualg_ols(对称) | kth_OLS | odd/flr |
@@ -256,7 +256,7 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 
 **MC 标定侧 `src/mc/`（11 文件）**：`get_mc_preset`/`build_mc_jobs`(**✓ phase 跨 z 恒定 → 零斜率验收前提成立**)/`make_mc_record_template`/`run_single_mc_fit`(truth=N/2+phase 与 z 无关 → 零 θ 注入)/`run_nominal_mc_matrix`/`compute_mc_coverage`/`compute_mc_coverage_split_by_phase`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`/`write_template_uncertainty_lut`/`compute_theta_slope_acceptance`。**各函数内部数学自洽**；未决问题在**语义/框架层**(E1/E2/E5/E10)，非函数实现错误。
 
-**配置/驱动/独立模块**：`cfg_default`（物理常量逐一核对：M=−1、p=2.5、NA=0.068、λ=0.625；A1:A2:A3:A4 半径严格 2:1:0.5:0.25 且单调；z 对称含 0；PSF 系数 0.5=均匀盘单轴 σ=R/2；spec 0.20mrad、U_k2 0.05mrad）；`reliability/task5_nominal_mc`(σ_model=σ_mc_floor=0 nominal 视角正确)/`task5_diagnose`；`simulation_uncertainty_test`(`compute_statistics` `N_required=⌈(s/crit)²⌉`、`simulate_frame_set`)。
+**配置/驱动/独立模块**：`cfg_default`（物理常量逐一核对：M=−1、p=2.5、NA=0.068、λ=0.625；A1:A2:A3:A4 半径严格 2:1:0.5:0.25 且单调；z 对称含 0；PSF 系数 0.5=均匀盘单轴 σ=R/2；spec 0.20mrad、U_k2 0.05mrad）；`reliability/run_nominal_validation`(σ_model=σ_mc_floor=0 nominal 视角正确)/`task5_diagnose`；`simulation_uncertainty_test`(`compute_statistics` `N_required=⌈(s/crit)²⌉`、`simulate_frame_set`)。
 
 **守护/探针**：`test_no_inv_usage`(剥注释/字符串后 regexp，正确)、`probe_inverse_crime`(干净 inverse-crime)、`test_theta_slope_acceptance`(T1 因 z-无关 σ 无法暴露 E5，见 E5)。
 

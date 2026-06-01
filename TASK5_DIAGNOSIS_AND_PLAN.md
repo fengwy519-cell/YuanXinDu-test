@@ -315,7 +315,7 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
    (seeds 严格递增) 和 T8 (确定性 bit-exact) 会受影响, **需同步更新断言**, 不是
    放松, 是按新设计重写期望值。
 2. **`compute_mc_coverage` 不动**: 它是纯统计, Step A-D 不需要改它 (单测 T1-T10
-   应保持全过)。新增的 chi2 / 零斜率验收逻辑写在**新函数** + `reliability/task5_nominal_mc`
+   应保持全过)。新增的 chi2 / 零斜率验收逻辑写在**新函数** + `reliability/run_nominal_validation`
    驱动里, 不污染统计层。
 3. **新增验收函数要有合成数据单测**: 比照 `test_apply_lut_calibration` 的风格,
    用已知斜率/已知 chi2 的合成 records 验 zero-slope 拟合和 chi2_red 计算公式,
@@ -323,7 +323,7 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
 4. **LUT schema 若变**: 若 Step D 给 LUT 加 σ_model 字段, `write_template_uncertainty_lut`
    / `lookup_template_uncertainty_lut` / `test_template_uncertainty_lut_io` 三处
    schema 要同步 (注意 5C 已有的 21 字段 entry + cache mtime 失效逻辑)。
-5. **重跑 MC 前先 smoke**: 改完 `build_mc_jobs` 先 `task5_nominal_mc('smoke', ...)`
+5. **重跑 MC 前先 smoke**: 改完 `build_mc_jobs` 先 `run_nominal_validation('smoke', ...)`
    (2 fits, Octave <1 min) 确认管线不崩, 再上 `small` (18 min)。
 6. **禁 inv() 仍是硬规则**: Step C 若改协方差/加 bootstrap, `test_no_inv_usage`
    必须仍过。

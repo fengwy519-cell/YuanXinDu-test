@@ -48,6 +48,7 @@ test_names = { ...
     ... % ---------- reliability/ ----------
     'test_validate_nominal_deliverable', ...  % ★ κ_θ_real: 交付物 U(θ) 诚实性口径
     'test_mc_harness_smoke', ...              % MC harness 产出 records (字段/确定性)
+    'test_precision_metrics', ...             % 分层精度提取 (L1 单帧 / L2 单Z)
 };
 
 results = run_named_tests(test_names, verbose, 'code_test — 核心回归');

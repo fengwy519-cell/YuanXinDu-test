@@ -290,3 +290,57 @@ A: Ctrl+C。已存的子目录可用，restart 会建新时间戳目录。
 
 **Q: 想给真实拍摄的图喂进去算？**
 A: 不走 `run_end_to_end_demo` (它是仿真驱动)。直接调 `fit_feature_center(I_DN, u_init, v_init, feature_spec, cfg, z)` 拿质心，自己组多 z 数据后调 `per_feature_round`. 目前没有专门的真图入口；如果需要，加一个 `fit_image_to_theta(image_rois, z_list, ...)` 的 thin wrapper。
+
+
+---
+
+## 7. 测算法精度 (三层指标 + 三场景)
+
+> 工具: `reliability/run_precision_scan(mode, opts)` (本机 MATLAB; 走真实 simulate→fit)。
+> 一次给出**三层精度**, 对应"每帧 / 每Z / 远心度"三级。
+
+### 7.1 三层精度是什么
+| 层 | 指标 | 单位 | 含义 | 来源 |
+|---|---|---|---|---|
+| **L1 单帧质心** | `sigma_frame` | px | 单次拍摄定心抖动 (跨帧 std) | σ_repeat·√N_eff |
+| | `sigma_fit_frame` | px | 协方差派生单帧 σ (与经验值比→σ_fit 诚实度) | σ_fit·√N_eff |
+| **L2 单 Z 均值** | `sigma_zmean` | px | 当前 N_frame 平均后该 z 点中心精度 | per_zpoint σ_mean_wls |
+| **L3 远心度** | `sigma_theta` | mrad | 反算 θ 标准不确定度 (k=1) | \|sens\|·u_kx |
+| | `U_k2` | mrad | k=2 扩展不确定度 (含 stage/rep) | compute_uncertainty_raw |
+| | `bias_theta` | mrad | 准确度 = θ̂ − θ_true (见 7.2) | |
+
+三层串联: L1 ──÷√N_eff──► L2 ──WLS(÷√Szz)──► L3。
+
+### 7.2 "伪斜率"在非零远心度下怎么算
+零远心度 sweep 是特例 (注入 θ=0, 任何非零 θ̂ 即伪斜率)。一般情形:
+**伪斜率 = bias = θ̂ − θ_true** —— 注入已知 θ_true, 测 θ̂, 相减得算法系统偏置。
+`run_precision_scan` 的 `bias_theta` 就是这么算 (`opts.truth_theta_x_mrad` 设真值; 默认 0 → bias 即 θ̂)。
+故"零远心度 QC"只是 bias 检测在 θ_true=0 的最干净探针 (无信号可减)。
+
+### 7.3 三个场景
+**① 精度 vs 离焦 z**:
+```matlab
+out = run_precision_scan('z', struct('pattern','A2'));
+```
+出 `out.per_z`(每 z 的 σ_frame/σ_zmean) + `out.vs_range`(σ_θ vs 对称半幅 |z|≤Z) + `out.recommend_abs_z_mm`。
+> **z 范围怎么定 (依据)**: σ_θ ≈ \|sens\|·σ_zmean/√Szz, Szz=Σ(z−z̄)²。加大范围→√Szz 增(杠杆变长,利),
+> 但大|z| PSF 模糊使 σ_zmean 上升(害)。二者权衡有最优半幅 —— `out.vs_range` 的 σ_θ(Z) 曲线最低点。
+> 经验: A1/A2 大特征可用满 ±1.5mm; A3/B 小特征最优在 ±0.5–1.0mm。
+
+**② 精度 vs pattern** (相同条件谁最准):
+```matlab
+out = run_precision_scan('pattern', struct('patterns', {{'A1','A2','A3','B3'}}));
+```
+按 pattern 列 L1/L2(@z≈0)+L3。σ_θ 最小者最准 (一般大特征优于小特征)。
+
+**③ 精度 vs 噪声/帧数** (要多少帧把 U 压到目标):
+```matlab
+out = run_precision_scan('nframe', struct('pattern','A2','nframe_list',[5 10 20 50 100]));
+out.N_required   % U_k2 ≤ 目标(默认 0.05 mrad k=2) 的最小帧数; 改 opts.sigma_noise_DN 看不同噪声
+```
+依据: U ∝ 1/√N (噪声主导段), 直到 σ_fit 底 / pixel-locking 系统项接管 → 再加帧无益。
+
+### 7.4 配套工具
+- 快速可视化单点: `run_end_to_end_demo()` (注入 0.10, 出 report_ch.md + 图)。
+- 严格跨相位精度 + U 诚实性: `run_nominal_validation('small')` (4500 fits, MATLAB+parfor)。
+- 零远心度伪斜率 QC: `run_zero_telecentric_bias_sweep(cfg_default(), struct('verbose',true))`。

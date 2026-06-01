@@ -28,7 +28,7 @@
 MATLAB R2020a+, `cd` 到项目根目录:
 
 ```matlab
-code_test()              % 跑 Task 0-5C 相关 ~20 个测试 + 关键回归, < 5 分钟
+code_test()              % 核心 18 项回归 (< 5 分钟; 全量见 run_all_tests)
 run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 ```
 
@@ -44,6 +44,8 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 - 早期"首版 FAIL / κ_θ=21"已定性为 **Task-5 标定脚手架的旁路量假象**（per-frame coverage κ / umu-κ_θ 测的是 θ-无关的相位相关偶 bias = pixel-locking）。该脚手架**已退役删除**，nominal 验收改由 `validate_nominal_deliverable`(真实链路) 实现。
 - **pixel-locking 偶 bias 小**（~0.006 pix）且被交付物 √chi2 缩放正确覆盖；**A4(最小特征)弃用**（本征噪声大、最 marginal）。
 **Task 6**（σ_model）:本测量装置下 θ σ_model ≈ 0（对称靶标/纯轴向 Z/远心洁净台,见 [TASK6_SIGMA_MODEL.md](./TASK6_SIGMA_MODEL.md)）。**Task 7**（pattern×z acceptance gate + zero-slope sweep + 报告口径）已落地,默认 off → bit-exact。**七个 Task 全部完成**;审计/清理见 **[ERROR_LOG.md](./ERROR_LOG.md)**。
+
+> **关于 "Task 1–7"**: 是**历史开发阶段编号**, 已全部完成并固化为当前 `solve/simulate/reliability` 结构。新工作按**功能命名**(如 `run_precision_scan`/`run_nominal_validation`), 不再新增 "Task N"; 任务史见 HANDOFF(历史存档)。
 
 ---
 
@@ -65,7 +67,7 @@ test/
 │   ├── report/          summary.json + 中文报告    viz/  octave_compat/
 ├── reliability/      可信度 (依赖 solve/ + simulate/)
 │   ├── mc/              nominal MC + validate_nominal_deliverable + σ_model 探针
-│   ├── probes/          诊断探针    reliability/task5_nominal_mc.m
+│   ├── probes/          诊断探针    reliability/run_nominal_validation.m
 ├── tests/            单元/集成/回归 (跑 run_all_tests)
 ├── demos/            可运行 demo (run_end_to_end_demo 等)
 ├── code_test.m / run_all_tests.m
@@ -80,7 +82,7 @@ test/
 
 ```matlab
 % 测试
-code_test()              % ~20 个相关测试, < 5 分钟
+code_test()              % 核心 18 项回归, < 5 分钟
 run_all_tests()          % 全量, < 10 分钟
 test_no_inv_usage()      % 静态检查: 禁 inv()
 

@@ -264,7 +264,7 @@ test/
 ├── reliability/                 可信度 (依赖 solve/ + simulate/)
 │   ├── mc/  get_mc_preset / build_mc_jobs / make_mc_record_template / run_single_mc_fit
 │   │        / run_nominal_mc_matrix / validate_nominal_deliverable / run_sigma_model_probe
-│   ├── probes/ probe_*               task5_nominal_mc.m(瘦身驱动: harness→records→validate)
+│   ├── probes/ probe_*               run_nominal_validation.m(瘦身驱动: harness→records→validate)
 ├── tests/  run_all_tests.m / test_no_inv_usage.m / (sim|fit|integration|e2e|mc 按层组织)
 ├── demos/  run_end_to_end_demo.m 等
 ├── code_test.m / run_all_tests.m
