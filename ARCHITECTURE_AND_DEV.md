@@ -40,7 +40,7 @@ viz/  demos/  tests/  octave_compat/
 | `zres` (per z) | `per_zpoint` | `u_mean_pix`, **四类 σ**: `σ_*_mean_{repeat,fit,gate,wls}_pix`, `N_eff_*`, `has_truth`, `err_*_mean`, `qc_pass` | `fill_zres_defaults` 填齐所有 fail 路径 |
 | `fres` (per pattern×round) | `per_feature_round` | `k_x/y`, `u_kx/u_ky`(**斜率不确定度**), `chi2_red_*`, `theta_*_raw_mrad`, `U_theta_*_{centroid,wls,model,total_k2}_mrad`, `has_truth`, `theta_*_truth` | `fill_fres_defaults` |
 | `record` (MC) | `make_mc_record_template` / `run_single_mc_fit` | `pattern,z_mm,ray_idx,z_idx,frame_idx,seed`, `u_fit/v_fit`, `e_u/v`, `sigma_fit_*`, `sigma_used_*`, `kappa_*`, `success` | 32+字段固定 schema, error 路径也填齐 |
-| `coverage_table` | `compute_mc_coverage` | per-(pattern,z) `bias/std/rmse/cov1σ/cov2σ/κ/...` | 25字段固定 |
+| `verdict`/`per_pattern` (nominal) | `validate_nominal_deliverable` | per-(pattern,axis) `std_theta_mrad/mean_U_mrad/bias_mrad/mean_chi2_red/kappa_real` | 真实链路 κ_θ_real（取代已删的 coverage_table） |
 
 > **alias-only**：新增字段只加派生别名，不重命名/删旧字段（`u_c_pix`↔`u_fit_pix`，`sigma_center`↔`sigma_used`）。
 > **isfield 兜底**：手工构造的 struct 可能缺新字段，一律 `if isfield(s,'has_truth') && s.has_truth`。
@@ -55,7 +55,8 @@ viz/  demos/  tests/  octave_compat/
 
 **integration**：`run_pattern_telecentricity`(单pattern驱动) · `per_zpoint` · `per_feature_round`(WLS) · `wls_qr_fit`(内) · `fit_truth_slope_equal_weight` · `compute_uncertainty_raw`(预算) · `global_synth` · `combine_object_image_verdict` · `attach_template_shadow_fit`(shadow/primary 接入) · `validate_cfg`/`validate_pipeline_config` · `write_summary_json`/`write_chinese_report`。
 
-**mc** (Task 5)：`get_mc_preset` · `build_mc_jobs`(pattern→noise→ray(phase)→z→frame) · `make_mc_record_template` · `run_single_mc_fit` · `run_nominal_mc_matrix` · `compute_mc_coverage`(κ, ⚠E2) · `write_template_uncertainty_lut`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`(⚠E10) · `compute_theta_slope_acceptance`(⚠E5, 待接真实链路)。根目录 `task5_nominal_mc`(驱动)/`task5_diagnose`/`probe/`。
+**mc** (Nominal MC 验证)：**harness**(生成 per-frame records) `get_mc_preset` · `build_mc_jobs`(pattern→noise→ray(phase)→z→frame) · `make_mc_record_template` · `run_single_mc_fit` · `run_nominal_mc_matrix`；**验证** `validate_nominal_deliverable`(消费**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`)。根目录 `task5_nominal_mc`(瘦身驱动: harness→records→validate)/`probe/`(诊断证据链)。
+> **§6 清理已落地**：旧 coverage/κ/LUT/acceptance 机器(`compute_mc_coverage`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`/`compute_theta_slope_acceptance`/`task5_diagnose`)已**删除**(E1/E2/E10/E13 确认为 θ-无关旁路量)。`lookup_template_uncertainty_lut` 保留(接交付物模板路径，Task 6 改存 σ_model)。
 
 ---
 
@@ -94,28 +95,22 @@ viz/  demos/  tests/  octave_compat/
 - `code_test()`：最近 Task 相关 ~20 个测试 + 关键回归（MATLAB <5min；Octave 部分慢）。
 - `run_all_tests()`：全量。
 - `test_no_inv_usage()`：禁 inv 静态扫描。
-- MC 层快测（合成、秒级）：`test_mc_harness_smoke`/`test_mc_coverage`/`test_apply_lut_calibration`/
-  `test_classify_nominal_acceptance`/`test_template_uncertainty_lut_io`/`test_theta_slope_acceptance`。
-- 重负载验收脚本（**非单测**，MATLAB）：`task5_nominal_mc('small'|'full')`。
+- MC 层快测（合成、秒级）：`test_mc_harness_smoke`（harness）/ `test_validate_nominal_deliverable`（§6 真实链路 κ_θ_real 口径）。
+- 重负载验收脚本（**非单测**，MATLAB）：`task5_nominal_mc('small'|'full')`（harness→records→`validate_nominal_deliverable`）。
 - `probe/`：一次性诊断脚本（inverse-crime / bootstrap-σ），不进 code_test。
 
 ---
 
-## 7. 审计后的重构方向（落实 PROJECT_SPEC §5；详见 ERROR_LOG §6）
+## 7. 审计后的重构 — ✅ 已落地（清理 commit；详见 ERROR_LOG §6 / §8）
 
-> 目标：让 nominal MC 验证**交付物真实 U(θ)**，退役脱节/同义反复的机器。
+> 目标(已达成)：让 nominal MC 验证**交付物真实 U(θ)**，退役脱节/同义反复的机器。
 
-| 模块 | 现状问题 | 重构动作 |
+| 模块 | 原问题 | 处置(已完成) |
 |---|---|---|
-| `compute_theta_slope_acceptance` | 重实现斜率/SE，权重不一致 (E5) | 改为消费**真实** `per_feature_round` 输出的 `(θ̂,u(θ))`，算 V1/V2/V3 |
-| nominal 驱动 | 只批量单帧 fit，不跑 per_zpoint/per_feature_round (E1) | 每"测量"聚合 N_frame 帧→per_zpoint→per_feature_round 得 θ̂±u(θ) |
-| `compute_mc_coverage`(κ) / `apply_lut_calibration` | per-frame κ 同义反复 + 跨相位池化 (E2) | 退役或仅留诊断；σ_model 改 Type-B 由 V2 κ_θ 量化 |
-| `write_template_uncertainty_lut` | 存的是 per-frame κ/σ | 改存 **per-(pattern,z) σ_model,θ**（Type-B），供实测预算补项 |
-| `run_single_mc_fit` | 取消节流后大 |z| 慢 (E8) | 加 LM 迭代上界看门狗 / 大 |z| 省渲染 |
+| `compute_theta_slope_acceptance` | 重实现斜率/SE，权重不一致 (E5) | **删**；由 `validate_nominal_deliverable` 消费真实 `per_feature_round` 的 `(θ̂,U_kx)` 算 κ_θ_real |
+| nominal 驱动 `task5_nominal_mc` | 只批量单帧 fit，不跑 per_zpoint/per_feature_round (E1) | **瘦身**：harness→records→`validate_nominal_deliverable`(每"测量"聚合 N_frame→per_zpoint→per_feature_round) |
+| `compute_mc_coverage`(κ) / `apply_lut_calibration` / `_split_by_phase` / `task5_diagnose` | per-frame κ 同义反复 + 跨相位池化 (E2) | **删** |
+| `classify_nominal_acceptance` / `write_template_uncertainty_lut` | coverage 分类 / 存 per-frame κ (E10) | **删**(writer)；`lookup_template_uncertainty_lut` 保留待 Task 6 改存 σ_model |
+| `run_single_mc_fit` | 取消节流后大 |z| 慢 (E8) | 待办(Task 6 前可加 LM 迭代上界看门狗)；非 blocker |
 
-**推进顺序建议**（小步、可验证）：
-1. 新驱动 `run_nominal_measurement_mc`：复用已存 4500-run 的 per-frame records，按 (ray,z) 聚合
-   → per_zpoint → per_feature_round → 收集 `(θ̂_m, u(θ)_m)`（**先不重跑拟合**，~分钟级）。
-2. 实现 V1/V2/V3 + 单测（合成 θ̂/u(θ) 验公式）。
-3. 用它出各 pattern 的 bias/κ_θ(真)/全 U；据偶对称预期核验 κ_θ→1。
-4. 据结论决定 σ_model 落地 + 退役旧机器；再进 Task 6/7。
+**验证结论(已完成)**：真实链路 per-phase 跑出 `κ_θ_real=0.25–0.68 <1` → 交付物 U(θ) 诚实保守（§6）；偶 bias(pixel-locking)小且被 √chi2 缩放覆盖（E13）；A4 弃用。**nominal 三层验证全部完成**，下一步 Task 6（stress σ_model + pattern-z acceptance 表，A4 判 Reject）。

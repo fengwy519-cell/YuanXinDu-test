@@ -1,5 +1,10 @@
 # Task 5 复盘、诊断与下一步计划
 
+> ⚠️ **历史存档（已超越）**：本文档的诊断结论与"Path B"计划已被后续工作覆盖并修正——
+> 当时讨论的 coverage/κ/RMS|θ_fake| 等均经审计确认为 **θ-无关旁路量假象**（见 ERROR_LOG E1/E2/E5/E10/E13）。
+> nominal 验证最终由 `src/mc/validate_nominal_deliverable.m`（真实交付物链路 `κ_θ_real≤1`）完成，
+> 旧机器已退役删除。**当前结论以 [ERROR_LOG.md](./ERROR_LOG.md) 与 [PROJECT_SPEC.md](./PROJECT_SPEC.md) 为准。** 本文仅留作弯路记录。
+
 > 本文档记录 Task 5 (Nominal Monte Carlo + coverage calibration) 在首次真实
 > 全量跑 (用户本地 MATLAB+parfor, `small` preset, 1350 fits) 之后的复盘结论、
 > 根因诊断、方向决策 (采纳 Path B) 和动手前的测试建议。

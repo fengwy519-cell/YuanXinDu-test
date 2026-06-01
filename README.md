@@ -14,7 +14,7 @@
 | **[ARCHITECTURE_AND_DEV.md](./ARCHITECTURE_AND_DEV.md)** | **代码结构 / 数据结构契约 / 开发硬规则 / 步骤 / 审计后重构方向** |
 | **[CONTEXT.md](./CONTEXT.md)** | 项目背景, 硬件, 算法路径, **架构原则 (历史)** |
 | **[HANDOFF.md](./HANDOFF.md)** | 当前进度 + **Task 3-7 路线图 (接手用)** |
-| **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)** | Task 5 复盘 + Path B 计划 (含已知弯路, 见 ERROR_LOG) |
+| [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md) | （历史存档）Task 5 复盘弯路；结论已并入 ERROR_LOG，旁路量机器已退役 |
 | **[HOW_TO_USE.md](./HOW_TO_USE.md)** | 操作 demo 手册 (跑端到端 / 改参数 / 看图) |
 
 ---
@@ -34,9 +34,12 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 ## 一句话状态
 
-**Task 0-4 全部落地, Task 5A-5C (MC harness / coverage / LUT) 就位, 5D 已在本地 MATLAB 跑过一次 `small` (1350 fits)**. legacy 行为零破坏.
-首版验收 FAIL, 但经诊断确认: **核心质心定位算法健康** (干净亚像素点 0.0001-0.002 pix, σ_fit κ=1); FAIL 主因是**验收指标错位** (卡单帧高斯 coverage 而非交付物 θ 的 chi2/零斜率) + **离散 phase 人为非高斯**.
-**Task 5E (Path B) 进行中**: Step A✓ (连续 phase + z 内层 ray + 取消 max_iter 节流) / Step B✓ (验收改 chi2 + 零斜率 RMS|θ_fake|) 已落地并自测; **Step C (B3 σ) 待 small MC 重跑定** / Step D (σ_model 语义 + 文档) 收尾中. 详见 **[TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md)**.
+**Task 0-4 全部落地；nominal 验证完整收尾（三层全过）**，legacy 行为零破坏。
+经全代码审计 + Monte-Carlo + 真实交付物链路验证确认：
+- **测量链路数学正确**（逐行审计，ERROR_LOG §7/§8）、**算法无偏**（PSF 偶对称 → θ 斜率无系统项，E6/E13）、**交付物 U(θ) 诚实保守**（真实 `per_zpoint`→`per_feature_round` per-phase：`κ_θ_real=0.25–0.68 <1`，§6）。
+- 早期"首版 FAIL / κ_θ=21"已定性为 **Task-5 标定脚手架的旁路量假象**（per-frame coverage κ / umu-κ_θ 测的是 θ-无关的相位相关偶 bias = pixel-locking）。该脚手架**已退役删除**，nominal 验收改由 `validate_nominal_deliverable`(真实链路) 实现。
+- **pixel-locking 偶 bias 小**（~0.006 pix）且被交付物 √chi2 缩放正确覆盖；**A4(最小特征)弃用**（本征噪声大、最 marginal）。
+**下一步：Task 6**（stress simulation 量真实 σ_model + 建 pattern-z acceptance 表，A4 判 Reject）→ **Task 7**（最终 k=2 预算）。审计/清理全程见 **[ERROR_LOG.md](./ERROR_LOG.md)**。
 
 ---
 
@@ -90,7 +93,7 @@ res = run_pattern_telecentricity('B3', field_uv, truth, cfg, opts);
 claude/admiring-cerf-O6n4N
 ```
 
-Task 0 / 1 / 2 / 3 / 4A-4C / 5A-5D + 复盘诊断已完成. 完整 commit 列表见 [HANDOFF.md §10.4](./HANDOFF.md). **Task 5E (Path B) 进行中**.
+Task 0 / 1 / 2 / 3 / 4A-4C 已落地；**nominal 验证(全代码审计 + MC + 真实链路 κ_θ_real)完整收尾，旁路量脚手架已清理退役**. 完整 commit 列表见 [HANDOFF.md](./HANDOFF.md). **下一步 Task 6 (stress σ_model)**.
 
 ---
 

@@ -29,7 +29,8 @@ Task 5 把不确定度校准建立在**与交付物实际链路脱节**的量（
 
 ## 1. CRIT 级（根本性，会导致结论错误）
 
-### E1 [CRIT, OPEN] nominal MC 验证的不确定度 ≠ 交付物报告的不确定度
+### E1 [CRIT, RETIRED(§6 清理已落地)] nominal MC 验证的不确定度 ≠ 交付物报告的不确定度
+> **已解决**：旁路量机器(`compute_mc_coverage`/`apply_lut_calibration`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`compute_theta_slope_acceptance`/`task5_diagnose`)已删除；nominal 验收改由 `src/mc/validate_nominal_deliverable.m` 跑**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`。下方为历史记录。
 **现象/证据**：
 - 交付物的 θ 标准不确定度链路（读 `per_zpoint.m` / `per_feature_round.m`）：
   - per z：`σ_mean_wls = max(σ_repeat, σ_fit)/√N_eff`，其中 `σ_repeat=std(帧)/√N_eff`（Type A 经验帧散布），`σ_fit=RMS(per-frame σ)/√N_eff`；
@@ -45,7 +46,8 @@ Task 5 把不确定度校准建立在**与交付物实际链路脱节**的量（
 nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 **修复方向**：nominal MC 直接跑 `per_zpoint`+`per_feature_round`，对**它输出的 U(θ)** 做 θ 层 coverage 验证（见 §6 修正框架 / PROJECT_SPEC）。
 
-### E2 [CRIT, MITIGATED] `chi2_red`/`κ` 门同义反复 (tautological)
+### E2 [CRIT, RETIRED(§6 清理已落地)] `chi2_red`/`κ` 门同义反复 (tautological)
+> **已解决**：同义反复的 `compute_mc_coverage` κ 已删除（见 E1）。下方为历史记录。
 **现象**：`compute_mc_coverage` 定义 `κ = max(1, √(mean(r²)))`，则 post-κ 的 `chi2_red = mean(r²)/κ² ≡ 1`（κ>1 时）。
 **证据**：4500-run 所有 critical cell `chi2_red`=0.96–1.00（被构造成 1）。
 **后果**：「chi2≈1 → κ 在工作」是循环论证，验证不了任何东西；它**唯一**非平凡作用是抓 κ=1 clamp 且 `chi2<lo` 的「σ_fit 过保守」cell（本项目未出现）。
@@ -159,7 +161,8 @@ nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 ### E9 [DOC, FIXED] 文档漂移
 README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 Task 3 —— 已在清理 commit 修正并登记 5D 文件。
 
-### E10 [HIGH, OPEN] Task 5 机器过度生长且建立在错误基底
+### E10 [HIGH, RETIRED(§6 清理已落地)] Task 5 机器过度生长且建立在错误基底
+> **已解决**：过度生长的 coverage/κ/LUT/acceptance 机器(6 源+5 测试+task5_diagnose)已删除，替换为单一 `validate_nominal_deliverable`(真实链路)。`lookup_template_uncertainty_lut` 保留(接交付物模板路径，Task 6 改存 σ_model)。下方为历史记录。
 **现象**：Task 5 衍生出 `compute_mc_coverage`(κ) / `write_template_uncertainty_lut` / `classify_nominal_acceptance` / `apply_lut_calibration_to_records` / `compute_theta_slope_acceptance`(重实现交付物斜率)，多数**与交付物链路脱节**且以 E2 的同义反复 κ 为基。
 **根因**：增量打补丁，未回到「nominal 该验证交付物 U(θ)」的第一性问题。
 **建议**：按 §6 修正框架，**精简**为「跑真实链路 + 验无偏 + 验 θ 层 coverage」，让 LUT/κ/classify 这套要么接回真实链路要么退役。
@@ -193,6 +196,8 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 ---
 
 ## 6. 修正框架要点（详见 PROJECT_SPEC §「nominal 验证的正确设计」）
+
+> **✅ 已落地（清理 commit）**：旁路量机器全部退役，nominal 验收由 `src/mc/validate_nominal_deliverable.m`(消费真实 `per_zpoint`→`per_feature_round`) 实现，单测 `test_validate_nominal_deliverable`。下列 1–4 为设计要点（V1 无偏 / V2 κ_θ_real / V3 预算），现已是落地口径。
 
 1. **nominal MC 跑真实交付物链路**：每个「测量」(一个亚像素位置/视场点 × N_frame 帧/z × N_round) → `per_zpoint`→`per_feature_round` → 得 `(θ̂_m, u(θ)_m)`。**不重实现**斜率/SE。
 2. **三个非冗余判据**：
