@@ -1,59 +1,24 @@
 function results = code_test(verbose)
-% code_test  快速运行本轮修改 (Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B) 相关测试 + 关键回归
+% code_test  核心回归: 只跑保护"交付物正确性 + 可打包性"的承重测试 (★) + 基础守护。
 %
-% 用法 (项目根目录下直接调):
-%   code_test()           % verbose=true
-%   code_test(false)      % 安静模式
-%   results = code_test();
+% 用法:  code_test()   /   code_test(false)   /   results = code_test();
 %
-% 设计:
-%   只跑与最近 commit 直接相关的 12 个测试, 总耗时 < 5 分钟.
-%   想跑全部 30+ 个测试请用 run_all_tests().
+% 设计哲学 (这就是每个测试"在验证什么"):
+%   默认只跑核心 —— 跑通=交付物的关键保证都成立。legacy 边缘法部件 / 报告序列化 /
+%   truth-glue / 图像级 smoke 等非核心测试在 tests/_legacy/, 用 run_all_tests() 跑全部。
+%   每个测试守护的保证见 tests/README.md。
 %
-% 覆盖矩阵:
-%   Task 0 (pipeline 模式开关):
-%     - test_validate_cfg              新字段 + 校验
-%     - test_validate_pipeline_config  二次校验 12 sub-test
-%   Task 1A (truth 注入 + alias 三件套):
-%     - test_frame_alias_truth         16 sub-test
-%   Task 1B (per_zpoint/per_feature_round truth 聚合):
-%     - test_zres_fres_truth           16 sub-test
-%   Task 1C (summary.json + 报告 alias):
-%     - test_summary_json              9 sub-test
-%   Task 1D (中文 summary_ch.json + report_ch.md):
-%     - test_chinese_report            8 sub-test
-%   Task 2 (模板渲染 + PSF + NCC 粗定位, shadow only, 不接主流程):
-%     - test_template_rendering        10 sub-test
-%     - test_ncc_initial_center        8 sub-test (含 6 个 NCC 误差断言)
-%   Task 3 (template centroid fit, 骨架 + shadow 接入):
-%     - test_fit_template_center       10 sub-test (含 QR / lsqnonlin / LM)
-%     - test_run_pattern_template_shadow 7 sub-test (bit-exact 不破坏 legacy)
-%   Task 4A (2×2 中心协方差, Schur complement + 解析/FD Jacobian):
-%     - test_template_center_covariance 7 sub-test
-%   Task 4B (sigma_used 公式 + LUT stub + cfg / validator):
-%     - test_compute_sigma_used         8 sub-test
-%   Task 5A (Nominal Monte Carlo harness 骨架):
-%     - test_mc_harness_smoke           8 sub-test (preset/jobs/single fit/driver/determinism)
-%   §6 (真实交付物链路 nominal 验证, 取代退役的 coverage/κ/LUT 旁路量机器):
-%     - test_validate_nominal_deliverable 3 sub-test (κ_θ_real 口径/缺 ray_idx/明细)
-%   回归 (验 isfield 兜底 + struct array 一致性不破):
-%     - test_per_zpoint
-%     - test_per_feature_round
-%     - test_combine_verdict           (legacy verdict 路径不变)
+%   注: 本机 Octave 缺 datetime/optimoptions/normxcorr2 等 MATLAB 内建, 故 Octave 下
+%   部分测试报"undefined"属环境差异 (非算法 bug); 干净绿在 MATLAB R2020a+。
 
 if nargin < 1, verbose = true; end
-
 this_file = mfilename('fullpath');
-if isempty(this_file)
-    proj_root = pwd;
-else
-    proj_root = fileparts(this_file);
-end
-addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
+if isempty(this_file), proj_root = pwd; else, proj_root = fileparts(this_file); end
+addpath(genpath(fullfile(proj_root, 'solve')));
+addpath(genpath(fullfile(proj_root, 'simulate')));
+addpath(genpath(fullfile(proj_root, 'reliability')));
 addpath(genpath(fullfile(proj_root, 'tests')));
 addpath(fullfile(proj_root, 'demos'));
-
-% Octave 兼容
 if exist('OCTAVE_VERSION', 'builtin') ~= 0
     try, pkg load image;  catch, end
     try, pkg load signal; catch, end
@@ -62,67 +27,31 @@ if exist('OCTAVE_VERSION', 'builtin') ~= 0
 end
 
 test_names = { ...
-    'test_validate_cfg', ...                % Task 0: cfg 新字段校验
-    'test_validate_pipeline_config', ...    % Task 0: pipeline 模式二次校验
-    'test_frame_alias_truth', ...           % Task 1A: helper 三件套 + 集成
-    'test_zres_fres_truth', ...             % Task 1B: per_zpoint/per_feature_round
-    'test_summary_json', ...                % Task 1C: summary.json + 报告 alias
-    'test_chinese_report', ...              % Task 1D: 中文 summary_ch.json + report_ch.md
-    'test_template_rendering', ...          % Task 2: 模板渲染 + PSF (shadow only)
-    'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
-    'test_fit_template_center', ...         % Task 3: template centroid fit (骨架 + 单元测试)
-    'test_template_center_covariance', ...  % Task 4A: 2×2 协方差 (Schur complement) + 解析/FD Jacobian
-    'test_compute_sigma_used', ...          % Task 4B: sigma_used 公式 + LUT stub + validator
-    'test_mc_harness_smoke', ...            % Task 5A: Nominal MC harness 烟测 (A4 小窗口)
-    'test_validate_nominal_deliverable', ...% §6: 真实链路 per-phase κ_θ_real (交付物 U 诚实性, 合成)
-    'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
-    'test_per_zpoint', ...                  % 回归: isfield 兜底 + 字段一致性
-    'test_per_feature_round', ...           % 回归: 同上
-    'test_combine_verdict', ...             % 回归: 旧 verdict 不变
+    'test_no_inv_usage', ...                  % 全局: 禁 inv() 静态守护
+    ... % ---------- solve/ : 交付物正确性 ----------
+    'test_compute_psf_sigma', ...             % PSF σ 公式 (拟合/仿真共用的物理)
+    'test_template_center_covariance', ...    % ★ σ_fit = Schur 2×2 协方差 (U 的源头)
+    'test_fit_template_center', ...           % ★ 模板拟合精度 / 收敛
+    'test_compute_sigma_used', ...            % 保守 σ_used = max(...) 合成
+    'test_per_zpoint', ...                    % ★ N 帧聚合 + N_eff + 3σ trim
+    'test_per_feature_round', ...             % ★ WLS 斜率 + u(k) + √chi2 缩放 (θ 与 U 核心)
+    'test_compute_uncertainty', ...           % ★ k=2 RSS 预算合成
+    'test_global_synth', ...                  % 跨 round 聚合 + worst-feature 选取
+    'test_combine_verdict', ...               % ★ 护带判定 θ+U≤spec
+    'test_validate_cfg', ...                  % cfg 完整性
+    'test_validate_pipeline_config', ...      % 模式开关二次校验
+    'test_e2e_theta_recovery', ...            % ★ 端到端 θ-恢复 + 护带判定 (链路级)
+    'test_solve_standalone', ...              % solve/ 可独立打包守护 (无外部依赖)
+    ... % ---------- simulate/ ----------
+    'test_run_pattern_template_shadow', ...   % ★ legacy 路径 bit-exact 不被破坏
+    ... % ---------- reliability/ ----------
+    'test_validate_nominal_deliverable', ...  % ★ κ_θ_real: 交付物 U(θ) 诚实性口径
+    'test_mc_harness_smoke', ...              % MC harness 产出 records (字段/确定性)
 };
 
-n = numel(test_names);
-results = repmat(struct('name','','passed',false,'elapsed_s',NaN,'err_msg',''), n, 1);
+results = run_named_tests(test_names, verbose, 'code_test — 核心回归');
 
-if verbose
-    fprintf('\n========================================\n');
-    fprintf('  code_test — Task 0 / 1A / 1B / 1C / 1D / 2 / 3 / 4A / 4B / 5A / 5B / 5C (%d tests)\n', n);
-    fprintf('========================================\n\n');
-end
-
-for i = 1:n
-    name = test_names{i};
-    results(i).name = name;
-    t0 = tic;
-    if verbose, fprintf('[%d/%d] %s ...\n', i, n, name); end
-    try
-        feval(name);
-        results(i).passed = true;
-    catch ME
-        results(i).passed = false;
-        results(i).err_msg = sprintf('%s: %s', ME.identifier, ME.message);
-        if verbose, fprintf('   FAILED: %s\n', results(i).err_msg); end
-    end
-    results(i).elapsed_s = toc(t0);
-end
-
-n_pass = sum([results.passed]);
-n_fail = n - n_pass;
-if verbose
-    fprintf('\n========================================\n');
-    fprintf('  %d passed, %d failed (of %d)\n', n_pass, n_fail, n);
-    fprintf('========================================\n');
-    for i = 1:n
-        if results(i).passed, status = 'PASS'; else, status = 'FAIL'; end
-        fprintf('  [%s] %-40s (%.2fs)\n', status, results(i).name, results(i).elapsed_s);
-        if ~results(i).passed
-            fprintf('         -> %s\n', results(i).err_msg);
-        end
-    end
-    fprintf('========================================\n\n');
-end
-
-if n_fail > 0 && nargout == 0
-    error('code_test:failures', '%d test(s) failed', n_fail);
+if sum(~[results.passed]) > 0 && nargout == 0
+    error('code_test:failures', '%d test(s) failed', sum(~[results.passed]));
 end
 end

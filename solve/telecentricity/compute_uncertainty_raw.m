@@ -114,6 +114,12 @@ else
     pct = zeros(size(contrib_u2));
 end
 
-T = table(names, contrib_mrad, pct, ...
-    'VariableNames', {'term', 'contrib_mrad', 'pct'});
+% MATLAB: table; Octave (无 table): 等价 struct-of-columns 回退
+% (budget_table 仅诊断/报告用, 不进入 U 或判定数学 → 回退不影响交付物结果)
+if exist('table', 'builtin') == 5 || exist('table', 'file') == 2
+    T = table(names, contrib_mrad, pct, ...
+        'VariableNames', {'term', 'contrib_mrad', 'pct'});
+else
+    T = struct('term', {names}, 'contrib_mrad', contrib_mrad, 'pct', pct);
+end
 end
