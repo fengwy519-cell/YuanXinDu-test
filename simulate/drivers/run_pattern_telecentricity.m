@@ -229,6 +229,28 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             zres = per_zpoint(frame_results, cfg);
             zres.z_nominal_mm = z;
             zres.z_actual_mm  = z;
+
+            % Task 7: pattern×z acceptance gate (默认 off → bit-exact)。分类记入
+            % zres.acceptance_*; on 时 Reject 跳过该 z, LowWeight 放大 σ_wls 降权。
+            zres.acceptance_class  = 'Pass';
+            zres.acceptance_reason = 'ok';
+            if cfg.use_pattern_z_acceptance
+                [zres.acceptance_class, zres.acceptance_reason] = ...
+                    lookup_pattern_z_acceptance(pattern_name, z, cfg);
+                if strcmp(zres.acceptance_class, 'Reject')
+                    per_z_pass(iz) = false;
+                    if opts.verbose
+                        fprintf('    z=%+5.2f mm: acceptance=Reject (%s) → 跳过该 z\n', ...
+                            z, zres.acceptance_reason);
+                    end
+                    continue;   % 不进 all_zres → 不进 WLS
+                elseif strcmp(zres.acceptance_class, 'LowWeight') && zres.qc_pass
+                    m = cfg.lowweight_sigma_multiplier;
+                    zres.sigma_u_mean_wls_pix = zres.sigma_u_mean_wls_pix * m;
+                    zres.sigma_v_mean_wls_pix = zres.sigma_v_mean_wls_pix * m;
+                end
+            end
+
             all_zres = append_struct(all_zres, zres);
             per_z_pass(iz) = zres.qc_pass;
 

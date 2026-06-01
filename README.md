@@ -38,12 +38,12 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 ## 一句话状态
 
-**Task 0-4 全部落地；nominal 验证完整收尾（三层全过）**，legacy 行为零破坏。
+**Task 0–7 全部落地;nominal 验证三层全过**，legacy 行为零破坏。
 经全代码审计 + Monte-Carlo + 真实交付物链路验证确认：
 - **测量链路数学正确**（逐行审计，ERROR_LOG §7/§8）、**算法无偏**（PSF 偶对称 → θ 斜率无系统项，E6/E13）、**交付物 U(θ) 诚实保守**（真实 `per_zpoint`→`per_feature_round` per-phase：`κ_θ_real=0.25–0.68 <1`，§6）。
 - 早期"首版 FAIL / κ_θ=21"已定性为 **Task-5 标定脚手架的旁路量假象**（per-frame coverage κ / umu-κ_θ 测的是 θ-无关的相位相关偶 bias = pixel-locking）。该脚手架**已退役删除**，nominal 验收改由 `validate_nominal_deliverable`(真实链路) 实现。
 - **pixel-locking 偶 bias 小**（~0.006 pix）且被交付物 √chi2 缩放正确覆盖；**A4(最小特征)弃用**（本征噪声大、最 marginal）。
-**下一步：Task 6**（stress simulation 量真实 σ_model + 建 pattern-z acceptance 表，A4 判 Reject）→ **Task 7**（最终 k=2 预算）。审计/清理全程见 **[ERROR_LOG.md](./ERROR_LOG.md)**。
+**Task 6**（σ_model）:本测量装置下 θ σ_model ≈ 0（对称靶标/纯轴向 Z/远心洁净台,见 [TASK6_SIGMA_MODEL.md](./TASK6_SIGMA_MODEL.md)）。**Task 7**（pattern×z acceptance gate + zero-slope sweep + 报告口径）已落地,默认 off → bit-exact。**七个 Task 全部完成**;审计/清理见 **[ERROR_LOG.md](./ERROR_LOG.md)**。
 
 ---
 
@@ -103,7 +103,7 @@ res = run_pattern_telecentricity('B3', field_uv, truth, cfg, opts);
 claude/admiring-cerf-O6n4N
 ```
 
-Task 0 / 1 / 2 / 3 / 4A-4C 已落地；**nominal 验证(全代码审计 + MC + 真实链路 κ_θ_real)完整收尾，旁路量脚手架已清理退役**. 完整 commit 列表见 [HANDOFF.md](./HANDOFF.md). **下一步 Task 6 (stress σ_model)**.
+Task 0–7 全部落地;**nominal 三层验证通过、旁路量脚手架退役;Task 6 σ_model≈0(本装置);Task 7 acceptance gate + zero-slope sweep 默认 off→bit-exact**。代码已重组为 solve/simulate/reliability 三层(见 solve/README.md)。
 
 ---
 

@@ -10,7 +10,7 @@ function test_validate_pipeline_config(output_dir_base)
 %   T6  : template_primary_patterns 元素不在白名单应 error
 %   T7  : use_pattern_z_acceptance 非 logical scalar 应 error
 %   T8  : estimator_mode=template_primary + 空 template_primary_patterns 应 error
-%   T9  : use_pattern_z_acceptance=true + estimator_mode=legacy 应 error
+%   T9  : (Task 7) use_pattern_z_acceptance=true + estimator_mode=legacy 现合法, 应通过
 %   T10 : cfg 不是 struct 应 error
 %   T11 : 合法的 template_shadow + 空 patterns + acceptance=false 应通过
 %   T12 : 合法的 template_primary + 非空 patterns + acceptance=true 应通过
@@ -80,11 +80,12 @@ cfg8.estimator_mode = 'template_primary';
 cfg8.template_primary_patterns = {};
 expect_invalid(cfg8, 'T8 template_primary needs non-empty whitelist');
 
-% T9: acceptance=true + legacy
+% T9: (Task 7) acceptance=true + legacy 现在合法 (gate 为 estimator-无关的 cfg 驱动策略)
 cfg9 = cfg;
 cfg9.estimator_mode = 'legacy';
 cfg9.use_pattern_z_acceptance = true;
-expect_invalid(cfg9, 'T9 acceptance incompatible with legacy');
+cfg9_out = validate_pipeline_config(cfg9);
+assert(cfg9_out.use_pattern_z_acceptance, 'T9: acceptance+legacy 应通过 (estimator-无关)');
 
 % T10: cfg 不是 struct
 expect_invalid('not a struct', 'T10 cfg not struct');

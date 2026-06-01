@@ -232,4 +232,18 @@ cfg.use_pattern_z_acceptance           = false;
                                                     % true  : WLS 之前查 pattern_z_acceptance 表, Reject 不进 WLS
                                                     % false : 全部 zres 直接进 WLS (legacy 行为)
 
+% --- Task 7: pattern×z acceptance gate 策略 (use_pattern_z_acceptance=true 时由驱动消费) ---
+% 透明的 cfg 驱动规则 (不依赖已退役的 LUT/coverage 机器; σ_model≈0, A4 已弃用):
+%   Reject    : pattern ∈ acceptance_reject_patterns        → 该 (pattern,z) 不进 WLS
+%   LowWeight : pattern ∈ acceptance_lowweight_patterns 且 |z|≥abs_z → σ_wls ×= 倍数 (降权)
+%   Pass      : 其余, 正常进 WLS
+cfg.acceptance_reject_patterns         = {'A4'};    % 最小特征/最噪, 项目决定弃用
+cfg.acceptance_lowweight_patterns      = {};        % 默认空 (可填 {'A3','B1','B2'} 等小特征)
+cfg.acceptance_lowweight_abs_z_mm      = 1.0;       % 超过此 |z| 才对上面 pattern 降权
+cfg.lowweight_sigma_multiplier         = 3.0;       % LowWeight 时 σ_wls 放大倍数 (>1)
+
+% --- Task 7: zero-telecentricity bias sweep QC 阈值 ---
+% truth θ=0 时算法不应伪造斜率; |θ̂_x|,|θ̂_y| 任一超此阈值即 zero-slope QC fail。
+cfg.zero_slope_qc_threshold_mrad       = 0.010;     % 算法伪斜率上限 (mrad), ≪ spec 0.20
+
 end

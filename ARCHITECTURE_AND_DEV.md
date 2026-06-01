@@ -113,4 +113,4 @@ simulate/{drivers,glue,report}  驱动 + truth/alias 粘合 + 报告      solve/
 | `classify_nominal_acceptance` / `write_template_uncertainty_lut` | coverage 分类 / 存 per-frame κ (E10) | **删**(writer)；`lookup_template_uncertainty_lut` 保留待 Task 6 改存 σ_model |
 | `run_single_mc_fit` | 取消节流后大 |z| 慢 (E8) | 待办(Task 6 前可加 LM 迭代上界看门狗)；非 blocker |
 
-**验证结论(已完成)**：真实链路 per-phase 跑出 `κ_θ_real=0.25–0.68 <1` → 交付物 U(θ) 诚实保守（§6）；偶 bias(pixel-locking)小且被 √chi2 缩放覆盖（E13）；A4 弃用。**nominal 三层验证全部完成**，下一步 Task 6（stress σ_model + pattern-z acceptance 表，A4 判 Reject）。
+**验证结论(已完成)**：真实链路 per-phase 跑出 `κ_θ_real=0.25–0.68 <1` → 交付物 U(θ) 诚实保守（§6）；偶 bias(pixel-locking)小且被 √chi2 缩放覆盖（E13）；A4 弃用。**nominal 三层验证全部完成**;Task 6: 本装置 θ σ_model≈0(见 TASK6_SIGMA_MODEL.md);Task 7: pattern×z acceptance gate(`lookup_pattern_z_acceptance` + 驱动接入, 默认 off) + `run_zero_telecentric_bias_sweep` 已落地。**七个 Task 完成**。

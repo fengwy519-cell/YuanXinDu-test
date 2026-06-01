@@ -18,8 +18,7 @@ function cfg = validate_pipeline_config(cfg)
 %   4. template_primary_patterns  cell of {'A1'..'A4','B1'..'B5'}
 %   5. use_pattern_z_acceptance   logical scalar
 %   6. 交叉约束: template_primary 模式下 template_primary_patterns 不能为空
-%   7. 交叉约束: use_pattern_z_acceptance=true 时 estimator_mode 不能为 legacy
-%      (acceptance 表只在模板路径下有意义)
+%   7. (Task 7) acceptance gate 为 cfg 驱动、estimator-无关 — 不限制 estimator_mode
 %   8. (Task 4B) template_default_kappa             scalar > 0 finite
 %   9. (Task 4B) template_default_sigma_mc_floor_pix scalar >= 0 finite
 %  10. (Task 4B) template_default_sigma_model_pix    scalar >= 0 finite
@@ -107,12 +106,8 @@ if strcmp(cfg.estimator_mode, 'template_primary') ...
          'cfg.template_primary_patterns']);
 end
 
-% (7) acceptance 表只在模板路径下有意义
-if cfg.use_pattern_z_acceptance && strcmp(cfg.estimator_mode, 'legacy')
-    error('validate_pipeline_config:invalid', ...
-        ['cfg.use_pattern_z_acceptance=true is incompatible with ', ...
-         'cfg.estimator_mode=legacy (acceptance gating requires template path)']);
-end
+% (7) [Task 7] acceptance gate 改为 cfg 驱动、estimator-无关 (可用于 legacy 默认路径);
+%     取消旧的"acceptance 仅模板路径"约束 (源自已退役的 LUT/coverage 机器)。
 
 % (8) (Task 4B) template_default_kappa: scalar > 0, finite
 check_positive_finite_scalar(cfg, 'template_default_kappa', true);
