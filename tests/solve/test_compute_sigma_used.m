@@ -93,9 +93,9 @@ function test_compute_sigma_used(test_output_dir_base)
     cfg_lut = cfg; cfg_lut.template_uncertainty_mode = 'lut';
     last_warn = lastwarn();
     lastwarn('');  % reset
-    warning('off', 'lookup_template_uncertainty_lut:lut_not_built');  % 静默断言期间
+    warning('off', 'lookup_template_uncertainty_lut:lut_file_missing');  % 静默断言期间
     lut6 = lookup_template_uncertainty_lut('A2', 0, cfg_lut);
-    warning('on', 'lookup_template_uncertainty_lut:lut_not_built');
+    warning('on', 'lookup_template_uncertainty_lut:lut_file_missing');
     lastwarn(last_warn);
     assert(strcmp(lut6.source, 'cfg_default_fallback'), ...
         sprintf('T6: source should be cfg_default_fallback, got %s', lut6.source));

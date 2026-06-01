@@ -95,7 +95,10 @@ zrs7 = make_zpoints_linear(cfg.z_nominal_mm, -0.04, 0, 256, 256, 0.01);
 for i = 1:numel(zrs7)
     zrs7(i).u_mean_pix = zrs7(i).u_mean_pix + 0.5 * randn();
 end
+% 残差超阈触发 chi2 外缩放, warning('wls_qr_fit:large_chi2') 是预期的, 测试期间静默
+ws7 = warning('off', 'wls_qr_fit:large_chi2');
 fres7 = per_feature_round(zrs7, 'object', cfg);
+warning(ws7);
 assert(~fres7.qc_pass, 'T7 expected qc_fail (rms)');
 assert(contains(fres7.qc_reason, 'rms_too_large') || ...
        contains(fres7.qc_reason, 'max_resid_too_large'), ...
@@ -148,25 +151,12 @@ for i = 1:numel(zrs11)
     zrs11(i).sigma_u_mean_wls_pix = 0.001;  % 但残差 ~ 0.05
     zrs11(i).sigma_v_mean_wls_pix = 0.001;
 end
-% 捕获 warning
-warn_caught = false;
-try
-    warning('off', 'all');
-    last_warning = '';
-    [last_warning, ~] = lastwarn(''); %#ok<ASGLU>
-    warning('on', 'wls_qr_fit:large_chi2');
-    fres11 = per_feature_round(zrs11, 'object', cfg);
-    [w_msg, w_id] = lastwarn();
-    if strcmp(w_id, 'wls_qr_fit:large_chi2') || ...
-            (~isempty(w_msg) && contains(w_msg, 'chi2_red'))
-        warn_caught = true;
-    end
-    warning('on', 'all');
-catch
-    warning('on', 'all');
-end
-% 不强制 warn_caught, 但 chi2_red 必须 > 1
-if exist('fres11', 'var') && fres11.qc_pass
+% 残差(~0.05)≫误差棒(0.001) → chi2_red≫1, 外缩放生效。
+% warning('wls_qr_fit:large_chi2') 是预期行为, 测试期间静默 (真实运行仍告警)。
+ws11 = warning('off', 'wls_qr_fit:large_chi2');
+fres11 = per_feature_round(zrs11, 'object', cfg);
+warning(ws11);
+if fres11.qc_pass
     assert(fres11.chi2_red_u > 1, ...
         sprintf('T11 chi2_red_u=%.3f expected >1', fres11.chi2_red_u));
 end
