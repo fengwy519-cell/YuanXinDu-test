@@ -344,3 +344,16 @@ out.N_required   % U_k2 ≤ 目标(默认 0.05 mrad k=2) 的最小帧数; 改 op
 - 快速可视化单点: `run_end_to_end_demo()` (注入 0.10, 出 report_ch.md + 图)。
 - 严格跨相位精度 + U 诚实性: `run_nominal_validation('small')` (4500 fits, MATLAB+parfor)。
 - 零远心度伪斜率 QC: `run_zero_telecentric_bias_sweep(cfg_default(), struct('verbose',true))`。
+
+### 7.5 legacy vs 模板法 (估计器静态选定, 无自动回退)
+估计器由 `cfg.estimator_mode` **静态**选定, **不会** "legacy 某帧失败就自动切模板法":
+- `'legacy'`(默认): 只跑边缘法; 某 z 失败 → 该 z 丢弃。
+- `'template_primary'` + `cfg.template_primary_patterns={...}`: 指定 pattern **整体**用模板法。
+
+同条件并排对比两个估计器 (一键):
+```matlab
+out = run_precision_compare('pattern', struct('patterns',{{'A1','A2','A3','B3'}}));
+```
+典型: 大特征 (A1/A2) 两者都准; 小特征/大离焦 (A3/B3 @ ±1.5) 常见 **legacy 失败(qc=0)、模板法存活**。
+> 注: A1/A3 大窗口 + 模板法在 ±1.5 较慢, 首跑建议先窄 z (如 ±0.5) 或单 pattern。
+> 若需要"per-(pattern,z) legacy 失败自动回退模板法", 那是一个**新功能**(需统一两估计器的 U 口径), 目前未实现。
