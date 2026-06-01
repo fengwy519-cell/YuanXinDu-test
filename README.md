@@ -3,6 +3,10 @@
 > 测一个 LS 双远心镜筒的远心度是否 ≤ **0.20 mrad**. 仿真 + 反算工具集.
 > 9 种 pattern (A1-A4 同心圆 / B1-B5 十字线), MATLAB R2020a+ / Octave 6+.
 
+> **⚠️ 结构已重组 (2026-06)**:代码按 `solve/`(可独立打包的解算核心)、`simulate/`、`reliability/` 三层重新收纳,
+> 并删除了并行旧模块 (`simulation_uncertainty_test/`) 与 A2 旧脚手架。解算核心的权威说明见 **[solve/README.md](./solve/README.md)**。
+> **注意:下方 PROJECT_SPEC / CONTEXT / HANDOFF / ARCHITECTURE_AND_DEV 等深档中的 `src/...` 文件路径为重组前路径,正在迁移**(结论/算法/计量口径仍有效,仅路径名待更新)。
+
 ---
 
 ## 文档导航
@@ -47,22 +51,28 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 ```
 test/
-├── README.md / CONTEXT.md / HANDOFF.md / HOW_TO_USE.md
-├── code_test.m                       一键跑本轮 Task 相关测试
-├── cfg/cfg_default.m                 所有阈值的唯一来源
-├── src/
-│   ├── simulation/                   仿真侧 (PSF + 噪声 + 12-bit 量化)
-│   ├── fit/                          拟合侧 (legacy + Task 2 模板基础设施)
-│   ├── integration/                  集成侧 (per_zpoint / per_feature_round / WLS)
-│   └── utils/
-├── viz/                              出图
-├── demos/                            可运行 demo
-├── tests/                            单元 / 集成 / 端到端 (跑 run_all_tests)
-├── simulation_uncertainty_test/      独立 (z, N) 扫描模块
-└── octave_compat/                    Octave 后备 shim
+├── solve/            ★ 解算核心 (可独立打包; 不依赖 simulate/reliability; 见 solve/README.md)
+│   ├── config/          cfg_default + 校验
+│   ├── geometry/        靶标几何 + PSF + ROI 窗口
+│   ├── single_frame/    单帧质心拟合 (legacy 边缘法 + PSF-aware 模板法)
+│   ├── per_z/           per_zpoint (单 Z 聚合)
+│   ├── telecentricity/  per_feature_round (WLS) + 不确定度合成 + 护带判定
+│   ├── viz/  utils/
+├── simulate/         仿真 (依赖 solve/)
+│   ├── core/            simulate_feature_patch + render + PSF + 噪声 + 量化
+│   ├── drivers/         run_pattern_telecentricity 等流水线驱动
+│   ├── glue/            truth / alias / shadow 估计器切换 (仅仿真验证用)
+│   ├── report/          summary.json + 中文报告    viz/  octave_compat/
+├── reliability/      可信度 (依赖 solve/ + simulate/)
+│   ├── mc/              nominal MC + validate_nominal_deliverable + σ_model 探针
+│   ├── probes/          诊断探针    task5_nominal_mc.m
+├── tests/            单元/集成/回归 (跑 run_all_tests)
+├── demos/            可运行 demo (run_end_to_end_demo 等)
+├── code_test.m / run_all_tests.m
+└── *.md              文档 (PROJECT_SPEC / ERROR_LOG / CONTEXT / HANDOFF / ...)
 ```
 
-完整文件清单见 [CONTEXT.md §10](./CONTEXT.md).
+依赖方向:**`solve/` 在最底层、不向外依赖**(已用依赖闭包校验,故可整体打包);`simulate/` 依赖 `solve/`;`reliability/` 依赖二者。
 
 ---
 

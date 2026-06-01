@@ -29,9 +29,7 @@ function demo_simulate_grid(output_dir_base, z_list_mm, opts)
     else
         proj_root = fileparts(fileparts(this_file));
     end
-    addpath(fullfile(proj_root, 'cfg'));
-    addpath(genpath(fullfile(proj_root, 'src')));
-    addpath(fullfile(proj_root, 'viz'));
+    addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 
     if nargin < 1 || isempty(output_dir_base), output_dir_base = 'output'; end
     if nargin < 2 || isempty(z_list_mm),       z_list_mm = [0, 0.5, 1.5]; end

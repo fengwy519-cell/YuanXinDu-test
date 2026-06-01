@@ -21,34 +21,26 @@ if isempty(this_file)
 else
     proj_root = fileparts(fileparts(this_file));
 end
-addpath(fullfile(proj_root, 'cfg'));
-addpath(genpath(fullfile(proj_root, 'src')));
+addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 addpath(genpath(fullfile(proj_root, 'tests')));
 addpath(fullfile(proj_root, 'demos'));
-addpath(fullfile(proj_root, 'viz'));
-addpath(fullfile(proj_root, 'octave_compat'));
+addpath(fullfile(proj_root, 'simulate', 'octave_compat'));
 
 % Octave 兼容
 if exist('OCTAVE_VERSION', 'builtin') ~= 0
     try, pkg load image;  catch, end
     try, pkg load signal; catch, end
-    addpath(fullfile(proj_root, 'octave_compat'), '-begin');
+    addpath(fullfile(proj_root, 'simulate', 'octave_compat'), '-begin');
     try, graphics_toolkit('gnuplot'); catch, end
 end
 
 test_names = { ...
     'test_no_inv_usage', ...                % --- 静态检查 ---
     'test_compute_psf_sigma', ...           % --- 仿真侧 ---
-    'test_simulate_A2_patch', ...
-    'test_simulate_feature_patch_bit_exact', ... % 新增: A2 薄包装回归 + A 各类/B 渲染 sanity
     'test_huber_irls', ...                  % --- 拟合侧 ---
     'test_fit_background_plane', ...
     'test_extract_radial_edges', ...
-    'test_fit_A2_center_V0', ...
-    'test_fit_A2_center_V1', ...
-    'test_fit_A2_center_V2', ...
-    'test_fit_A2_center_V3', ...
-    'test_fit_concentric_a_class', ...      % 新增: A1/A2/A3 通用同心圆拟合
+    'test_fit_concentric_a_class', ...      % A1/A2/A3 通用同心圆拟合
     'test_fit_crosshair_center', ...        % 新增: B 类十字线拟合 + 兜底
     'test_template_rendering', ...          % Task 2: 模板渲染 + PSF 卷积 (shadow only)
     'test_ncc_initial_center', ...          % Task 2: NCC 粗定位 (shadow only)
@@ -70,9 +62,6 @@ test_names = { ...
     'test_combine_verdict', ...
     'test_run_pattern_telecentricity', ...  % 新增: 多 pattern 端到端 smoke
     'test_run_pattern_template_shadow', ... % Task 3 shadow 接入: bit-exact 不破坏 legacy
-    'test_end_to_end_C0', ...               % --- 端到端 ---
-    'test_end_to_end_C1', ...
-    'test_end_to_end_C4', ...
 };
 
 n = numel(test_names);

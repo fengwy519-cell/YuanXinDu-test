@@ -10,9 +10,7 @@ function demo_simulate_all_features(output_dir_base)
     else
         proj_root = fileparts(fileparts(this_file));
     end
-    addpath(fullfile(proj_root, 'cfg'));
-    addpath(genpath(fullfile(proj_root, 'src')));
-    addpath(fullfile(proj_root, 'viz'));
+    addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 
     if nargin < 1, output_dir_base = 'output'; end
     cfg = cfg_default();

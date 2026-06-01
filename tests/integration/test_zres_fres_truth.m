@@ -29,9 +29,7 @@ function test_zres_fres_truth(test_output_dir_base)
     else
         proj_root = fileparts(fileparts(fileparts(this_file)));
     end
-    addpath(fullfile(proj_root, 'cfg'));
-    addpath(genpath(fullfile(proj_root, 'src')));
-    addpath(fullfile(proj_root, 'viz'));
+    addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 
     if nargin < 1, test_output_dir_base = 'output/test_artifacts'; end
     ensure_output_dir(test_output_dir_base, 'zres_fres_truth');

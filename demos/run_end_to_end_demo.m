@@ -44,9 +44,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
     else
         proj_root = fileparts(fileparts(this_file));
     end
-    addpath(fullfile(proj_root, 'cfg'));
-    addpath(genpath(fullfile(proj_root, 'src')));
-    addpath(fullfile(proj_root, 'viz'));
+    addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 
     if nargin < 1 || isempty(output_dir_base), output_dir_base = 'output'; end
     if nargin < 2, opts = struct(); end

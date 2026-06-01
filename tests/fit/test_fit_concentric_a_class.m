@@ -11,8 +11,7 @@ function test_fit_concentric_a_class(test_output_dir_base)
     else
         proj_root = fileparts(fileparts(fileparts(this_file)));
     end
-    addpath(fullfile(proj_root, 'cfg'));
-    addpath(genpath(fullfile(proj_root, 'src')));
+    addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 
     if nargin < 1, test_output_dir_base = 'output/test_artifacts'; end
     out_dir = ensure_output_dir(test_output_dir_base, 'fit_concentric_a_class');

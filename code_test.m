@@ -49,17 +49,15 @@ if isempty(this_file)
 else
     proj_root = fileparts(this_file);
 end
-addpath(fullfile(proj_root, 'cfg'));
-addpath(genpath(fullfile(proj_root, 'src')));
+addpath(genpath(fullfile(proj_root, 'solve'))); addpath(genpath(fullfile(proj_root, 'simulate'))); addpath(genpath(fullfile(proj_root, 'reliability')));
 addpath(genpath(fullfile(proj_root, 'tests')));
-addpath(fullfile(proj_root, 'viz'));
 addpath(fullfile(proj_root, 'demos'));
 
 % Octave 兼容
 if exist('OCTAVE_VERSION', 'builtin') ~= 0
     try, pkg load image;  catch, end
     try, pkg load signal; catch, end
-    addpath(fullfile(proj_root, 'octave_compat'), '-begin');
+    addpath(fullfile(proj_root, 'simulate', 'octave_compat'), '-begin');
     try, graphics_toolkit('gnuplot'); catch, end
 end
 
