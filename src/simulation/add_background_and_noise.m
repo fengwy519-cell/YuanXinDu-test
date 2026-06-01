@@ -38,6 +38,14 @@ function [I_DN_uint16, B_DN] = add_background_and_noise(I_downsampled, params, c
          + params.bg_tilt_u_DN_per_pix * (U - u_c_pix) ...
          + params.bg_tilt_v_DN_per_pix * (V - v_c_pix);
 
+    % stress (Task 6): 背景二次曲率 (拟合假设平面 → 失配质心拉偏). 无 stress/0 → 跳过, bit-exact.
+    if isfield(params, 'stress') && isstruct(params.stress) ...
+            && isfield(params.stress, 'bg_curvature_DN_per_pix2') ...
+            && params.stress.bg_curvature_DN_per_pix2 ~= 0
+        B_DN = B_DN + params.stress.bg_curvature_DN_per_pix2 ...
+                    * ((U - u_c_pix).^2 + (V - v_c_pix).^2);
+    end
+
     % 亮暗调制
     I_DN_clean = I_downsampled .* B_DN;
 
