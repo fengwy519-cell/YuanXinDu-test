@@ -2,7 +2,7 @@
 
 > ⚠️ **历史存档（已超越）**：本文档的诊断结论与"Path B"计划已被后续工作覆盖并修正——
 > 当时讨论的 coverage/κ/RMS|θ_fake| 等均经审计确认为 **θ-无关旁路量假象**（见 ERROR_LOG E1/E2/E5/E10/E13）。
-> nominal 验证最终由 `src/mc/validate_nominal_deliverable.m`（真实交付物链路 `κ_θ_real≤1`）完成，
+> nominal 验证最终由 `reliability/mc/validate_nominal_deliverable.m`（真实交付物链路 `κ_θ_real≤1`）完成，
 > 旧机器已退役删除。**当前结论以 [ERROR_LOG.md](./ERROR_LOG.md) 与 [PROJECT_SPEC.md](./PROJECT_SPEC.md) 为准。** 本文仅留作弯路记录。
 
 > 本文档记录 Task 5 (Nominal Monte Carlo + coverage calibration) 在首次真实
@@ -105,7 +105,7 @@ B3 z=+0.5:  rat=(1.37,0.67)
 
 ## 2.3 探针实测结论 (2026-05-29, 用户 MATLAB + Octave 复核)
 
-> §6 的两个探针已实现 (`probe/probe_inverse_crime.m` / `probe/probe_bootstrap_sigma.m`)
+> §6 的两个探针已实现 (`reliability/probes/probe_inverse_crime.m` / `reliability/probes/probe_bootstrap_sigma.m`)
 > 并跑出数据。结论对 §2.1 有**重要修正**, 对 §2.2 是**定量确认**。
 
 ### 探针 1 (inverse-crime, A3/A4): 失配偏置可忽略, §2.1 机制归因被修正
@@ -315,7 +315,7 @@ LowWeight/Reject 门), **而非修 Hessian 解析公式**。
    (seeds 严格递增) 和 T8 (确定性 bit-exact) 会受影响, **需同步更新断言**, 不是
    放松, 是按新设计重写期望值。
 2. **`compute_mc_coverage` 不动**: 它是纯统计, Step A-D 不需要改它 (单测 T1-T10
-   应保持全过)。新增的 chi2 / 零斜率验收逻辑写在**新函数** + `task5_nominal_mc`
+   应保持全过)。新增的 chi2 / 零斜率验收逻辑写在**新函数** + `reliability/task5_nominal_mc`
    驱动里, 不污染统计层。
 3. **新增验收函数要有合成数据单测**: 比照 `test_apply_lut_calibration` 的风格,
    用已知斜率/已知 chi2 的合成 records 验 zero-slope 拟合和 chi2_red 计算公式,

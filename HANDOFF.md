@@ -1,5 +1,7 @@
 # 交接清单 (HANDOFF)
 
+> **⚠️ 2026-06 已重组**:代码已迁到 `solve/`·`simulate/`·`reliability/` 三层(见 [README](./README.md) / [solve/README.md](./solve/README.md))。本文件下方的**任务进度表 / 文件清单为历史路线图**,所列 `src/...` 路径及 5A–5C 的 LUT/coverage 流程为**重组前记录**(部分文件已删除),仅作过程存档,不代表当前结构。
+
 > 同事接手用. 先读 [CONTEXT.md](./CONTEXT.md) 理解项目背景, 再读本文件理解下一步该做什么.
 > 操作 demo 见 [HOW_TO_USE.md](./HOW_TO_USE.md).
 
@@ -7,7 +9,7 @@
 > 测量链路数学正确（ERROR_LOG §7/§8）、算法无偏（E6/E13）、**交付物 U(θ) 诚实**（真实链路 `κ_θ_real=0.25–0.68<1`，§6）。
 > 早期 Task 5B/5C/5D 的 **coverage/κ/LUT/acceptance 机器经审计确认为 θ-无关旁路量假象，已退役删除**
 > （`compute_mc_coverage`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`/`compute_theta_slope_acceptance`/`compute_mc_coverage_split_by_phase`/`task5_diagnose` 及其 5 测试）。
-> nominal 验收现由 `src/mc/validate_nominal_deliverable.m`（真实 `per_zpoint`→`per_feature_round` per-phase）实现。
+> nominal 验收现由 `reliability/mc/validate_nominal_deliverable.m`（真实 `per_zpoint`→`per_feature_round` per-phase）实现。
 > **A4 弃用**（最小特征、本征噪声大）。**下一步 Task 6**（stress σ_model + pattern-z acceptance 表）。
 > 下方第 5–10 节中关于 5B/5C/5D coverage/LUT 的进度条目为**历史记录**，当前以 [README](./README.md) / [ERROR_LOG](./ERROR_LOG.md) / [ARCHITECTURE_AND_DEV](./ARCHITECTURE_AND_DEV.md) 为准。
 
@@ -140,19 +142,19 @@ end
 
 | 文件 | 作用 | commit |
 |---|---|---|
-| `src/fit/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) | `91a27ba` |
-| `src/fit/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` | `91a27ba` |
-| `src/fit/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 协方差接入 + 打包 | `91a27ba`, 本轮 |
-| `src/fit/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 | `91a27ba` |
-| `src/fit/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 | `91a27ba` |
-| `src/fit/template_jacobian_center_analytic.m` | 解析 Jacobian (平移不变性 + 中心差分, 1 次模板渲染) | 本轮 |
-| `src/fit/template_jacobian_center_fd.m` | FD Jacobian (4 次模板渲染, fallback / 校验) | 本轮 |
-| `src/fit/template_center_covariance.m` | Schur complement + σ²_resid 估计 + 2×2 协方差 + 病态检测 | `efbd3b0` |
-| `src/fit/lookup_template_uncertainty_lut.m` | LUT stub (Task 4B 阶段返回 cfg 默认; Task 5 后从 `.mat` 读) | 本轮 |
-| `src/fit/compute_sigma_used.m` | `sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + 分量诊断 | 本轮 |
-| `cfg/cfg_default.m` (+3 字段) | `template_default_kappa` / `template_default_sigma_mc_floor_pix` / `template_default_sigma_model_pix` | 本轮 |
-| `src/integration/validate_pipeline_config.m` (+3 校验) | 新字段 finite + 非负 / 严格正校验 | 本轮 |
-| `src/integration/attach_template_shadow_fit.m` | shadow + primary helper: legacy→no-op; shadow→挂 diagnostics.template 不动主字段; primary + 白名单 + template 可用 → 替换 fr 主字段 (u/v/sigma/qc) + 重跑 alias + 存 legacy_backup | `bd3c3e0`, 本轮 |
+| `solve/single_frame/solve_linear_nuisance_qr.m` | variable projection 内层 QR 求解 `α = R \ (Q' b)` (禁 inv) | `91a27ba` |
+| `solve/single_frame/template_objective_center_only.m` | 外层 lsqnonlin / LM 用残差函数 `r(θ) = A·α(θ) - I` | `91a27ba` |
+| `solve/single_frame/fit_template_center.m` | 主入口: NCC 初值 + 窗口构建 + LM/lsqnonlin 调度 + 协方差接入 + 打包 | `91a27ba`, 本轮 |
+| `solve/single_frame/fit_template_center_A.m` | A 类 (concentric) 薄壳, 类型校验后调主入口 | `91a27ba` |
+| `solve/single_frame/fit_template_center_B.m` | B 类 (crosshair) 薄壳, 同上 | `91a27ba` |
+| `solve/single_frame/template_jacobian_center_analytic.m` | 解析 Jacobian (平移不变性 + 中心差分, 1 次模板渲染) | 本轮 |
+| `solve/single_frame/template_jacobian_center_fd.m` | FD Jacobian (4 次模板渲染, fallback / 校验) | 本轮 |
+| `solve/single_frame/template_center_covariance.m` | Schur complement + σ²_resid 估计 + 2×2 协方差 + 病态检测 | `efbd3b0` |
+| `solve/single_frame/lookup_template_uncertainty_lut.m` | LUT stub (Task 4B 阶段返回 cfg 默认; Task 5 后从 `.mat` 读) | 本轮 |
+| `solve/single_frame/compute_sigma_used.m` | `sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)` + 分量诊断 | 本轮 |
+| `solve/config/cfg_default.m` (+3 字段) | `template_default_kappa` / `template_default_sigma_mc_floor_pix` / `template_default_sigma_model_pix` | 本轮 |
+| `solve/config/validate_pipeline_config.m` (+3 校验) | 新字段 finite + 非负 / 严格正校验 | 本轮 |
+| `simulate/glue/attach_template_shadow_fit.m` | shadow + primary helper: legacy→no-op; shadow→挂 diagnostics.template 不动主字段; primary + 白名单 + template 可用 → 替换 fr 主字段 (u/v/sigma/qc) + 重跑 alias + 存 legacy_backup | `bd3c3e0`, 本轮 |
 | `run_pattern_telecentricity.m` (+5 行) | 在 fit alias 三件套后调 helper | `bd3c3e0` |
 | `tests/fit/test_fit_template_center.m` | T1 QR / T2-T7 A2/B3/A4 多 z + 噪声精度 / T8 恶意初值恢复 / T9 类型检查 / T10 lsqnonlin vs LM 一致性 | `91a27ba` |
 | `tests/fit/test_template_center_covariance.m` | T1 解析 vs FD / T2 σ_resid scaling / T3 nominal / T4 病态 / T5 字段接入 / T6 both 模式 / T7 SNR doubling | `efbd3b0` |
@@ -257,11 +259,11 @@ z = ±1.5,                    :  不崩溃, 误差 < 0.5 pix (合理放大)
 
 ### 4.7 关键文件依赖 (Task 3 时必读)
 
-- `src/fit/render_template_patch.m` (Task 2 入口, 已实现)
-- `src/fit/ncc_initial_center.m` (Task 2 NCC, 已实现)
-- `src/simulation/compute_psf_sigma.m` (PSF σ 查询)
-- `src/fit/fit_concentric_center.m` (作为对比标准, 不修改)
-- `src/integration/add_fit_alias_fields.m` (Task 1A, 看 sigma_used 字段约定)
+- `solve/single_frame/render_template_patch.m` (Task 2 入口, 已实现)
+- `solve/single_frame/ncc_initial_center.m` (Task 2 NCC, 已实现)
+- `solve/geometry/compute_psf_sigma.m` (PSF σ 查询)
+- `solve/single_frame/fit_concentric_center.m` (作为对比标准, 不修改)
+- `simulate/glue/add_fit_alias_fields.m` (Task 1A, 看 sigma_used 字段约定)
 
 ### 4.8 测试设计建议
 
@@ -328,23 +330,23 @@ cfg.template_primary_patterns = {'A3', 'A4'}     % 仅 A3/A4 用模板, A1/A2 �
 
 | 文件 | 作用 |
 |---|---|
-| `src/mc/get_mc_preset.m` | 预设矩阵: smoke (2 fits, A4+小窗) / small (1,350) / full (13,500) / custom |
-| `src/mc/build_mc_jobs.m` | (pattern × z × noise × phase × seed) cross product → 扁平 jobs struct array, seed = seed_base + idx (确定性) |
-| `src/mc/make_mc_record_template.m` | 32 字段固定 schema (job 元数据 / truth / fit / σ_fit / σ_used / κ/σ_mc_floor/σ_model / 诊断 / error_id), parfor 预分配 + error path 字段一致性的根本保证 |
-| `src/mc/run_single_mc_fit.m` | 单 fit worker (parfor-safe): simulate_feature_patch → fit_template_center → 装 record; try/catch 兜底, 失败也返回完整字段 |
-| `src/mc/run_nominal_mc_matrix.m` | 主驱动: 校验 → build_mc_jobs → 预分配 records → for / parfor 跑全部 → summary (n_success/n_low_obs/n_error + 耗时 + cfg snapshot + timestamp) |
+| `reliability/mc/get_mc_preset.m` | 预设矩阵: smoke (2 fits, A4+小窗) / small (1,350) / full (13,500) / custom |
+| `reliability/mc/build_mc_jobs.m` | (pattern × z × noise × phase × seed) cross product → 扁平 jobs struct array, seed = seed_base + idx (确定性) |
+| `reliability/mc/make_mc_record_template.m` | 32 字段固定 schema (job 元数据 / truth / fit / σ_fit / σ_used / κ/σ_mc_floor/σ_model / 诊断 / error_id), parfor 预分配 + error path 字段一致性的根本保证 |
+| `reliability/mc/run_single_mc_fit.m` | 单 fit worker (parfor-safe): simulate_feature_patch → fit_template_center → 装 record; try/catch 兜底, 失败也返回完整字段 |
+| `reliability/mc/run_nominal_mc_matrix.m` | 主驱动: 校验 → build_mc_jobs → 预分配 records → for / parfor 跑全部 → summary (n_success/n_low_obs/n_error + 耗时 + cfg snapshot + timestamp) |
 | ~~`src/mc/compute_mc_coverage.m`~~ | **已删除(§6 清理)**: per-frame coverage κ 是 θ-无关旁路量(E2 同义反复) |
 | ~~`src/mc/write_template_uncertainty_lut.m`~~ | **已删除**: 写 per-frame κ 的 LUT(E10); `lookup_template_uncertainty_lut` 保留待 Task 6 改存 σ_model |
 | ~~`src/mc/classify_nominal_acceptance.m`~~ | **已删除**: coverage 分类(旁路量) |
 | ~~`src/mc/apply_lut_calibration_to_records.m`~~ | **已删除**: κ 回写(E2 同义反复) |
 | ~~`src/mc/compute_mc_coverage_split_by_phase.m`~~ | **已删除**: phase-split coverage 诊断(旁路量) |
-| `src/mc/validate_nominal_deliverable.m` | **§6 新增(替代上述)**: 已存 records 过真实 `per_zpoint`→`per_feature_round` per-phase → 核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1` = 交付物 U(θ) 诚实 |
-| `task5_nominal_mc.m` (项目根) | **§6 瘦身驱动**: harness→records→`validate_nominal_deliverable`. 写 records_*.mat / validate_summary_*.txt 到 output/mc_nominal/. 用法: `task5_nominal_mc('small')` 或 `task5_nominal_mc('small',false,'records_<ts>.mat')`(复用) |
+| `reliability/mc/validate_nominal_deliverable.m` | **§6 新增(替代上述)**: 已存 records 过真实 `per_zpoint`→`per_feature_round` per-phase → 核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1` = 交付物 U(θ) 诚实 |
+| `reliability/task5_nominal_mc.m` (项目根) | **§6 瘦身驱动**: harness→records→`validate_nominal_deliverable`. 写 records_*.mat / validate_summary_*.txt 到 output/mc_nominal/. 用法: `task5_nominal_mc('small')` 或 `task5_nominal_mc('small',false,'records_<ts>.mat')`(复用) |
 | ~~`task5_diagnose.m`~~ | **已删除**: 用退役的 `compute_mc_coverage_split_by_phase` |
 | `task5_diagnose.m` (项目根) | 5D 诊断驱动: load records → `compute_mc_coverage_split_by_phase` → 打印 per-(pattern,z) 各 phase 的 bias/std/cov/κ + rat=phase_bias_spread/within_phase_std. rat≫1 → phase-bias 主导 (A3/A4); rat<1 → within-phase scatter 主导 (B3). 用法: `task5_diagnose('output/mc_nominal/records_<ts>.mat')` |
-| `src/fit/lookup_template_uncertainty_lut.m` (5C 升级) | 'lut' 模式真读 `.mat`. persistent cache + mtime 失效防 stale. 同 pattern 中最近邻 z. 文件缺失/pattern 缺失 → fallback cfg 默认 + warn 一次. source 字段 ∈ {'cfg_default', 'cfg_default_fallback', 'lut_file'} |
-| `cfg/cfg_default.m` (5C +1 字段) | `cfg.template_uncertainty_lut_path = 'cfg/template_uncertainty_lut.mat'` (cfg/ 不 gitignore, 用户在本地跑完 MC 写到这里再 push) |
-| `src/integration/validate_pipeline_config.m` (+1 校验) | `template_uncertainty_lut_path` 必须为非空 char |
+| `solve/single_frame/lookup_template_uncertainty_lut.m` (5C 升级) | 'lut' 模式真读 `.mat`. persistent cache + mtime 失效防 stale. 同 pattern 中最近邻 z. 文件缺失/pattern 缺失 → fallback cfg 默认 + warn 一次. source 字段 ∈ {'cfg_default', 'cfg_default_fallback', 'lut_file'} |
+| `solve/config/cfg_default.m` (5C +1 字段) | `cfg.template_uncertainty_lut_path = 'cfg/template_uncertainty_lut.mat'` (cfg/ 不 gitignore, 用户在本地跑完 MC 写到这里再 push) |
+| `solve/config/validate_pipeline_config.m` (+1 校验) | `template_uncertainty_lut_path` 必须为非空 char |
 | `tests/mc/test_mc_harness_smoke.m` | 5A: T1 presets / T2 jobs / T3 seeds / T4 单 fit / T5 error / T6 driver / T7 字段一致 / T8 bit-exact |
 | `tests/mc/test_validate_nominal_deliverable.m` | **§6 新增**: 合成 records(偶 bias + z-变噪声) → 验 `κ_θ_real<1`(交付物 U 诚实) + 缺 ray_idx 报错 + per_ray 明细 |
 | ~~`test_mc_coverage` / `test_template_uncertainty_lut_io` / `test_classify_nominal_acceptance` / `test_apply_lut_calibration` / `test_theta_slope_acceptance`~~ | **已删除(§6 清理)**: 测的是退役的 coverage/κ/LUT/acceptance 旁路量机器 |
@@ -414,7 +416,7 @@ write_template_uncertainty_lut(coverage_table, ...
 > (sim oversample=10 vs fit aa=4 的失配也在此暴露)。验收已从"单帧高斯 coverage"
 > 改为**交付物级 θ 门**: zero-slope RMS|θ_fake| < 0.005 mrad + per-cell chi2_red∈[0.8,1.5]
 > (κ 校准后), coverage 降为非阻塞辅助。**σ_model / σ_mc_floor 在 nominal 阶段不参与**
-> (置 0; 见 task5_nominal_mc): 它们是对 σ_fit 的保护性 floor, 真实量级由 Task 6 stress
+> (置 0; 见 reliability/task5_nominal_mc): 它们是对 σ_fit 的保护性 floor, 真实量级由 Task 6 stress
 > 估出再回填 LUT。nominal 不达标时不要进 Task 6。
 
 ### 6.2 最小仿真矩阵 (第一版)

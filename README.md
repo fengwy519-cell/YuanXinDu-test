@@ -5,7 +5,7 @@
 
 > **⚠️ 结构已重组 (2026-06)**:代码按 `solve/`(可独立打包的解算核心)、`simulate/`、`reliability/` 三层重新收纳,
 > 并删除了并行旧模块 (`simulation_uncertainty_test/`) 与 A2 旧脚手架。解算核心的权威说明见 **[solve/README.md](./solve/README.md)**。
-> **注意:下方 PROJECT_SPEC / CONTEXT / HANDOFF / ARCHITECTURE_AND_DEV 等深档中的 `src/...` 文件路径为重组前路径,正在迁移**(结论/算法/计量口径仍有效,仅路径名待更新)。
+> 文档路径已随重组迁移到新结构;仅 ERROR_LOG §8(全代码审计快照)与 HANDOFF 的部分**历史路线图表**保留重组前路径(已标注"历史快照"),作为审计记录,其余文档均为新路径。
 
 ---
 
@@ -65,7 +65,7 @@ test/
 │   ├── report/          summary.json + 中文报告    viz/  octave_compat/
 ├── reliability/      可信度 (依赖 solve/ + simulate/)
 │   ├── mc/              nominal MC + validate_nominal_deliverable + σ_model 探针
-│   ├── probes/          诊断探针    task5_nominal_mc.m
+│   ├── probes/          诊断探针    reliability/task5_nominal_mc.m
 ├── tests/            单元/集成/回归 (跑 run_all_tests)
 ├── demos/            可运行 demo (run_end_to_end_demo 等)
 ├── code_test.m / run_all_tests.m

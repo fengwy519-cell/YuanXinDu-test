@@ -6,14 +6,14 @@
 平面背景、各向同性 Gaussian PSF), 则 θ̂ − θ_true = 该扰动的 σ_model。
 
 ## 框架(已落地, default-off → bit-exact)
-- `src/simulation/build_stress_params.m` — stress 旋钮(默认全 0):
+- `simulate/core/build_stress_params.m` — stress 旋钮(默认全 0):
   `bg_curvature_DN_per_pix2`, `runout_u/v_pix_per_mm`, `geom_radial_scale_err`,
   `psf_extra_sigma_pix`。
 - `simulate_feature_patch` / `add_background_and_noise` — 各注入点 `~=默认` 守卫,
-  off-path 与原仿真 bit-exact(`test_simulate_feature_patch_bit_exact` 通过)。
+  off-path 与原仿真 bit-exact(stress 旋钮全 0 时仿真数值逐位不变)。
 - `run_single_mc_fit` — 穿 `job.stress`(→params.stress) 与 `job.z_err_mm`
   (仿真用 z_actual=commanded+z_err, 拟合/分析仍用 commanded)。默认无 → bit-exact。
-- `src/mc/run_sigma_model_probe.m` — baseline 与各 scenario 同相位重跑, 每 ray 取
+- `reliability/mc/run_sigma_model_probe.m` — baseline 与各 scenario 同相位重跑, 每 ray 取
   无权斜率 θ̂=sens·slope(u vs z_commanded)(sens=p_um_per_pix=2.5 μm/pix, image 模式;
   "1 μm/mm = 1 mrad")。σ_model = Δbias(系统) / Δstd(散布)。
 

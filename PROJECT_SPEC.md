@@ -175,7 +175,7 @@ Task 6 stress 在此之上加**显式扰动**（PSF 失配/几何公差/背景/�
 **修正后的下一步（建议，待确认）**：
 > **✅ 以下计划已全部落地（见 ERROR_LOG §6/§8）。** 结论：算法无偏、交付物 U(θ) 诚实（`κ_θ_real=0.25–0.68<1`）、偶对称预期坐实（κ_θ 假象来自旁路量权重）、旁路量机器已退役。
 
-1. ~~写~~ **已写**一个接真实链路的 nominal 驱动：`src/mc/validate_nominal_deliverable.m` —— MC 每"测量"→ `per_zpoint`+`per_feature_round` → `(θ̂, U_kx)`，复用已存 records（不重拟合）。
+1. ~~写~~ **已写**一个接真实链路的 nominal 驱动：`reliability/mc/validate_nominal_deliverable.m` —— MC 每"测量"→ `per_zpoint`+`per_feature_round` → `(θ̂, U_kx)`，复用已存 records（不重拟合）。
 2. ~~用它重测~~ **已测**各 pattern 的 **κ_θ_real（基于交付物 U_kx）+ bias**：无偏 ✓；`κ_θ_real<1` → U(θ) 诚实保守；偶对称坐实（pixel-locking 偶 bias 进残差被 √chi2 缩放覆盖，E13）。
 3. ~~固化判据~~ **已固化** `κ_θ_real≤1` 进 `validate_nominal_deliverable` + 单测；**已退役删除** E2/E5/E10 的旧门与重实现（`compute_theta_slope_acceptance`/`compute_mc_coverage`/...）。
 4. **下一步** Task 6 stress 量化 σ_model（per pattern×z；A4 判 Reject）；Task 7 接 WLS + 护带判定 + 报告。

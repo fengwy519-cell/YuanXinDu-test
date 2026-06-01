@@ -14,7 +14,7 @@
 
 ---
 
-## 1. 快速上手 (3 个命令)
+## 1. 快速上手 (2 个命令)
 
 ### 命令 1：跑默认端到端反算 (单 A2，约 30 秒)
 
@@ -41,25 +41,11 @@ final = run_end_to_end_demo('output', struct( ...
 - 顶层 `report_ch.md` + `summary.json` / `summary_ch.json` 含 9 patterns 对比 + per-pattern QC 诊断
 - 顶层 `summary_table.csv` / `summary_table.md` 是简化的数据表 (兼容历史)
 
-### 命令 3：质心算法不确定度分析 (per-z σ_centroid + N_required)
-
-```matlab
-[stats, frames, out] = run_uncertainty_test();
-```
-
-- **跟命令 1 不同**：不反算远心度，而是看**在每个 z 下，质心拟合的不确定度多大、要多少帧才能压到目标精度**
-- 默认仅 A2；多 pattern：
-  ```matlab
-  run_uncertainty_test(struct('pattern_list', {{'A1','A2','B3'}}));
-  ```
-
----
-
 ## 2. 场景指南 — "我想做 X"
 
 ### "我想加 / 减一个 pattern"
 
-改 `cfg/cfg_default.m`：
+改 `solve/config/cfg_default.m`：
 - A 类圆环：加 `cfg.A5_R_um = [...]`（按 v0.1.1 7 圆半径数组规则）
 - B 类十字：在 `cfg.B_linewidth_um` / `cfg.B_is_double` 加新字段
 
@@ -67,7 +53,7 @@ final = run_end_to_end_demo('output', struct( ...
 
 ### "我想改 z 扫描范围"
 
-改 `cfg/cfg_default.m` 第 88 行：
+改 `solve/config/cfg_default.m` 第 88 行：
 ```matlab
 cfg.z_nominal_mm = [-1.5, -1.0, -0.5, 0, 0.5, 1.0, 1.5];  % 默认
 % 改成更密：
@@ -146,7 +132,7 @@ run_end_to_end_demo('output', struct( ...
 
 ## 3. 参数速查表
 
-### 常改参数 (cfg/cfg_default.m)
+### 常改参数 (solve/config/cfg_default.m)
 
 | 参数 | 默认 | 含义 | 调整建议 |
 |---|---|---|---|
@@ -173,26 +159,13 @@ run_end_to_end_demo('output', struct( ...
 | `opts.N_z_min` | `3` | per_feature_round 最少 z 点 (放宽以宽容小 pattern fail) |
 | `opts.verbose` | `false` | 是否打印每 z 进度 |
 
-### uncertainty_test 入口 (simulation_uncertainty_test/config_test.m)
-
-| 字段 | 默认 | 含义 |
-|---|---|---|
-| `test_cfg.pattern_list` | `{'A2'}` | 要扫描的 pattern |
-| `test_cfg.z_list_mm` | `-2:0.5:2` | z 扫描 (注意比 cfg 默认更宽) |
-| `test_cfg.N_frames_list` | `[10,30,50,100]` | 每条 σ 收敛曲线的 N 采样点 |
-| `test_cfg.criterion_sigma_mean_pix` | (见文件) | σ_mean 目标精度 → 算 N_required |
-| `test_cfg.enable_tier2` | `true` | 是否启用 outer-only 兜底 |
-
 ### 怎么覆盖参数 (不改原文件)
 
 ```matlab
 % 方法 1: 命令行传 opts
 run_end_to_end_demo('output', struct('pattern_list', {{'A2','B3'}}, 'N_frame', 50));
 
-% 方法 2: uncertainty_test 传 override
-run_uncertainty_test(struct('N_frames_list', [10, 30, 100], 'enable_tier2', false));
-
-% 方法 3: 临时改 cfg (脚本里)
+% 方法 2: 临时改 cfg (脚本里)
 cfg = cfg_default();
 cfg.N_frame = 100;
 cfg.z_nominal_mm = -0.5:0.25:0.5;
@@ -286,26 +259,6 @@ cfg.z_nominal_mm = -0.5:0.25:0.5;
   - 绿十字落在轮廓中心 → 拟合正确
   - 绿十字偏离中心 (>1 pix) → 拟合有 bias
   - 红十字 + qc_reason 在标题 → 失败模式 (太少环 / 边缘未检出 / 饱和 / 背景拟合失败)
-
-### uncertainty_test 输出 (simulation_uncertainty_test/results/`<ts>`/)
-
-每 pattern 子目录里：
-
-| 图 | 用途 |
-|---|---|
-| `figures/error_bar_vs_z_*.png` | bias ± σ vs z, 看算法系统误差 |
-| `figures/sigma_comparison_*.png` | σ_repeat / σ_fit 对比 |
-| `figures/heatmap_*.png` | (z, N) 二维热图 |
-| `figures/boxplot_*.png` | 帧间散布 |
-| `figures/scatter_cloud_*.png` | 二维散点 (u_c, v_c) |
-| `figures/n_required_*.png` | N_required(z) — 达标所需帧数 |
-| `report.md` | 各 z 的判定 + V0/V1/V2/V3 通关 |
-
-顶层（多 pattern 模式）：
-- `multi_pattern_summary.csv` — z × N × pattern 三维长表
-- `multi_pattern_summary.md` — 各 pattern N_required(z) 透视表
-- `figures/compare_sigma_repeat.png` — 各 pattern σ_repeat(z) 对比
-- `figures/compare_n_required.png` — 各 pattern N_required(z) 对比
 
 ---
 

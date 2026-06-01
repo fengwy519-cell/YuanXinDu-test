@@ -233,52 +233,42 @@ cfg.truth_consistency_tol_pix  % per_zpoint truth std warning 阈值
 
 ## 10. 文件结构概览
 
+> **2026-06 重组后结构**(权威说明见 [README](./README.md) 与 [solve/README.md](./solve/README.md))。
+
 ```
 test/
-├── README.md                     主入口 (导航)
-├── CONTEXT.md                    本文件: 项目背景 + 现状
-├── HANDOFF.md                    Task 3-7 路线图 (同事接手)
-├── HOW_TO_USE.md                 操作 demo 手册
-├── code_test.m                   一键跑最近改动相关的 11 个测试 (~3 分钟)
-├── cfg/
-│   └── cfg_default.m             所有阈值的唯一来源
-├── src/
-│   ├── simulation/               仿真侧 (render + PSF + 噪声 + 量化)
-│   ├── fit/                      拟合侧
-│   │   ├── fit_feature_center.m       分派入口 (A → concentric, B → crosshair)
-│   │   ├── fit_concentric_center.m    A 类 legacy 算法
-│   │   ├── fit_crosshair_center.m     B 类 legacy 算法
-│   │   ├── render_ideal_pattern_mask.m  Task 2 模板 mask (aa_factor=4)
-│   │   ├── build_psf_kernel_gaussian.m  Task 2 PSF 核
-│   │   ├── apply_psf_to_template.m      Task 2 conv2 包装
-│   │   ├── render_template_patch.m      Task 2 模板入口
-│   │   └── ncc_initial_center.m         Task 2 NCC 粗定位
-│   ├── integration/              集成侧
-│   │   ├── per_zpoint.m              单 z 聚合 (含 Task 1B truth 聚合)
-│   │   ├── per_feature_round.m       多 z WLS (含 Task 1B truth WLS)
-│   │   ├── fit_truth_slope_equal_weight.m  Task 1B truth diagnostics
-│   │   ├── run_pattern_telecentricity.m    单 pattern 驱动 (含 Task 1A 注入点)
-│   │   ├── compute_uncertainty_raw.m       k=2 不确定度合成
-│   │   ├── global_synth.m                  跨 round 聚合 + verdict
-│   │   ├── combine_object_image_verdict.m  最终判定 (legacy, 不动)
-│   │   ├── attach_truth_snapshot.m         Task 1A truth 注入
-│   │   ├── add_fit_alias_fields.m          Task 1A fit/sigma alias
-│   │   ├── add_algorithm_qc_alias_fields.m Task 1A QC alias
-│   │   ├── validate_cfg.m                  cfg 完整性 + 取值校验
-│   │   ├── validate_pipeline_config.m      Task 0 二次校验
-│   │   ├── write_summary_json.m            Task 1C 英文 JSON
-│   │   └── write_chinese_report.m          Task 1D 中文 JSON + MD
-│   └── utils/ensure_output_dir.m     显式 mkdir
-├── viz/                          绘图 (uz_vz / residuals / budget / heatmap / ...)
-├── demos/
-│   ├── run_end_to_end_demo.m         端到端 demo (注入 θ_x=0.10, 多 pattern)
-│   └── ... (各种 demo)
-├── tests/
-│   ├── run_all_tests.m               跑全部 30 个测试
-│   ├── test_no_inv_usage.m           静态检查 (硬性规则 #8)
-│   ├── sim / fit / integration / e2e/  按层组织
-├── simulation_uncertainty_test/  独立单帧 (z, N) 扫描模块 (与主流程正交)
-└── octave_compat/                Octave 后备 shim
+├── solve/                       ★ 解算核心 (可独立打包; 不依赖 simulate/reliability)
+│   ├── config/                       cfg_default(阈值唯一来源) + validate_cfg/validate_pipeline_config
+│   ├── geometry/                     build_feature_spec(靶标几何) + compute_psf_sigma(PSF,偶对称) + compute_feature_window_pix
+│   ├── single_frame/                 单帧质心拟合:
+│   │   ├── fit_feature_center.m            分派入口 (A→concentric, B→crosshair)
+│   │   ├── fit_concentric_center / fit_crosshair_center    legacy 边缘法
+│   │   ├── fit_template_center.m           PSF-aware 模板法 (varpro+QR+LM, 禁 inv)
+│   │   ├── template_center_covariance.m    Schur complement → σ_fit
+│   │   ├── solve_linear_nuisance_qr / template_objective_center_only / template_jacobian_center_analytic|_fd
+│   │   ├── compute_sigma_used / lookup_template_uncertainty_lut
+│   │   ├── render_template_patch / render_ideal_pattern_mask / build_psf_kernel_gaussian / apply_psf_to_template / ncc_initial_center
+│   │   └── (legacy 辅助) extract_radial_edges / extract_1d_edges / extract_R7_edges_relaxed / fit_R7_only / huber_irls / fit_background_plane
+│   ├── per_z/per_zpoint.m             单 z 聚合 (N 帧 → 均值 ± 四类 σ)
+│   ├── telecentricity/               per_feature_round(跨 z WLS) + compute_uncertainty_raw(k=2 预算)
+│   │                                 + global_synth + combine_object_image_verdict + fit_truth_slope_equal_weight
+│   ├── viz/                          uz_vz / residuals / budget / sigma_centroid / pattern_summary
+│   └── utils/ensure_output_dir.m
+├── simulate/                    仿真 (依赖 solve/)
+│   ├── core/                         simulate_feature_patch / render_* / apply_PSF / add_background_and_noise
+│   │                                 / build_stress_params / compute_stage_runout_truth / build_grid_layout
+│   ├── drivers/                      run_pattern_telecentricity / get_default_field_grid
+│   ├── glue/                         attach_truth_snapshot / add_fit_alias_fields / add_algorithm_qc_alias_fields
+│   │                                 / attach_template_shadow_fit   (truth/alias/shadow, 仅仿真验证用)
+│   ├── report/ write_summary_json / write_chinese_report     viz/ save_simulation_with_overlay     octave_compat/imgaussfilt
+├── reliability/                 可信度 (依赖 solve/ + simulate/)
+│   ├── mc/  get_mc_preset / build_mc_jobs / make_mc_record_template / run_single_mc_fit
+│   │        / run_nominal_mc_matrix / validate_nominal_deliverable / run_sigma_model_probe
+│   ├── probes/ probe_*               task5_nominal_mc.m(瘦身驱动: harness→records→validate)
+├── tests/  run_all_tests.m / test_no_inv_usage.m / (sim|fit|integration|e2e|mc 按层组织)
+├── demos/  run_end_to_end_demo.m 等
+├── code_test.m / run_all_tests.m
+└── *.md   README / PROJECT_SPEC / ERROR_LOG / CONTEXT / HANDOFF / HOW_TO_USE / TASK6_SIGMA_MODEL
 ```
 
 ---

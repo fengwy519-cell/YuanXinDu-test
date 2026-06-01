@@ -30,7 +30,7 @@ Task 5 把不确定度校准建立在**与交付物实际链路脱节**的量（
 ## 1. CRIT 级（根本性，会导致结论错误）
 
 ### E1 [CRIT, RETIRED(§6 清理已落地)] nominal MC 验证的不确定度 ≠ 交付物报告的不确定度
-> **已解决**：旁路量机器(`compute_mc_coverage`/`apply_lut_calibration`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`compute_theta_slope_acceptance`/`task5_diagnose`)已删除；nominal 验收改由 `src/mc/validate_nominal_deliverable.m` 跑**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`。下方为历史记录。
+> **已解决**：旁路量机器(`compute_mc_coverage`/`apply_lut_calibration`/`write_template_uncertainty_lut`/`classify_nominal_acceptance`/`compute_theta_slope_acceptance`/`task5_diagnose`)已删除；nominal 验收改由 `reliability/mc/validate_nominal_deliverable.m` 跑**真实** `per_zpoint`→`per_feature_round` per-phase，核 `κ_θ_real=std(θ̂)/mean(交付物 U_kx)≤1`。下方为历史记录。
 **现象/证据**：
 - 交付物的 θ 标准不确定度链路（读 `per_zpoint.m` / `per_feature_round.m`）：
   - per z：`σ_mean_wls = max(σ_repeat, σ_fit)/√N_eff`，其中 `σ_repeat=std(帧)/√N_eff`（Type A 经验帧散布），`σ_fit=RMS(per-frame σ)/√N_eff`；
@@ -197,7 +197,7 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 
 ## 6. 修正框架要点（详见 PROJECT_SPEC §「nominal 验证的正确设计」）
 
-> **✅ 已落地（清理 commit）**：旁路量机器全部退役，nominal 验收由 `src/mc/validate_nominal_deliverable.m`(消费真实 `per_zpoint`→`per_feature_round`) 实现，单测 `test_validate_nominal_deliverable`。下列 1–4 为设计要点（V1 无偏 / V2 κ_θ_real / V3 预算），现已是落地口径。
+> **✅ 已落地（清理 commit）**：旁路量机器全部退役，nominal 验收由 `reliability/mc/validate_nominal_deliverable.m`(消费真实 `per_zpoint`→`per_feature_round`) 实现，单测 `test_validate_nominal_deliverable`。下列 1–4 为设计要点（V1 无偏 / V2 κ_θ_real / V3 预算），现已是落地口径。
 
 1. **nominal MC 跑真实交付物链路**：每个「测量」(一个亚像素位置/视场点 × N_frame 帧/z × N_round) → `per_zpoint`→`per_feature_round` → 得 `(θ̂_m, u(θ)_m)`。**不重实现**斜率/SE。
 2. **三个非冗余判据**：
@@ -244,6 +244,8 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 
 ## 8. 全代码审计完成（本轮 — "细致检查全部代码"）
 
+> **路径说明(2026-06 重组后)**:本节是审计当时(重组前)的快照,所列 `src/fit/`·`src/integration/`·`src/mc/` 等为**旧路径**,且含已删除文件(fit_A2_center / compute_mc_coverage 等)。新结构见 [README](./README.md) / [CONTEXT §10](./CONTEXT.md)。保留本节作审计记录。
+
 > 应"一定要全面深刻检查…我给你充分的时间，要细致检查全部代码"，对仓库**全部计算与分析源码逐文件逐行**核查完毕。下列模块均已读并验证数学/逻辑正确性。
 
 **拟合核 `src/fit/`（25 文件，全部正确）**：核算子 `solve_linear_nuisance_qr`/`template_objective_center_only`/`template_jacobian_center_analytic`/`_fd`/`template_center_covariance` + 主入口 `fit_template_center`（外层仅 (u_c,v_c) varpro，内层 QR 投影 nuisance；内置 LM = Marquardt 阻尼 `H=JtJ+λdiag(JtJ)`、backslash 解、λ/3 收 ÷ λ×5 放，禁 inv）+ 薄壳 `_A`/`_B`/`fit_A2_center` + Tier-2 `fit_R7_only`(scale 固定 dof=N−2、QR 协方差)/`extract_R7_edges_relaxed`(E7 符号、DoG 匹配滤波) + 模板基建 `render_template_patch`/`render_ideal_pattern_mask`(aa=4)/`build_psf_kernel_gaussian`(归一高斯)/`apply_psf_to_template`(conv2)/`ncc_initial_center`(normxcorr2 坐标映射正确) + legacy `fit_concentric_center`/`fit_crosshair_center`/`extract_radial_edges`/`extract_1d_edges`/`huber_irls`/`fit_background_plane` + `compute_sigma_used` + `fit_feature_center`/`lookup_template_uncertainty_lut`。
@@ -254,7 +256,7 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 
 **MC 标定侧 `src/mc/`（11 文件）**：`get_mc_preset`/`build_mc_jobs`(**✓ phase 跨 z 恒定 → 零斜率验收前提成立**)/`make_mc_record_template`/`run_single_mc_fit`(truth=N/2+phase 与 z 无关 → 零 θ 注入)/`run_nominal_mc_matrix`/`compute_mc_coverage`/`compute_mc_coverage_split_by_phase`/`classify_nominal_acceptance`/`apply_lut_calibration_to_records`/`write_template_uncertainty_lut`/`compute_theta_slope_acceptance`。**各函数内部数学自洽**；未决问题在**语义/框架层**(E1/E2/E5/E10)，非函数实现错误。
 
-**配置/驱动/独立模块**：`cfg_default`（物理常量逐一核对：M=−1、p=2.5、NA=0.068、λ=0.625；A1:A2:A3:A4 半径严格 2:1:0.5:0.25 且单调；z 对称含 0；PSF 系数 0.5=均匀盘单轴 σ=R/2；spec 0.20mrad、U_k2 0.05mrad）；`task5_nominal_mc`(σ_model=σ_mc_floor=0 nominal 视角正确)/`task5_diagnose`；`simulation_uncertainty_test`(`compute_statistics` `N_required=⌈(s/crit)²⌉`、`simulate_frame_set`)。
+**配置/驱动/独立模块**：`cfg_default`（物理常量逐一核对：M=−1、p=2.5、NA=0.068、λ=0.625；A1:A2:A3:A4 半径严格 2:1:0.5:0.25 且单调；z 对称含 0；PSF 系数 0.5=均匀盘单轴 σ=R/2；spec 0.20mrad、U_k2 0.05mrad）；`reliability/task5_nominal_mc`(σ_model=σ_mc_floor=0 nominal 视角正确)/`task5_diagnose`；`simulation_uncertainty_test`(`compute_statistics` `N_required=⌈(s/crit)²⌉`、`simulate_frame_set`)。
 
 **守护/探针**：`test_no_inv_usage`(剥注释/字符串后 regexp，正确)、`probe_inverse_crime`(干净 inverse-crime)、`test_theta_slope_acceptance`(T1 因 z-无关 σ 无法暴露 E5，见 E5)。
 
