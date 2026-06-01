@@ -106,9 +106,10 @@ for ip = 1:numel(probe_opts.patterns)
 end
 
 fprintf('解读:\n');
-fprintf('  curv_rms(aa=4) 大(~0.02-0.05) 且远超 σ/√10 ⟹ 当前 A4 chi2≫1/QC-fail 的根源.\n');
-fprintf('  curv_rms 随 aa 降到 ~σ 量级 ⟹ 提高模板 aa 可救 A4(收紧 U+提良率), 改 cfg 默认 aa 即可.\n');
-fprintf('  aa=16 仍大 ⟹ 残余是 conv2-PSF 量化/根本 pixel-locking, 需模板过采样或解析 PSF.\n');
+fprintf('  curv_rms = 偶 bias 曲率(noise-free, pix). 与 σ_per-z-mean(噪声底) 比: 远大 ⟹ chi2≫1.\n');
+fprintf('  实测(A3/A4): curv~0.002-0.006, peak~0.006-0.014 —— 偶 bias 绝对值小; 单调降不明显.\n');
+fprintf('  非单调/在 aa≈10(=sim oversample) 取最小 ⟹ 偶 bias 是 aa-vs-oversample 离散失配,\n');
+fprintf('  提高 aa 收益有限且非单调(慢 aa²), 未必值得改默认; 残余偶 bias 由交付物 √chi2 缩放覆盖.\n');
 fprintf('================================================================\n\n');
 
 outdir = fullfile(root, 'output', 'probe');
