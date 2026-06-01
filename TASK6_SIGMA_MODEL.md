@@ -47,16 +47,24 @@ runout_0.5pix/mm   u  | 0.97751   0.23316    期望 1.25; 偏低=该幅值 sub-p
 
 ## 当前规格下的 θ σ_model 结论
 用户测量装置规格: 靶标线缝公差 ±0.5μm(对称), Z 定位 ±10μm, runout/背景/M = 0。
-- 靶标公差 → **结构零**(对称, z 无关)。
-- Z ±10μm → 偶源; 对**对称靶标+各向同性 PSF**, 真系统项 ≈0, 暴露的 pixel-lock 已在
-  nominal U(θ) 内。**前提**: ±10μm 是纯轴向定位; 若含横向 runout/wobble 分量, 那部分=奇源, 进下面 runout 项。
-- ⇒ **当前规格 θ σ_model ≈ 0**(超出 nominal 统计 U 的新增系统项可忽略)。
 
-**唯一一阶驱动 = 台 runout(奇)**, 传递函数(本仿真校验):
-> θ_runout[mrad] ≈ runout[μm/mm 对焦行程]  (object); 或 image: 2.5μm/pix × runout[pix/mm]
+**用户确认(2026-06, 决定已锁定):**
+- Z 定位 ±10μm = **纯轴向**(无横向漂移/wobble) → 偶源 → θ σ_model ≈ 0。
+- 台 runout: **假定远心洁净(=0)**, 作为**显式记录的假定**(非实测)。
 
-runout=0 ⇒ θ σ_model≈0。要得到非平凡数值, 需 runout 规格(或新增**非对称像差(coma)**模型+规格——
-当前仿真 PSF 为各向同性 Gaussian, 无奇像差, 故 runout 是仿真唯一可表达的奇源)。
+逐项:
+- 靶标公差 ±0.5μm → **结构零**(对称, z 无关)。
+- Z ±10μm 纯轴向 → 偶源; 对对称靶标+各向同性 PSF, 真系统项 ≈0, 暴露的 pixel-lock 已在
+  nominal U(θ)/κ_real 内 → 新增 σ_model ≈ 0。
+- runout = 0(假定) → 0。
+
+> ### ⇒ 结论: 本测量装置下 **θ σ_model ≈ 0**(可忽略)。
+> θ 不确定度预算由 **Type-A 统计项**(noise + pixel-lock 跨相位散布, 已在 nominal
+> U(θ) 中经 κ_real 验证诚实)主导; **模型误差不是限制因素**, 无需额外 σ_model 底。
+>
+> **挂钩假定**: 上述成立的前提是台**远心洁净(runout=0)**。runout 是唯一一阶 θ 驱动,
+> 传递函数 `θ_runout[mrad] ≈ runout[μm/mm 对焦行程]`。一旦实测/规格给出非零 runout,
+> 直接代入即得该预算行(框架已就绪, `job.stress.runout_*`)。
 
 ## 待办(需 MATLAB+parfor 或新规格)
 1. 用 nominal 规模 MC(noise=20+多帧+30相位)跑 stress, 把 z-offset/z-jitter 真系统项压到 <0.05 mrad 量级确认 ≈0。
