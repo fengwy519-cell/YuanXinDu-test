@@ -28,7 +28,7 @@
 MATLAB R2020a+, `cd` 到项目根目录:
 
 ```matlab
-code_test()              % 核心 18 项回归 (< 5 分钟; 全量见 run_all_tests)
+code_test()              % 核心 19 项回归 (< 5 分钟; 全量见 run_all_tests)
 run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 ```
 
@@ -82,7 +82,7 @@ test/
 
 ```matlab
 % 测试
-code_test()              % 核心 18 项回归, < 5 分钟
+code_test()              % 核心 19 项回归, < 5 分钟
 run_all_tests()          % 全量, < 10 分钟
 test_no_inv_usage()      % 静态检查: 禁 inv()
 
