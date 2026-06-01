@@ -357,3 +357,12 @@ out = run_precision_compare('pattern', struct('patterns',{{'A1','A2','A3','B3'}}
 典型: 大特征 (A1/A2) 两者都准; 小特征/大离焦 (A3/B3 @ ±1.5) 常见 **legacy 失败(qc=0)、模板法存活**。
 > 注: A1/A3 大窗口 + 模板法在 ±1.5 较慢, 首跑建议先窄 z (如 ±0.5) 或单 pattern。
 > 若需要"per-(pattern,z) legacy 失败自动回退模板法", 那是一个**新功能**(需统一两估计器的 U 口径), 目前未实现。
+
+### 7.6 过夜表征套件 (一键全跑)
+把上面所有精度/可信度测试一次跑完 (每步 try/catch + 增量落盘 + diary 日志):
+```matlab
+run_characterization_suite();                      % 全套 (~2–5h, 含 4500-fit MC)
+run_characterization_suite(struct('skip_nominal',true));  % 跳过最重的 MC (~省 1h)
+run_characterization_suite(struct('quick',true));         % 快速版 (窄 z, 无 nominal)
+```
+结果在 `output/characterization/<时间戳>/`: `diary.txt`(全日志) · `results.mat`(各步输出, 增量保存) · `summary.txt`(状态/用时汇总)。
