@@ -143,6 +143,7 @@ truth = struct('theta_x_obj_truth_mrad',opts.truth_theta_x_mrad, ...
                'stage_apparent_x_mrad',0,'stage_apparent_y_mrad',0,'test_mode_str','object');
 ropts = struct('N_frame',N_frame,'N_z',numel(z_list),'N_z_min',min(3,numel(z_list)), ...
                'seed_base',opts.seed_base,'viz_level','low','full_pipeline',false,'verbose',false);
+ws = warning('off','wls_qr_fit:large_chi2'); restore_w = onCleanup(@() warning(ws)); %#ok<NASGU>
 res = run_pattern_telecentricity(pattern, field_uv, truth, cfg_run, ropts);
 end
 

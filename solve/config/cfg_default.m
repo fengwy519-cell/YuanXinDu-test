@@ -244,6 +244,7 @@ cfg.lowweight_sigma_multiplier         = 3.0;       % LowWeight 时 σ_wls 放�
 
 % --- Task 7: zero-telecentricity bias sweep QC 阈值 ---
 % truth θ=0 时算法不应伪造斜率; |θ̂_x|,|θ̂_y| 任一超此阈值即 zero-slope QC fail。
-cfg.zero_slope_qc_threshold_mrad       = 0.010;     % 算法伪斜率上限 (mrad), ≪ spec 0.20
+cfg.zero_slope_qc_threshold_mrad       = 0.010;     % (参考) 伪斜率绝对量级提示, ≪ spec 0.20
+cfg.zero_slope_qc_k_sigma              = 2;         % zero-slope QC 主判据: |θ̂|≤k·σ_θ (与零统计一致)
 
 end
