@@ -20,6 +20,8 @@
 | **[HANDOFF.md](./HANDOFF.md)** | 当前进度 + **Task 3-7 路线图 (接手用)** |
 | [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md) | （历史存档）Task 5 复盘弯路；结论已并入 ERROR_LOG，旁路量机器已退役 |
 | **[HOW_TO_USE.md](./HOW_TO_USE.md)** | 操作 demo 手册 (跑端到端 / 改参数 / 看图) |
+| **[results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md)** | **仿真表征结果汇总 (能力总表 / θ-恢复 / 图, 必读)** |
+| **[IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)** | **改进计划 (下一步: 修模板 pixel-locking + 待补实验)** |
 
 ---
 
