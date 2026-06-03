@@ -30,6 +30,8 @@ if ~isfield(opts,'patterns'),       opts.patterns = {'A1','A2','A3','B3'}; end
 if ~isfield(opts,'z_list') || isempty(opts.z_list), opts.z_list = cfg.z_nominal_mm(:)'; end
 if ~isfield(opts,'N_frame'),        opts.N_frame = cfg.N_frame; end
 if ~isfield(opts,'nframe_list'),    opts.nframe_list = [5 10 20 50 100]; end
+if ~isfield(opts,'noise_list'),     opts.noise_list = [5 10 20 40 80]; end
+if ~isfield(opts,'theta_list'),     opts.theta_list = [0 0.05 0.10 0.15 0.20]; end
 if ~isfield(opts,'sigma_noise_DN'), opts.sigma_noise_DN = cfg.sim_default_sigma_noise_DN; end
 if ~isfield(opts,'truth_theta_x_mrad'), opts.truth_theta_x_mrad = 0; end
 if ~isfield(opts,'truth_theta_y_mrad'), opts.truth_theta_y_mrad = 0; end
@@ -123,8 +125,46 @@ case 'nframe'
         fprintf('  → N_required(U_k2<=%.3f) = %s\n', opts.U_target_k2_mrad, num2str(out.N_required));
     end
 
+% ============================================================ 'noise'  (T1.3 噪声扫描)
+case 'noise'
+    Vs = opts.noise_list; rows = repmat(empty_row(), 0, 1);
+    for i=1:numel(Vs)
+        o = opts; o.sigma_noise_DN = Vs(i);
+        res = local_run(opts.pattern, cfg, o, opts.N_frame, opts.z_list);
+        r = metrics_L3(res, cfg, o, opts.pattern); r.sigma_noise_DN = Vs(i);
+        rows(end+1) = r; %#ok<AGROW>
+    end
+    out.rows = rows;
+    if opts.verbose
+        fprintf('\n[精度 vs 噪声]  pattern=%s  N_frame=%d  z=[%s]\n', opts.pattern, opts.N_frame, num2str(opts.z_list));
+        fprintf('  σ_noise(DN)   σ_θx(mrad)   U_k2(mrad)   达标\n');
+        for i=1:numel(rows)
+            r=rows(i); hit=''; if r.qc_pass && r.U_k2_mrad<=opts.U_target_k2_mrad, hit='Y'; end
+            fprintf('  %8d      %8.4f    %8.4f     %s\n', r.sigma_noise_DN, r.sigma_theta_x_mrad, r.U_k2_mrad, hit);
+        end
+    end
+
+% ============================================================ 'theta'  (T2.4 近规格 θ 恢复)
+case 'theta'
+    Vs = opts.theta_list; rows = repmat(empty_row(), 0, 1);
+    for i=1:numel(Vs)
+        o = opts; o.truth_theta_x_mrad = Vs(i);
+        res = local_run(opts.pattern, cfg, o, opts.N_frame, opts.z_list);
+        r = metrics_L3(res, cfg, o, opts.pattern); r.theta_true_mrad = Vs(i);
+        rows(end+1) = r; %#ok<AGROW>
+    end
+    out.rows = rows;
+    if opts.verbose
+        fprintf('\n[θ 恢复]  pattern=%s  N_frame=%d  σ_noise=%dDN  z=[%s]\n', opts.pattern, opts.N_frame, opts.sigma_noise_DN, num2str(opts.z_list));
+        fprintf('  θ_注入   θ̂_x(mrad)   bias(mrad)   σ_θx     U_k2     达标\n');
+        for i=1:numel(rows)
+            r=rows(i); hit=''; if r.qc_pass && r.U_k2_mrad<=opts.U_target_k2_mrad, hit='Y'; end
+            fprintf('  %6.3f   %8.4f    %+8.4f   %.4f   %.4f   %s\n', r.theta_true_mrad, r.theta_x_hat_mrad, r.bias_theta_x_mrad, r.sigma_theta_x_mrad, r.U_k2_mrad, hit);
+        end
+    end
+
 otherwise
-    error('run_precision_scan:bad_mode', "mode must be 'z' | 'pattern' | 'nframe'");
+    error('run_precision_scan:bad_mode', "mode must be 'z' | 'pattern' | 'nframe' | 'noise' | 'theta'");
 end
 end
 
@@ -164,7 +204,7 @@ end
 
 function r = empty_row()
 % 单行模板 (1×1, 全 NaN/false)。累积用 repmat(empty_row(),0,1) 起步。
-r = struct('pattern','', 'N_frame',NaN, ...
+r = struct('pattern','', 'N_frame',NaN, 'sigma_noise_DN',NaN, 'theta_true_mrad',NaN, ...
     'sigma_frame_z0_px',NaN, 'sigma_zmean_z0_px',NaN, ...
     'theta_x_hat_mrad',NaN, 'sigma_theta_x_mrad',NaN, 'sigma_theta_y_mrad',NaN, ...
     'U_k2_mrad',NaN, 'bias_theta_x_mrad',NaN, 'bias_theta_y_mrad',NaN, 'qc_pass',false);
