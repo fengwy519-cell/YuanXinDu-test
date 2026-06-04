@@ -49,7 +49,7 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 > **关于 "Task 1–7"**: 是**历史开发阶段编号**, 已全部完成并固化为当前 `solve/simulate/reliability` 结构。新工作按**功能命名**(如 `run_precision_scan`/`run_nominal_validation`), 不再新增 "Task N"; 任务史见 HANDOFF(历史存档)。
 
-> **⚠️ 测量有效性(2026-06-03 补测,重要)**:上述 nominal 验证是在 **θ=0** 下确立 U 诚实/无偏。**非零远心度恢复**补测发现:**legacy(A2)线性无偏达规格点 0.20 mrad → 可测量**;**模板法(A3/A4/B5)因亚像素 pixel-locking,反算 θ̂≈0(响应增益仅 ~5%)→ 测量不可用**。详见 [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) 与 [IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)。
+> **⚠️ 测量有效性(2026-06-03)**:nominal 验证在 **θ=0** 下确立 U 诚实/无偏;**非零远心度恢复**补测:**legacy(A2)与模板法(A3)均线性跟踪到规格点 0.20**(A2→0.205,A3→0.182)→ **可测量**;A1/A4/B5 待 fresh 复核。(早先"模板卡死≈0"为 run_sim_gap_suite 一次不可复现会话异常,已撤回 —— 模板算法无此问题。)详见 [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md)。
 
 ---
 

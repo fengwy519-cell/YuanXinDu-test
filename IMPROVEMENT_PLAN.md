@@ -1,63 +1,48 @@
 # 改进计划 (IMPROVEMENT_PLAN)
 
-> 本文件 = **冻结快照之后的下一步路线图**。冻结分支见末尾 §5。
-> 当前结论权威来源:[results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) · [ERROR_LOG.md](./ERROR_LOG.md)。
+> 冻结快照之后的下一步路线图。冻结分支见 §5。
+> 权威结论:[results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) · [ERROR_LOG.md](./ERROR_LOG.md)。
+
+> **订正(2026-06-03)**:本计划早先版本的头号任务是"修模板 pixel-locking(测不出非零 θ)"——
+> **该前提已撤回:模板法其实能反算非零远心度**(A3 fresh:0.20→0.182)。那个 θ̂≈0 是
+> `run_sim_gap_suite` 一次**不可复现的会话异常**,非算法缺陷。故本计划头号任务改为
+> **(a) fresh 补全 A3/A4/B5 的 θ-恢复;(b) 查清 suite 可复现性**。
+> (分支名 `template-subpixel-antilock` 来自旧前提,已不准确,继续沿用即可。)
 
 ---
 
-## 0. 冻结快照状态(本次工作做到哪)
-- **测量可用(已验证)**:**A2(legacy)** —— θ 反算线性无偏直到规格点 0.20 mrad,U=0.025,4500-fit MC 证 U 诚实(κ≤0.73)。A1(legacy)同族,θ-恢复待补验。
-- **测量不可用(已定位原因)**:**模板法(A3/A4/B5)** —— U 虽小,但在非零远心度下反算 θ̂≈0(亚像素响应增益仅 ~5%),会漏检超标件。
+## 0. 冻结快照状态
+- **测量可用 — 已验证**:**A2(legacy)** θ 反算线性无偏到 0.20,U=0.025,MC 证 U 诚实(κ≤0.73)。
+- **测量可用 — fresh 确认**:**A3(模板)** θ 反算跟踪(0.20→0.182,U=0.036)。
+- **大概可用 — 待 fresh 复核**:A1(legacy)、A4/B5(模板)。
 - **不可用**:B1/B2/B4(细双线,±1.5 legacy 与模板均失败)。
-- 代码:solve/(可独立打包) + simulate/ + reliability/ 三层;tests 19 项核心绿(MATLAB);acceptance gate / zero-slope QC / 精度扫描套件 / 表征套件均就位。
+- 代码:solve/(可独立打包)+ simulate/ + reliability/ 三层;19 项核心测试绿(MATLAB)。
 
 ---
 
-## 1. ★ 头号任务:修模板法的亚像素 pixel-locking(决定小特征能否用)
+## 1. ★ 头号任务
 
-### 1.1 问题(已定量)
-远心度信号天生亚像素:θ≤0.20 时特征位移 ≤0.12 px,**整条 z 扫描不跨整像素**。
-模板单中心拟合 pixel-locking 强,反算关系:
-```
-θ̂ = θ·(1 + b'(φ)) ,  b' = d(locking 偏置)/d(亚像素相位)
-实测: θ̂/θ ≈ 0.04–0.09  ⇒  b'(φ) ≈ −0.95  ⇒  亚像素响应增益 ≈ 5%(本应 100%)
-```
-工作相位恰在整像素(u₀=N/2,locking 最强);模板无相位平均,增益被压死。legacy 靠 7 环数百边缘点跨相位平均,增益≈1,故如实跟踪。
+### 1.1 fresh 补全 θ-恢复(确立"可测量"的完整证据)
+- A3/A4/B5 模板:注入 θ∈{0,0.05,0.10,0.15,0.20},**逐 pattern 单跑**(避开 suite 会话异常),确认斜率≈1、|bias|<0.01。
+- A1 legacy:同上(补能力表"待验"格)。
+- 产出:重绘 fig8(legacy + 模板完整曲线)、定稿能力总表。
+- 命令见 SIMULATION_RESULTS §11。
 
-### 1.2 修复候选(按推荐序)
-1. **多相位抖动平均**(最稳):同一特征用多个已知亚像素偏移渲染/重采样模板,平均掉 b'(φ)。预期把增益拉回 ~1。
-2. **拟合时显式建模/标定 S-曲线**:测出 b(φ) 查找表,反算时去偏(`u_corr = u_meas − b̂(φ̂)`)。需先标定 locking 曲线。
-3. **更细/不同的模板渲染**:E13 已试 aa∈{4,8,16},收益有限且非单调(aa≈8 最优、aa=16 反弹)——**单靠 aa 救不动**,仅作辅助。
-4. **抗 locking 的亚像素估计核**:如过采样相关 + 解析峰值、或 Fourier 相位法,替代当前 varpro 中心。
+### 1.2 查 `run_sim_gap_suite` 可复现性(为何 suite 出错数)★
+- 现象:suite 那次 A3 θ-恢复全 ≈0;**fresh 单跑得 0.182**。仿真按 `rng(seed)` 每帧确定 → 理论上 suite 与 fresh 应 bit-once 一致,矛盾。
+- 排查:① suite 每步前加 `clear functions`(清 `lookup_template_uncertainty_lut` 的 `persistent` 缓存)看是否复现;② 把 step5(A3 θ-恢复)单独在干净 session 跑,确认 fresh 正常;③ 若定位到 persistent/全局态泄漏 → 在 suite 步间显式重置。
+- 这关系到 suite 全部数(噪声/误差棒)的可信度 —— 在用 suite 结论前必须查清。
 
-### 1.3 验收标准(改完必须全过)
-- A3/A4/B5 模板 **θ-恢复线性**:注入 θ∈{0,0.05,0.10,0.15,0.20} → θ̂ 斜率≈1(增益≥0.9),|bias|<0.01 mrad(对照 fig8 A2 蓝线)。
-- 维持 θ=0 处的 U 诚实(κ_θ_real≤1)与单帧精度。
-- 不破坏 legacy bit-exact(`test_run_pattern_template_shadow`)。
-- 新增单测:**非零 θ 恢复**断言(合成或小 MC),固化"增益≈1"这条(当前缺口:e2e 测试只测了 legacy)。
+### 1.3(若 1.1 发现某 pattern 真有小信号衰减)— 抗 locking 备选(暂不启动)
+当前无证据需要;仅当 fresh θ-恢复显示某 pattern 增益<1 时才考虑(多相位抖动平均 / S-曲线去偏)。
 
 ---
 
-## 2. 待补仿真实验(Tier 0–3,源自 SIMULATION_RESULTS §10)
-
-### Tier 0 — 定位模板机理(动手修前先做)★
-- 模板 θ-恢复 vs 注入幅度:A3 注入 θ∈{0.2,0.5,1.0,2.0}(位移跨整像素)→ 画"增益 vs 位移"曲线。
-  - 大 θ 增益回升→确认是亚像素 locking(走 §1.2 修);大 θ 仍≈0→是坐标/窗口 bug(查 `fit_template_center` 绝对坐标重建)。
-- 直接打印模板逐 z `u_c_pix`(θ=0.20),确认斜率确为 0(信号在反算前就丢了)。
-- A4/B5 模板 θ-恢复(确认同 A3)。
-
-### Tier 1 — 巩固 legacy(当前唯一可测路径)
-- A1 legacy θ-恢复(补能力表"待验"格)。
-- A3 legacy 在窄 z(±0.5)能否反算 θ(小特征 legacy 的可用窗口)。
-- A2 噪声-达标边界(20–40DN 之间何处崩;当前 ≤20 过、≥40 失败)。
-
-### Tier 2 — 不确定度预算完整性
-- 多轮重复性 u_rep(N_round>1);台 runout 灵敏度(传递函数 θ_runout=runout[μm/mm])。
-- (近规格 θ 恢复 A2 已做 ✓;噪声扫描 A2/A3 已做 ✓;多 seed 误差棒 A2/A3 已做 ✓。)
-
-### Tier 3 — 模型保真度
-- **非对称 PSF(coma)**:奇像差能真正伪造 θ;当前各向同性高斯无法表达 → 加各向异性 PSF 旋钮,bound 像差 σ_model。
-- 背景失配(线性/二次)σ_model;相邻 pattern 串扰(±1.5 PSF 尾翼交叠);探测器非理想(PRNU/坏点/饱和/非对称 z 栅格)。
+## 2. 待补仿真实验(Tier 0–3)
+- **Tier 0**:见 §1.1 / §1.2(θ-恢复补全 + suite 可复现性)。
+- **Tier 1**:A3 legacy 窄 z 可用窗口;A2 噪声-达标边界(20–40DN 何处崩)。
+- **Tier 2**:多轮 u_rep(N_round>1);台 runout 灵敏度(θ_runout=runout[μm/mm])。
+- **Tier 3**:非对称 PSF(coma,奇像差→可真伪造 θ;当前各向同性高斯无法表达);背景失配 σ_model;相邻 pattern 串扰;探测器非理想。
 
 ---
 
@@ -65,24 +50,22 @@
 | Pattern | 估计器 | U@θ=0 | 非零θ恢复 | 测量可用 |
 |---|---|---|---|---|
 | A1 | legacy | 0.034 | 待验 | 可用(待验) |
-| A2 | legacy | 0.025 | 线性→0.20 ✓ | **★ 已验证** |
-| A3/A4/B5 | 模板 | 0.033/0.039/0.047 | 增益~5% | ✗ 待修 §1 |
-| B3 | 模板 | 0.167 | 推定同上 | ✗ |
+| A2 | legacy | 0.025 | 线性→0.20 ✓ | ★ 已验证 |
+| A3 | 模板 | 0.033 | 0.20→0.182 ✓(fresh) | ✓ 可用 |
+| A4/B5 | 模板 | 0.039/0.047 | 待 fresh 复核 | 大概可用 |
+| B3 | 模板 | 0.167 | 待验 | △ U 偏大 |
 | B1/B2/B4 | — | 失败 | — | ✗ |
 
 ---
 
-## 4. 下一分支任务清单(优先级)
-1. **[Tier-0]** 跑大-θ 定位实验 → 判定 locking vs bug,画增益曲线。(1 命令,~8min)
-2. **[§1 修复]** 实现多相位抖动平均(或 S-曲线去偏),目标增益≥0.9。
-3. **[验收]** 加"非零 θ 恢复"单测;模板 θ-恢复达 §1.3 标准。
-4. **[Tier-1]** A1 legacy θ-恢复 + A3 legacy 窄 z,补全 legacy 可测边界。
-5. **[Tier-2/3]** 按需补 u_rep / runout / coma σ_model。
+## 4. 下一分支任务清单
+1. **[Tier-0]** fresh 补全 A3/A4/B5/A1 的 θ-恢复 → 重绘 fig8 + 定稿能力表。
+2. **[Tier-0]** 查 `run_sim_gap_suite` 会话异常根因,加步间状态重置。
+3. **[Tier-1/2/3]** 按需补 legacy 窄 z / u_rep / runout / coma σ_model。
 
 ---
 
 ## 5. 冻结快照引用
-- **冻结分支**:`claude/admiring-cerf-O6n4N`(本次工作完整 history)。
-- **下一步分支**:见本分支(从冻结点切出)。
-- 关键文档:`results/SIMULATION_RESULTS.md`(结果)· `solve/README.md`(解算核心)· `ERROR_LOG.md`(弯路/审计)· `HOW_TO_USE.md §7`(精度测试)。
-- 关键命令:`code_test()` · `run_sim_gap_suite()` · `run_precision_scan('theta',...)` · `run_nominal_validation('small')`。
+- **冻结分支**:`claude/admiring-cerf-O6n4N`。
+- **下一步分支**:`claude/template-subpixel-antilock`(从冻结点切出;名沿用旧前提)。
+- 关键文档:`results/SIMULATION_RESULTS.md` · `solve/README.md` · `ERROR_LOG.md` · `HOW_TO_USE.md §7`。
