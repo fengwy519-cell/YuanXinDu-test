@@ -66,7 +66,33 @@
 **增益随位移增大而升向 1** —— 这是 **pixel-locking(亚像素锁定)的判定性指纹**:小亚像素位移被"锁"向整数栅格(质心拟合被拉向整数像素初值 = patch 中心),大位移跨过整像素后才被跟上。
 - 机理坐实:质心拟合被拉向**整数像素初值**(true 200.12→fit 200.07,true 199.88→fit 199.90),离焦越大(目标函数越平)拉得越狠 → 斜率被压平。
 - **NCC 开/关结果逐位一致** → 是拟合内核(亚像素锁定),不是粗定位/坐标 bug;**大 θ 能跟也排除坐标重建 bug**。
-- 上表是隔离单帧(Octave/手写 LM)增益 0.70;**全流水线(MATLAB/lsqnonlin/10 帧)在 0.20 处更狠,压到 ≈0**(§2.1)。两者都 ≪1,结论一致。
+- 上表是隔离单帧(Octave/手写 LM)增益 0.70;**全流水线(MATLAB/lsqnonlin/10 帧)在 0.20 处更狠,压到 ≈0**(§2.1)。
+
+### 2.3 机理判别:H2(优化器没迈步)而非 H1(极小被推离)★★
+把模板优化器的**初值放到真中心**(`init_mode='truth'`),看它留不留得住(稳定增益,N_frame=10):
+
+| solver | init=center | init=truth |
+|---|---|---|
+| 手写 LM | 0.81 | **1.01** |
+| lsqnonlin | 0.14 | **1.00** |
+
+**真中心是可复现的稳定极小**——两个 solver 从真值出发都 gain≈1.00、`Δinit≈0`。所以失效是 **H2(优化器从整数像素初值没迈到亚像素真极小)**,不是 H1(渲染 ripple 把极小推离真值)。佐证:
+- **EXP-A**:lsqnonlin 逐 z 都 `exitflag=4, iter=1` —— 从整数初值迈一步微步就判收敛 → 走不到真极小。
+- **EXP-C**:抗锯齿 `aa` 4→8→10→16 对 center-init 增益**毫无影响**(0.14→0.11)→ 不是渲染 ripple,是优化器没迈步。
+- 手写 LM 阻尼调度激进些,能走到 0.81(仍不足);lsqnonlin 更保守,卡在 0.14。
+
+### 2.4 修复:coarse→fine 初值播种(已实现,隔离已验)★
+既然真极小可复现、只是初值不到位 —— 在 `template_primary` 模式下 **legacy 拟合本就先跑且 gain≈1**,把模板优化器的初值从 patch 整数中心**播种到 legacy 质心**(并跳过 NCC,避免重定位回整数栅格),即 coarse(legacy)→fine(模板 PSF 精修)。`cfg.template_solver='lm'` + `cfg.template_seed_from_legacy=true`(commit `5ae4200`,仅 template 模式生效,legacy bit-exact)。
+
+**隔离验证**(合成 legacy seed=真值+0.03px 噪声,A3,N_frame=5):
+
+| | θ̂ | 增益 |
+|---|---|---|
+| seed_from_legacy=**true**(修复) | 0.1943 | **0.97** |
+| seed_from_legacy=false(回退,LM@center) | 0.1654 | 0.83 |
+
+→ **播种到 legacy 质心把增益从 0.13(旧)拉到 0.97**(bias −0.006 mrad,在 U 预算内)。
+**全链路 MATLAB 复核中**(预期 A3 gain≈1)。**适用范围**:legacy 能出心的 pattern(A1/A2/A3);**A4/B5 legacy 失败 → 无 seed → 仍锁**,待 legacy-无关初值(强度质心粗定位 / LM 多起点)。
 
 ---
 

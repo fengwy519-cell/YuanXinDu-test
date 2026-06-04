@@ -46,11 +46,14 @@ LS 双远心镜筒 **远心度 θ** 的 **仿真 + 反算** 工具集:验证 θ 
    - **没有 suite bug**:suite 当时的 ≈0 是对的。
 4. **教训**:θ=0 处一切正常会掩盖非零 θ 的锁死;**单一异常数(0.182)不能推翻三源一致的结论**;隔离可复现实验 > 复杂 suite 的一次输出。
 
-## 5. 待办(Tier 0,下一步)
-1. **修模板 pixel-locking**(决定模板生死):提高 `template_aa_factor`(4→8/10)/ 非整数初值或多起点 /
-   亚像素 S-曲线去偏;各自重跑增益曲线(注入 θ∈{0.2,0.5,1.0,2.0}),看 0.20 处增益能否回到 ≈1、|bias|<0.01。
-   救不动 → 正式收口为 **legacy-only 测量**。
-2. **A4/B5 模板单独 θ-恢复**(确认同 A3);**A1 legacy θ-恢复**(补"待验"格)。
+## 5. 进展 + 待办(Tier 0)
+- **✓ pixel-locking 已定位 = H2**(优化器没迈到亚像素真极小,非渲染缺陷):初值放真值 → 两 solver 都 gain≈1;
+  lsqnonlin `iter1/exitflag4`;aa 无效。详见 SIMULATION_RESULTS §2.3。
+- **✓ 主修法已实现**(commit `5ae4200`):coarse→fine —— 模板初值播种到 legacy 质心 + 跳 NCC + `template_solver='lm'`。
+  隔离 A3 **0.13→0.97**。**全链路 MATLAB 复核中**(`run_precision_scan('theta','A3',template_primary)` 期望 gain≈1)。
+- **✓ A1 legacy θ-恢复已验**(0.20→0.208,gain≈1)。
+- **待办**:① A3 全链路复核通过 → 能力表 A3 转 ✓ + 重绘 fig7/8。② **A4/B5**(legacy 失败→无 seed→仍锁)需
+  legacy-无关初值(强度质心粗定位 / LM 多起点 / 自迭代)。③ A2 噪声边界(20–40DN)。
 - 复现命令(MATLAB):
   ```matlab
   cfg=cfg_default(); cfg.estimator_mode='template_primary';
