@@ -65,9 +65,29 @@ if ~isfield(fr, 'diagnostics') || ~isstruct(fr.diagnostics)
     fr.diagnostics = struct();
 end
 
+% --- 抗 pixel-locking: coarse→fine 初值播种 (2026-06 诊断 H2 后接入) ---
+% 默认把模板优化器的初值从 patch 中心(整数像素,易锁)换成 legacy 质心(亚像素,gain≈1),
+% 并跳过 NCC(NCC 会把好的亚像素初值重定位回整数栅格)。legacy qc 失败 / 越界时回退旧行为。
+u_init = u_init_pix;
+v_init = v_init_pix;
+t_opts = struct();
+if isfield(cfg, 'template_solver') && ~isempty(cfg.template_solver)
+    t_opts.solver = cfg.template_solver;
+end
+[Ni_v_loc, Ni_u_loc] = size(patch.I_DN);
+seed_from_legacy = isfield(cfg, 'template_seed_from_legacy') && cfg.template_seed_from_legacy ...
+    && isfield(fr, 'qc_pass') && fr.qc_pass ...
+    && isfield(fr, 'u_c_pix') && isfinite(fr.u_c_pix) && fr.u_c_pix >= 1 && fr.u_c_pix <= Ni_u_loc ...
+    && isfield(fr, 'v_c_pix') && isfinite(fr.v_c_pix) && fr.v_c_pix >= 1 && fr.v_c_pix <= Ni_v_loc;
+if seed_from_legacy
+    u_init = fr.u_c_pix;
+    v_init = fr.v_c_pix;
+    t_opts.use_ncc_init = false;   % 已有好的亚像素初值, 不让 NCC 重定位回整数栅格
+end
+
 try
     template_result = fit_template_center(patch.I_DN, feature_spec, ...
-        u_init_pix, v_init_pix, z_mm, cfg);
+        u_init, v_init, z_mm, cfg, t_opts);
 catch ME
     % 不能让 template 异常崩 legacy. 填 success=false stub, 保留 error_id
     % 供后续审计.

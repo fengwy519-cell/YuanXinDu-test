@@ -228,6 +228,17 @@ cfg.report_mode                        = 'simulation';
 cfg.template_primary_patterns          = {};
                                                     % template_primary 模式下用模板结果替代 legacy 的白名单 pattern,
                                                     % 元素必须属于 {'A1'..'A4','B1'..'B5'}; 空 cell = 不替换任何 pattern
+
+% --- 模板优化器 + 抗 pixel-locking 初值 (2026-06 诊断后接入) ---
+% 诊断(SIMULATION_RESULTS §2.2/§2.3)证实:模板 pixel-locking 是 H2(优化器从整数像素
+% 初值没迈到亚像素真极小),非 H1(真极小被渲染 ripple 推离)——真极小可复现,近真值初值
+% 下两种 solver 都 gain≈1。故:
+cfg.template_solver                    = 'lm';      % 模板中心优化器: 'lm'(手写 LM,稳健,
+                                                    %   Octave 兼容,本问题优于 lsqnonlin) | 'lsqnonlin' | 'auto'
+cfg.template_seed_from_legacy          = true;      % true: 模板初值播种到 legacy 质心(coarse→fine,
+                                                    %   并跳过 NCC,避免把好的亚像素初值重定位回整数栅格)。
+                                                    %   legacy qc 失败 / 越界时自动回退到 patch 中心 + NCC(旧行为)。
+                                                    %   仅在 estimator_mode≠legacy 时生效 → legacy 路径 bit-exact 不变。
 cfg.use_pattern_z_acceptance           = false;
                                                     % true  : WLS 之前查 pattern_z_acceptance 表, Reject 不进 WLS
                                                     % false : 全部 zres 直接进 WLS (legacy 行为)
