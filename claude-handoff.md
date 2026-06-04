@@ -24,32 +24,33 @@ LS 双远心镜筒 **远心度 θ** 的 **仿真 + 反算** 工具集:验证 θ 
   `attach_template_shadow_fit` 在 `template_primary` 模式 + 白名单启用)。
 
 ## 3. 当前能力结论(★ 最重要)
-**legacy 与模板法都能反算非零远心度。**
+**只有 legacy(A1/A2)能测非零远心度;模板法(A3/A4/B5)被 pixel-locking 压成 ≈0,不可测。**
 
 | Pattern | 估计器 | U(θ)@θ=0 | 非零 θ 恢复 | 测量可用? |
 |---|---|---|---|---|
-| A1 | legacy | 0.034 | 待 fresh 验 | 可用(待验) |
+| A1 | legacy | 0.034 | 待验(同 A2 族) | 可用(待验) |
 | **A2** | **legacy** | **0.025** | **线性 → 0.20 ✓**(0.20→0.205) | **★ 已验证** |
-| **A3** | **模板** | **0.033** | **0.20→0.182 ✓(fresh)** | **✓ 可用** |
-| A4 | 模板 | 0.039 | 待 fresh 复核 | 大概可用 |
-| B5 | 模板 | 0.047 | 待 fresh 复核 | 大概可用 |
-| B3 | 模板 | 0.167 | 待验 | △ U 偏大 |
+| A3 | 模板 | 0.033 | **0.20→0.008(locking)** | ✗ 低估,不可测 |
+| A4 | 模板 | 0.039 | 推定同 A3 | ✗ 低估(待复核) |
+| B5 | 模板 | 0.047 | 推定同 A3 | ✗ 低估(待复核) |
+| B3 | 模板 | 0.167 | 推定同 A3 | ✗(且 U 大) |
 | B1/B2/B4 | — | 失败 | — | ✗ 不可用 |
 
-## 4. ★ 一处重大已撤回错误(防止重蹈)
-先前我从 `run_sim_gap_suite` step5 的「A3 θ̂≈0」**误判模板法测不出非零 θ(pixel-locking)**,
-据此改了 fig8 + README + IMPROVEMENT_PLAN。**该结论错误,已全部撤回**:
-- fresh 直接复跑(`run_pattern_telecentricity` 与 `run_precision_scan('theta')` 各一次)
-  **都得 θ̂=0.182**;逐 z 质心斜率手算 −0.077 ≈ 预期 −0.08(M=−1)→ 自洽。
-- 那个 ≈0 是 `run_sim_gap_suite` **一次不可复现的会话异常**,非算法缺陷。
-- 教训:**单一异常数不能下结论,必须 fresh 复核**。
+## 4. ★ 两次翻车的完整经过(防止重蹈)
+1. **6-03 早**:从 θ-恢复扫描得"模板测不出非零 θ(pixel-locking,0.20→0.008)"——**正确**。
+2. **6-03 中**:误以为(1)是 `run_sim_gap_suite` 不可复现异常,**撤回**改成"模板可测 0.182"——
+   **错**。那个 0.182 从未在确认的 `template_primary` 下复现(极可能是 legacy/配置回退)。
+3. **6-04(本次)**:**撤销(2)的撤回,恢复(1)**。坐实证据:
+   - 用户独立 fresh 跑 `run_precision_scan('theta')` 两次(白名单 `{A3}` 与 `{A2,A3,B5}`)→ 逐行一致 **0.20→0.0078**,与(1)吻合。
+   - 我隔离复核(Octave,`fit_template_center('solver','lm')` 直扫亚像素真中心):质心被拉向**整数像素初值**,增益随位移升向 1(**0.12px→0.70,0.30→0.85,0.60→0.85,1.2px→0.93**)→ **pixel-locking 判定性指纹**;NCC 开/关逐位一致 → 是拟合内核,不是坐标 bug;大 θ 能跟 → 排除坐标 bug。
+   - **没有 suite bug**:suite 当时的 ≈0 是对的。
+4. **教训**:θ=0 处一切正常会掩盖非零 θ 的锁死;**单一异常数(0.182)不能推翻三源一致的结论**;隔离可复现实验 > 复杂 suite 的一次输出。
 
 ## 5. 待办(Tier 0,下一步)
-1. **fresh 补全 θ-恢复**:A3/A4/B5(模板)、A1(legacy),注入 θ∈{0,0.05,0.10,0.15,0.20},
-   **逐 pattern 单跑**(避开 suite 异常),确认斜率≈1、|bias|<0.01 → 重绘 fig8 + 定稿能力表。
-2. **查 `run_sim_gap_suite` 可复现性**:为何 step5 出 ≈0 而 fresh 正常(逐帧 `rng(seed)`
-   确定性 → 理论应一致)。排查 persistent/全局态泄漏(`lookup_template_uncertainty_lut`),
-   suite 步间加 `clear functions` / 显式重置后复跑定位。
+1. **修模板 pixel-locking**(决定模板生死):提高 `template_aa_factor`(4→8/10)/ 非整数初值或多起点 /
+   亚像素 S-曲线去偏;各自重跑增益曲线(注入 θ∈{0.2,0.5,1.0,2.0}),看 0.20 处增益能否回到 ≈1、|bias|<0.01。
+   救不动 → 正式收口为 **legacy-only 测量**。
+2. **A4/B5 模板单独 θ-恢复**(确认同 A3);**A1 legacy θ-恢复**(补"待验"格)。
 - 复现命令(MATLAB):
   ```matlab
   cfg=cfg_default(); cfg.estimator_mode='template_primary';
@@ -63,10 +64,13 @@ LS 双远心镜筒 **远心度 θ** 的 **仿真 + 反算** 工具集:验证 θ 
   多轮 u_rep;台 runout;coma σ_model。
 
 ## 6. 环境约束(必读)
-- **Octave(云容器)缺** `optimoptions`/`datetime`/`contains`/`normxcorr2`/`jsonencode`/
-  `table`/`fspecial` → **完整流水线(legacy fit)无法在 Octave 跑,仅 MATLAB**。
-  (刚验证:Octave 下 `run_precision_scan('theta',...A2 legacy)` 报 `optimoptions undefined`,
-  来自 `fit_R7_only:95`,属已知环境限制,非 bug。)
+- **legacy 路径仅 MATLAB**:Octave 无 `optimoptions`(任何已装包都没有)→ `fit_R7_only:95` 崩
+  → `run_precision_scan('theta',...A2 legacy)` / 完整 legacy 流水线**无法在 Octave 跑**(非 bug)。
+- **★ 模板路径可在 Octave 跑(本次新发现,供机理诊断)**:`pkg load image` 提供 `fspecial`(apply_PSF 的
+  imgaussfilt shim 需要)与 `normxcorr2`(NCC),再给 `fit_template_center` 传 `opts.solver='lm'`
+  (手写 LM,走 backslash,绕开 lsqnonlin/optimoptions)→ `simulate_feature_patch` + `fit_template_center`
+  全程可跑。**本次 pixel-locking 机理实验就是这么做的**(直扫亚像素真中心打印 u_fit vs u_true)。
+  注:Octave 用 LM 在 0.20 处增益 0.70,MATLAB 用 lsqnonlin 压到 ≈0 —— 都 ≪1,结论一致。
 - 仿真噪声 **每帧确定性**:`simulate/core/add_background_and_noise.m:53` 做 `rng(params.seed)`。
 - `code_test()`:MATLAB 18/18 绿;Octave 7/17 失败全为环境缺函数 + 1 个 rng 实现差异,非 bug。
 
@@ -88,7 +92,9 @@ LS 双远心镜筒 **远心度 θ** 的 **仿真 + 反算** 工具集:验证 θ 
 
 ## 9. 关键文件索引
 - `reliability/run_precision_scan.m` — modes `z|pattern|nframe|noise|theta`,输出三级精度
-  (σ_frame px / σ_zmean px / σ_θ,U,bias mrad)。已验证(A3 θ=0.20→0.182)。
+  (σ_frame px / σ_zmean px / σ_θ,U,bias mrad)。`theta` mode 正确(A2 legacy 0.20→0.205;A3 模板 0.20→0.008 锁死)。
+- `reliability/probes/probe_template_pixel_locking.m` — 隔离 pixel-locking 探针(Octave 可跑,solver='lm'),
+  扫注入 θ→增益曲线;IMPROVEMENT_PLAN §1.1 抗 locking 验证用。
 - `reliability/precision_metrics_from_zres.m` — L1/L2 精度纯helper(单测过)。
 - `reliability/run_precision_compare.m` / `run_precision_repeat.m` — legacy vs 模板 / 多seed。
 - `reliability/run_sim_gap_suite.m` — 一键 gap 实验(⓪B2/B4 ①噪声 ②θ-恢复 ③误差棒);**有未解会话异常**。

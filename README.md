@@ -21,7 +21,7 @@
 | [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md) | （历史存档）Task 5 复盘弯路；结论已并入 ERROR_LOG，旁路量机器已退役 |
 | **[HOW_TO_USE.md](./HOW_TO_USE.md)** | 操作 demo 手册 (跑端到端 / 改参数 / 看图) |
 | **[results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md)** | **仿真表征结果汇总 (能力总表 / θ-恢复 / 图, 必读)** |
-| **[IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)** | **改进计划 (下一步: fresh 补全 θ-恢复 + 查 suite 可复现性)** |
+| **[IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)** | **改进计划 (下一步: 修模板 pixel-locking / 巩固 legacy 为唯一可测路径)** |
 
 ---
 
@@ -49,7 +49,8 @@ run_end_to_end_demo()    % 注入 θ_x=0.10 mrad, 跑 A2 全流程, ~ 2 分钟
 
 > **关于 "Task 1–7"**: 是**历史开发阶段编号**, 已全部完成并固化为当前 `solve/simulate/reliability` 结构。新工作按**功能命名**(如 `run_precision_scan`/`run_nominal_validation`), 不再新增 "Task N"; 任务史见 HANDOFF(历史存档)。
 
-> **⚠️ 测量有效性(2026-06-03)**:nominal 验证在 **θ=0** 下确立 U 诚实/无偏;**非零远心度恢复**补测:**legacy(A2)与模板法(A3)均线性跟踪到规格点 0.20**(A2→0.205,A3→0.182)→ **可测量**;A1/A4/B5 待 fresh 复核。(早先"模板卡死≈0"为 run_sim_gap_suite 一次不可复现会话异常,已撤回 —— 模板算法无此问题。)详见 [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md)。
+> **⚠️ 测量有效性(2026-06-04,订正)**:nominal 验证只在 **θ=0** 下确立 U 诚实/无偏;**非零远心度恢复**的结论是 —— **只有 legacy(A1/A2)能测**:A2 注入 0.20→反算 0.205,线性无偏。**模板法(A3/A4/B5)被 pixel-locking 压成 ≈0**(注入 0.20→反算 0.008,bias≈−θ)→ 系统性低估,**不可用于测量(漏检风险)**。机理坐实:增益随位移升向 1(0.12px→0.70,1.2px→0.93),小亚像素位移被锁向整数栅格。
+> (注:6-03 中途曾把此结论误当成 suite 异常而**撤回**,改写成"模板可测 0.182";该 0.182 从未复现,**那次撤回本身是错的,现已恢复正确结论**。详见 [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) 的"订正历史"。)
 
 ---
 
