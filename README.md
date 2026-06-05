@@ -16,6 +16,7 @@
 | **[PROJECT_SPEC.md](./PROJECT_SPEC.md)** | **项目说明: 背景/目的/算法/不确定度链路/nominal 验证正确设计/实测如何测 (计量严谨口径, 必读)** |
 | **[ERROR_LOG.md](./ERROR_LOG.md)** | **审计/错误日志: 框架与统计缺陷、弯路、根因、修正方向** |
 | **[ARCHITECTURE_AND_DEV.md](./ARCHITECTURE_AND_DEV.md)** | **代码结构 / 数据结构契约 / 开发硬规则 / 步骤 / 审计后重构方向** |
+| **[ARCHITECTURE_FLOW.md](./ARCHITECTURE_FLOW.md)** | **★ 工作流可视化: 算法框架 + 解算/仿真/可信度流程图 (Mermaid, GitHub 渲染)** |
 | **[CONTEXT.md](./CONTEXT.md)** | 项目背景, 硬件, 算法路径, **架构原则 (历史)** |
 | **[HANDOFF.md](./HANDOFF.md)** | 当前进度 + **Task 3-7 路线图 (接手用)** |
 | [TASK5_DIAGNOSIS_AND_PLAN.md](./TASK5_DIAGNOSIS_AND_PLAN.md) | （历史存档）Task 5 复盘弯路；结论已并入 ERROR_LOG，旁路量机器已退役 |
