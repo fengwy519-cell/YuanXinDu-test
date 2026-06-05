@@ -13,6 +13,7 @@
 
 | 文档 | 用途 |
 |---|---|
+| **[SUMMARY_REPORT.md](./SUMMARY_REPORT.md)** | **★ 汇总报告(图文并茂,打包收口):摘要/架构/核心结果/pixel-locking 破案与修复/仿真→实测 桥(首读)** |
 | **[PROJECT_SPEC.md](./PROJECT_SPEC.md)** | **项目说明: 背景/目的/算法/不确定度链路/nominal 验证正确设计/实测如何测 (计量严谨口径, 必读)** |
 | **[ERROR_LOG.md](./ERROR_LOG.md)** | **审计/错误日志: 框架与统计缺陷、弯路、根因、修正方向** |
 | **[ARCHITECTURE_AND_DEV.md](./ARCHITECTURE_AND_DEV.md)** | **代码结构 / 数据结构契约 / 开发硬规则 / 步骤 / 审计后重构方向** |
