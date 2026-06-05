@@ -490,6 +490,7 @@ sse = sum(r .^ 2);
 
 exitflag = 0;
 n_iter = 0;
+ever_accepted = false;   % 是否至少接受过一步 (区分"收敛于极小后 stall" vs "从初值就迈不动")
 
 h_fd = 1e-3;   % FD 步长 (pix)
 
@@ -534,6 +535,7 @@ for it = 1:max_iter
             sse = sse_try;
             lambda = max(lambda / 3, 1e-10);
             accepted = true;
+            ever_accepted = true;
             break;
         else
             lambda = lambda * 5;
@@ -544,8 +546,15 @@ for it = 1:max_iter
     end
 
     if ~accepted
-        exitflag = -1;
-        if verbose, fprintf('  LM stalled: λ=%.2e\n', lambda); end
+        % 无法再降: 若此前已接受过步 → 已收敛于(局部)极小, 视为成功(exitflag=1);
+        % 若从初值一步都迈不动 → 真失败(exitflag=-1)。下游 σ/low-obs gate 仍把
+        % 病态拟合拦掉, 故"stall 于好极小"应判成功, 否则会被误丢、回退 legacy。
+        if ever_accepted
+            exitflag = 1;
+        else
+            exitflag = -1;
+        end
+        if verbose, fprintf('  LM stalled (ever_accepted=%d): λ=%.2e\n', ever_accepted, lambda); end
         return;
     end
 
