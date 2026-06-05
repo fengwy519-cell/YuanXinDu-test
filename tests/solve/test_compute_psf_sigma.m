@@ -98,14 +98,15 @@ function test_compute_psf_sigma(test_output_dir_base)
     csv_path = fullfile(output_dir, 'psf_sigma_vs_z.csv');
     fid = fopen(csv_path, 'w');
     if fid == -1
-        % fopen 失败 (输出目录不可写 / 权限 / 磁盘) → 给清晰报错而非后续 fprintf
-        % 抛 "文件标识符无效"。这是环境/文件系统问题, 与 PSF 数值无关。
-        error('test_compute_psf_sigma:fopen_fail', ...
-              'cannot open %s for write (输出目录不可写? 检查权限/磁盘/cwd)', csv_path);
+        % CSV 仅为诊断产物, 非本测核心(PSF 数值断言已全过)。输出不可写 / 文件被占用
+        % (如 Windows 下被 Excel 锁)时只 warn 跳过, 不让测试失败。
+        warning('test_compute_psf_sigma:csv_skip', ...
+                'skip CSV artifact: cannot open %s (输出不可写/被占用)', csv_path);
+    else
+        fprintf(fid, 'z_mm,sigma_psf_pix\n');
+        fprintf(fid, '%.2f,%.6f\n', [z_table_mm; sigma_table_pix]);
+        fclose(fid);
     end
-    fprintf(fid, 'z_mm,sigma_psf_pix\n');
-    fprintf(fid, '%.2f,%.6f\n', [z_table_mm; sigma_table_pix]);
-    fclose(fid);
 
     fprintf('All compute_psf_sigma tests passed. Artifacts in %s\n', output_dir);
 end

@@ -6,6 +6,22 @@
 
 ---
 
+## 图速览(PNG 版,便携 / 贴汇报)
+
+**算法框架**
+![算法框架](results/figs/arch_algo.png)
+
+**三层架构**
+![三层架构](results/figs/arch_layers.png)
+
+**端到端工作流**
+![端到端工作流](results/figs/arch_workflow.png)
+
+> PNG 由 `python3 reliability/viz/arch_figs.py` 生成(中文标注,与 report_figs 同字体栈)。
+> 下方 **Mermaid** 为可编辑源版(GitHub / Claude Code web 自动渲染),内容与 PNG 一致但更细。
+
+---
+
 ## 0. 算法框架 — 远心度测量原理(一句话）
 
 远心镜筒若不完美,主光线带倾角 **θ**;**离焦 z 时像点质心随之线性横移**。扫 z、逐 z 测质心、拟合斜率,即得 θ。
