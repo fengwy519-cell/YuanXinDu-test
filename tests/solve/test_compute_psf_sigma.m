@@ -97,6 +97,12 @@ function test_compute_psf_sigma(test_output_dir_base)
     end
     csv_path = fullfile(output_dir, 'psf_sigma_vs_z.csv');
     fid = fopen(csv_path, 'w');
+    if fid == -1
+        % fopen 失败 (输出目录不可写 / 权限 / 磁盘) → 给清晰报错而非后续 fprintf
+        % 抛 "文件标识符无效"。这是环境/文件系统问题, 与 PSF 数值无关。
+        error('test_compute_psf_sigma:fopen_fail', ...
+              'cannot open %s for write (输出目录不可写? 检查权限/磁盘/cwd)', csv_path);
+    end
     fprintf(fid, 'z_mm,sigma_psf_pix\n');
     fprintf(fid, '%.2f,%.6f\n', [z_table_mm; sigma_table_pix]);
     fclose(fid);

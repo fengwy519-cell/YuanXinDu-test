@@ -49,8 +49,18 @@ end
 
 % R \ (Q'*b) 用 backslash, MATLAB 检测 R 为上三角后走 back-substitution.
 % 禁 inv() — 这里完全没有 inv 调用.
+% 秩亏(大|z|模糊 → 模板列与 ramp 近共线)时 R 近奇异, backslash 会刷
+% "矩阵在工作精度内为奇异" 警告 —— 数值由上层处理(LM 拒步 / 协方差 low_obs
+% gate 排除),且 rcond_R/rank_R 仍如实给上层诊断;故**就地静默该警告**避免
+% 优化器多次迭代时刷屏(尤其手写 LM 的 FD Jacobian 反复求值)。
 rhs = Q' * b;
+prev_warn = warning();
+warning('off', 'MATLAB:nearlySingularMatrix');
+warning('off', 'MATLAB:singularMatrix');
+warning('off', 'Octave:nearly-singular-matrix');
+warning('off', 'Octave:singular-matrix');
 alpha = R \ rhs;
+warning(prev_warn);
 
 % Residual
 resid = A * alpha - b;
