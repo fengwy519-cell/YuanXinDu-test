@@ -104,6 +104,8 @@
 
 > **结论(保守)**:候选修复**隔离验证有效、全链路待复核**;在新的、多 seed、可复现、归档的全链路 θ-恢复闭环之前,**A3 不得写作"已修复可测/已达标",当前不放行**。**适用范围**:仅 legacy 能出心的 pattern;**A4/B5 legacy 失败→无 seed→仍锁**,待 legacy-无关初值。
 
+> **复核闭环工具**:`reliability/run_template_fix_review.m`(MATLAB)——多 seed × 多 θ 全链路 + legacy/原始对照 + 种子移动量诊断,按 J1 准确度 / J2 稳定 / J3 归因 输出 PASS/FAIL。**PASS 后请把其输出表 + 命令 + 时间戳补到此处,A3 方可改写为放行口径。** 机理详解见 [docs/pixel_locking_fix.md](../docs/pixel_locking_fix.md)。
+
 ---
 
 ## 3. 噪声鲁棒性

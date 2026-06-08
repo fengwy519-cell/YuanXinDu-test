@@ -29,8 +29,9 @@
 整数像素初值没迈到亚像素真极小(lsqnonlin `iter1/exitflag4`;LM 仅 0.81)。**抗锯齿 aa 无效**(排除 H1)。
 - **候选修复已实现(commit `5ae4200`)**:coarse→fine —— 模板初值播种到 **legacy 质心** + 跳过 NCC + `template_solver='lm'`。
   隔离验证 A3 **0.13→0.97**(方向对);但**全链路仅一次单 seed(0.20→0.182,gain≈0.85,偏小 10–15%),不构成达标依据**。
-- **★ 头号待办 = A3 全链路复核闭环**:多 seed `run_precision_repeat`/`run_precision_scan('theta')`,
-  确认能否**稳定、接近真值**(0.20 处 gain≈1、|bias|<0.01);**闭环前 A3 不放行,当前可放行路径仍仅 legacy A1/A2**。
+- **★ 头号待办 = A3 全链路复核闭环**:跑 **`reliability/run_template_fix_review.m`**(MATLAB,多 seed × 多 θ 全链路 +
+  legacy/原始对照 + 种子移动量诊断 + PASS/FAIL 放行判据),确认能否**稳定、接近真值**(0.20 处 gain≈1、|bias|<0.01、跨 seed std<0.02);
+  **PASS 且归档前 A3 不放行,当前可放行路径仍仅 legacy A1/A2**。机理见 [docs/pixel_locking_fix.md](./docs/pixel_locking_fix.md)。
 - **待办 A4/B5**(legacy 失败 → 无 seed → 仍锁):需 **legacy-无关的亚像素初值** ——
   (a) 强度质心/重心粗定位做 seed;(b) LM 多起点 {0,±0.25,±0.5}px 取最优;(c) 自迭代 continuation。
   各自用 `probe_template_pixel_locking` 重跑增益曲线验收(0.20 处 gain≈1、|bias|<0.01)。

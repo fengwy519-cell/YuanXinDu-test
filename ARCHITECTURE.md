@@ -127,7 +127,7 @@ flowchart TB
 
 外层只对中心 (u_c, v_c) 做非线性优化,线性 nuisance `[b0,bu,bv,a]` 在内层 QR 投影(variable
 projection,禁 `inv()`)。**2026-06 候选修复(已接入代码,全链路待复核)**:初值从 patch 整数中心改播种到
-**legacy 质心**(coarse→fine),针对亚像素 pixel-locking;隔离验证有效,但**全链路 θ-恢复未闭环,A3 暂不放行**(详见 SIMULATION_RESULTS §2.3/2.4)。
+**legacy 质心**(coarse→fine),针对亚像素 pixel-locking;隔离验证有效,但**全链路 θ-恢复未闭环,A3 暂不放行**(机理详解见 [docs/pixel_locking_fix.md](./docs/pixel_locking_fix.md);复核用 `reliability/run_template_fix_review.m`;另见 SIMULATION_RESULTS §2.3/2.4)。
 
 ```mermaid
 flowchart TB
