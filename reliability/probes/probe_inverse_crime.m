@@ -5,7 +5,7 @@ function out = probe_inverse_crime(probe_opts)
 %   probe_inverse_crime();
 %   out = probe_inverse_crime(struct('patterns', {{'A4','A3'}}, 'noise_DN', 0));
 %
-% 背景 (见 TASK5_DIAGNOSIS_AND_PLAN.md §2.1 / §6 探针1):
+% 背景 (见 docs/archive/TASK5_DIAGNOSIS_AND_PLAN.md §2.1 / §6 探针1):
 %   诊断显示 A3/A4 在 phase=0.25/0.75 处有随 |z| 增大的系统偏置
 %   (A4 ph=0.25: z=0→+0.013, z=±0.5→+0.05, z=±1.5→+0.135 pix), phase=0.50 干净.
 %   两种机制候选:

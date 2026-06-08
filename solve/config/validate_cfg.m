@@ -16,7 +16,7 @@ function [ok, msg] = validate_cfg(cfg)
 %   error 由调用方 try/catch 捕获时也能返回结构化错误.
 %
 % 检查项:
-%   (1) 字段存在性: cfg_default.m 中定义的每个字段都必须存在 (背景见 CONTEXT.md §9)
+%   (1) 字段存在性: cfg_default.m 中定义的每个字段都必须存在 (背景见 docs/archive/CONTEXT.md §9)
 %   (2) 类型与取值范围合理性
 %   (3) 枚举类字符串字段必须在允许集合内
 

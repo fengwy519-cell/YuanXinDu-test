@@ -1,8 +1,9 @@
-# 架构与工作流可视化 (ARCHITECTURE_FLOW)
+# 架构 · 工作流 · 开发 (ARCHITECTURE)
 
-> 远心度测量工具集的 **算法框架** + **解算 / 仿真 / 可信度** 三层工作流程。
-> 下方 Mermaid 图在 GitHub 与 Claude Code web/app 中自动渲染(终端里显示为代码)。
-> 权威细节见 [solve/README.md](./solve/README.md) · [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md)。
+> 远心度测量工具集的 **算法框架 + 三层工作流(图解)+ 开发参考(数据契约/硬规则/流程)**。
+> 上半部(图速览 + §0–§6)Mermaid/PNG 图在 GitHub 与 Claude Code web/app 自动渲染;
+> 下半部(§7–§12)是开发参考。配套 [PROJECT_SPEC.md](./PROJECT_SPEC.md)(是什么/为什么/计量框架)、
+> [ERROR_LOG.md](./ERROR_LOG.md)(审计/弯路)。历史设计/路线图见 [docs/archive/](./docs/archive/)。
 
 ---
 
@@ -194,5 +195,73 @@ flowchart LR
     style VERD fill:#d4edda
 ```
 
-> **当前能力**(2026-06):legacy A1/A2 已验证可测(gain≈1);模板 A3 经 coarse→fine 修复
-> (隔离 0.13→0.97,全链路 MATLAB 复核中);A4/B5 待 legacy-无关初值;B1/B2/B4 失败。
+> **当前能力**(2026-06):legacy A1/A2 已验证可测(gain≈1);模板 A3 经 coarse→fine 修复,
+> 全链路从锁死 ≈0 恢复到 **gain≈0.85**(残 ~10% 尺度偏);A4/B5 待 legacy-无关初值;B1/B2/B4 失败。
+
+> **两个语义分离(务必牢记)**:① 仿真 **algorithm-QC**(有 truth/error/coverage)vs 实测
+> **measurement-verdict**(无 truth),由 `cfg.report_mode` 切;② per-measurement **随机不确定度**
+> (Type-A,进 u(θ))vs 跨单元 **系统性**(Type-B,σ_model,单列预算)。
+
+---
+
+# 开发参考(Developer Reference)
+
+> 以下为代码组织 / 数据契约 / 硬规则 / 开发流程(原 ARCHITECTURE_AND_DEV)。代码注释中的
+> "见 ARCHITECTURE §9" 等指本节硬规则。
+
+## 7. 关键数据结构契约(字段集必须一致,见硬规则 §9.5)
+
+| struct | 来源 | 关键字段 | 一致性保证 |
+|---|---|---|---|
+| `frame_result` | 单帧 fit + alias 三件套 | `u_c_pix/v_c_pix`, `sigma_center_u/v_pix`, `qc_pass`, `has_truth`, `u_true_pix`, `err_*`, `algorithm_qc_*` | `add_fit_alias_fields` / `add_algorithm_qc_alias_fields` / `attach_truth_snapshot` |
+| `zres` (per z) | `per_zpoint` | `u_mean_pix`, **四类 σ**:`σ_*_mean_{repeat,fit,gate,wls}_pix`, `N_eff_*`, `has_truth`, `err_*_mean`, `qc_pass` | `fill_zres_defaults` 填齐所有 fail 路径 |
+| `fres` (per pattern×round) | `per_feature_round` | `k_x/y`, `u_kx/u_ky`(**斜率不确定度**), `chi2_red_*`, `theta_*_raw_mrad`, `U_theta_*_{centroid,wls,model,total_k2}_mrad`, `has_truth`, `theta_*_truth` | `fill_fres_defaults` |
+| `record` (MC) | `make_mc_record_template` / `run_single_mc_fit` | `pattern,z_mm,ray_idx,z_idx,frame_idx,seed`, `u_fit/v_fit`, `e_u/v`, `sigma_fit_*`, `sigma_used_*`, `kappa_*`, `success` | 32+字段固定 schema,error 路径也填齐 |
+| `verdict`/`per_pattern` (nominal) | `validate_nominal_deliverable` | per-(pattern,axis) `std_theta_mrad/mean_U_mrad/bias_mrad/mean_chi2_red/kappa_real` | 真实链路 κ_θ_real |
+
+> **alias-only**:新增字段只加派生别名,不重命名/删旧字段(`u_c_pix`↔`u_fit_pix`,`sigma_center`↔`sigma_used`)。
+> **isfield 兜底**:手工构造的 struct 可能缺新字段,一律 `if isfield(s,'has_truth') && s.has_truth`。
+
+## 8. 核心模块清单(按层)
+
+- **simulation**:`simulate_feature_patch`(入口)· `render_feature_canvas`/`render_concentric_circles`/`render_crosshair` · `compute_psf_sigma`(PSF 物理,偶对称)· `apply_PSF` · `add_background_and_noise` · `build_feature_spec`。
+- **fit**:legacy `fit_feature_center`/`fit_concentric_center`/`fit_crosshair_center`/`extract_radial_edges`;template `fit_template_center`(主)/`_A`/`_B` · `solve_linear_nuisance_qr`(varpro)· `template_objective_center_only` · `template_jacobian_center_analytic`/`_fd` · `template_center_covariance`(Schur)· `compute_sigma_used` · `render_template_patch`/`ncc_initial_center`。
+- **integration**:`run_pattern_telecentricity`(单pattern驱动)· `per_zpoint` · `per_feature_round`(WLS)· `fit_truth_slope_equal_weight` · `compute_uncertainty_raw`(预算)· `global_synth` · `combine_object_image_verdict` · `attach_template_shadow_fit`(shadow/primary + 抗 locking 播种)· `validate_cfg`/`validate_pipeline_config` · `write_summary_json`/`write_chinese_report`。
+- **reliability**:`run_nominal_validation`(harness→records→validate)· `build_mc_jobs`/`run_single_mc_fit`/`run_nominal_mc_matrix` · `validate_nominal_deliverable`(真实链路 κ_θ_real≤1)· `run_precision_scan`/`compare`/`repeat` · `probe_template_pixel_locking` 等探针 · `run_sigma_model_probe`。
+
+## 9. 开发硬规则(违反即错,部分有静态守护)
+
+1. 变量名带单位后缀 `_pix/_um/_mm/_mrad/_DN`。
+2. 阈值全走 `cfg`,函数体**禁魔法数**。
+3. **禁 `inv()`**(用 `\`/QR/Cholesky)—— `test_no_inv_usage` 扫全项目守护。
+4. `cfg.estimator_mode='legacy'` 默认行为 **bit-exact 不变**(`test_run_pattern_template_shadow` 守护)。
+5. 新增字段 **alias-only**;struct array **字段集一致**(成功/失败/兜底同字段,`fill_*_defaults` 填齐)。
+6. `isfield` 兜底缺字段;显式 `rng(seed)`;12-bit uint16 ∈[0,4095];1-based 坐标。
+7. **纯 MATLAB**:不用 Statistics/Signal Toolbox(自实现 / `octave_compat/`);不引 MATLAB/Octave 专有警告 id(用 `warning('off','all')` 便携式)。
+8. WLS 顺序:NaN删 → σ floor → w_sqrt → QR → rcond → beta → external scatter scaling。
+9. 测试用 `assert`,不许"目视检查";demo/test 首参 `output_dir_base` + `ensure_output_dir`。
+
+## 10. 开发工作流与步骤
+
+1. **读** PROJECT_SPEC(懂交付物链路与计量框架)+ ERROR_LOG(别重蹈)+ 相关源码头注释。
+2. **测试先行**:为新逻辑写**合成数据单测**(已知输入→已知输出,`assert`,秒级,不依赖真实 fit)。
+3. **改代码**:守 §9 硬规则;legacy 路径 bit-exact;新字段 alias-only + `fill_*_defaults` 同步。
+4. **自测**:Octave 跑 `code_test()` 相关子集 + `test_no_inv_usage()`。重负载(MC small/full)交 MATLAB+parfor。
+5. **提交**:清晰 commit message;推到指定开发分支;**不**自动建 PR。
+6. **更新文档**:SUMMARY_REPORT / IMPROVEMENT_PLAN / 本文相应处。
+
+**分工现实**(本环境 Octave 单线程 512窗 ~30–80s/fit):Octave 做合成单测/smoke/逻辑自检;MATLAB+parfor 做 small/full MC(数千次真实 fit)与重负载探针。**注:legacy fit 依赖 `optimoptions`,Octave 跑不了;模板路径传 `solver='lm'` 可在 Octave 跑(需 `pkg load image`)。**
+
+## 11. 测试体系
+
+- `code_test()`:核心 ~19 项(MATLAB <5min;Octave 部分慢/缺函数)。`run_all_tests()`:全量。
+- `test_no_inv_usage()`:禁 inv 静态扫描。
+- MC 层快测(合成、秒级):`test_mc_harness_smoke` / `test_validate_nominal_deliverable`(真实链路 κ_θ_real 口径)。
+- 重负载验收脚本(**非单测**,MATLAB):`run_nominal_validation('small'|'full')`。
+- `tests/_legacy/`:legacy 函数的参考测试(不进 code_test)。`probe/`:一次性诊断脚本。
+
+## 12. 审计后的重构(✅ 已落地,详见 ERROR_LOG §6/§8)
+
+旧 nominal MC 的 coverage/κ/LUT/acceptance 机器(per-frame κ 同义反复、跨相位池化,E1/E2/E10/E13)已**删除**;
+nominal 验收改由 `validate_nominal_deliverable` 消费**真实** `per_zpoint`→`per_feature_round` per-phase,核 `κ_θ_real=std(θ̂)/mean(U)≤1`。真实链路跑出 κ_θ_real=0.25–0.68<1 → 交付物 U(θ) 诚实保守。
+σ_model 框架(`build_stress_params`/`run_sigma_model_probe`)已就绪,结论"本装置 θ σ_model≈0"见 [IMPROVEMENT_PLAN §σ_model](./IMPROVEMENT_PLAN.md)(原 TASK6,详档归档于 docs/archive/)。

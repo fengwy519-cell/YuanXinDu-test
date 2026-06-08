@@ -68,6 +68,26 @@
 
 ---
 
+## σ_model(Type-B 模型误差)— 原 TASK6 核心(详档归档于 docs/archive/TASK6_SIGMA_MODEL.md)
+
+**核心结构发现:θ 只对「奇-in-z」质心运动敏感。** θ 由对称 z 栅格上的质心斜率定义 → 任何使
+质心随 z 做**偶函数**移动的扰动在斜率上**精确抵消**(奇×偶 在对称栅格求和=0)。据此分三层:
+
+| 层 | 扰动 | θ σ_model |
+|---|---|---|
+| 结构零 | 靶标线缝公差(对称)、z-scale 误差 | **精确 0**(探针实测 0.00000) |
+| 偶-破对称 | z-offset(对焦零点失准)、z-jitter | 相位平均后 ≈0(暴露的 pixel-lock 已在 nominal U/κ_real 内) |
+| **奇源** | **台 runout**(横向∝z)、coma 等奇像差 | **sens·幅值**(唯一一阶驱动) |
+
+**本装置结论:θ σ_model ≈ 0**(对称靶 / 纯轴向 Z / runout 假定 0)。θ 预算由 Type-A 统计项主导。
+- **挂钩假定**:台**远心洁净(runout=0)**。传递函数 `θ_runout[mrad] ≈ runout[μm/mm 对焦行程]`;
+  一旦实测/规格给出非零 runout,直接代入 `job.stress.runout_*` 即得该预算行。
+- 框架就绪:`build_stress_params` / `run_sigma_model_probe`(default-off → bit-exact)。
+- **待办**:① 大样本 MC(noise+多帧+30相位)把 z-offset/z-jitter 真系统项压到 <0.05mrad 确认 ≈0;
+  ② 拿 runout/wobble 规格 → σ_model=sens·runout 入预算;③(可选)加非对称 PSF(coma)旋钮覆盖奇像差。
+
+---
+
 ## 5. 冻结快照引用
 - **冻结分支**:`claude/admiring-cerf-O6n4N`。
 - **下一步分支**:`claude/template-subpixel-antilock`(从冻结点切出;名与"抗 locking"任务一致)。

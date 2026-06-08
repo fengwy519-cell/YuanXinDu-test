@@ -159,7 +159,7 @@ nominal「验收」实际没验证交付物会报告的 U(θ) 是否诚实。
 ## 4. LOW / DOC
 
 ### E9 [DOC, FIXED] 文档漂移
-README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 Task 3 —— 已在清理 commit 修正并登记 5D 文件。
+README 旧分支名/「下一步 Task 3」、docs/archive/HANDOFF §10.4 commit 列表停在 Task 3 —— 已在清理 commit 修正并登记 5D 文件。
 
 ### E10 [HIGH, RETIRED(§6 清理已落地)] Task 5 机器过度生长且建立在错误基底
 > **已解决**：过度生长的 coverage/κ/LUT/acceptance 机器(6 源+5 测试+task5_diagnose)已删除，替换为单一 `validate_nominal_deliverable`(真实链路)。`lookup_template_uncertainty_lut` 保留(接交付物模板路径，Task 6 改存 σ_model)。下方为历史记录。
@@ -244,7 +244,7 @@ README 旧分支名/「下一步 Task 3」、HANDOFF §10.4 commit 列表停在 
 
 ## 8. 全代码审计完成（本轮 — "细致检查全部代码"）
 
-> **路径说明(2026-06 重组后)**:本节是审计当时(重组前)的快照,所列 `src/fit/`·`src/integration/`·`src/mc/` 等为**旧路径**,且含已删除文件(fit_A2_center / compute_mc_coverage 等)。新结构见 [README](./README.md) / [CONTEXT §10](./CONTEXT.md)。保留本节作审计记录。
+> **路径说明(2026-06 重组后)**:本节是审计当时(重组前)的快照,所列 `src/fit/`·`src/integration/`·`src/mc/` 等为**旧路径**,且含已删除文件(fit_A2_center / compute_mc_coverage 等)。新结构见 [README](./README.md) / [ARCHITECTURE §8](./ARCHITECTURE.md)(原 CONTEXT §10 归档于 docs/archive/)。保留本节作审计记录。
 
 > 应"一定要全面深刻检查…我给你充分的时间，要细致检查全部代码"，对仓库**全部计算与分析源码逐文件逐行**核查完毕。下列模块均已读并验证数学/逻辑正确性。
 

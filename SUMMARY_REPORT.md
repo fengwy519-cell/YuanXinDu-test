@@ -2,7 +2,7 @@
 
 > **范围**:LS 双远心镜筒远心度 θ 的**仿真 + 反算**工具集(MATLAB R2020a+ / Octave 6+)。
 > **状态**:打包收口(2026-06)。分支 `claude/template-subpixel-antilock`,`code_test` 19/19 绿。
-> 配套权威文档:[ARCHITECTURE_FLOW.md](./ARCHITECTURE_FLOW.md) · [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) · [IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)
+> 配套权威文档:[ARCHITECTURE.md](./ARCHITECTURE.md) · [results/SIMULATION_RESULTS.md](./results/SIMULATION_RESULTS.md) · [IMPROVEMENT_PLAN.md](./IMPROVEMENT_PLAN.md)
 
 ---
 
@@ -138,6 +138,6 @@ python3 reliability/viz/arch_figs.py          % 重生成架构图
 - 仿真:`simulate/`(core/drivers/glue/report)· 驱动 `run_pattern_telecentricity`
 - 可信度:`reliability/`(mc/probes;`run_precision_scan`、`probe_template_pixel_locking`、`run_nominal_validation`)
 - 修复点:`simulate/glue/attach_template_shadow_fit.m`(播种 legacy 质心)、`solve/single_frame/fit_template_center.m`(LM)、`solve/config/cfg_default.m`(`template_solver`/`template_seed_from_legacy`)
-- 文档:本报告 · `ARCHITECTURE_FLOW.md` · `results/SIMULATION_RESULTS.md` · `IMPROVEMENT_PLAN.md` · `claude-handoff.md`
+- 文档:本报告 · `ARCHITECTURE.md` · `PROJECT_SPEC.md` · `results/SIMULATION_RESULTS.md` · `IMPROVEMENT_PLAN.md` · `ERROR_LOG.md`(历史存档见 `docs/archive/`)
 
 **代码健康**:`code_test` 19/19(MATLAB)· 禁 inv() 静态守护(`test_no_inv_usage`)· legacy 默认 bit-exact。

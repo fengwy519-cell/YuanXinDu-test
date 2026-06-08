@@ -5,7 +5,7 @@ function cfg = cfg_default()
 %   cfg = cfg_default();
 %
 % 说明:
-%   所有字段为远心度仿真+反算流水线共享配置 (历史背景见 CONTEXT.md).
+%   所有字段为远心度仿真+反算流水线共享配置 (历史背景见 docs/archive/CONTEXT.md).
 %   字段顺序按背景文档章节组织, 每个字段后含中文单位/物理意义注释.
 %   任何字段都不可省略, validate_cfg 会做完整性检查.
 %

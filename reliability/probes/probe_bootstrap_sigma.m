@@ -5,7 +5,7 @@ function out = probe_bootstrap_sigma(probe_opts)
 %   probe_bootstrap_sigma();
 %   out = probe_bootstrap_sigma(struct('n_seeds', 80));
 %
-% 背景 (见 TASK5_DIAGNOSIS_AND_PLAN.md §2.2 / §6 探针2):
+% 背景 (见 docs/archive/TASK5_DIAGNOSIS_AND_PLAN.md §2.2 / §6 探针2):
 %   B3 z=0 真实散布 std≈0.03-0.04 pix, 但 Hessian σ_fit≈0.0006-0.0008 pix,
 %   κ=35-55. 细单线弱可辨识, CRLB/Hessian 系统低估方差.
 %

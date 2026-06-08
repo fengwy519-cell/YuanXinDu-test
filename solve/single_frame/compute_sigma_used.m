@@ -26,7 +26,7 @@ function [sigma_used_u_pix, sigma_used_v_pix, components] = compute_sigma_used( 
 %                        .v.* 同
 %                        .lut                 透传输入 (用于审计)
 %
-% 公式 (HANDOFF §5.2):
+% 公式 (docs/archive/HANDOFF §5.2):
 %   sigma_used_u = max(κ_u · σ_fit_u,
 %                      σ_mc_floor_u,
 %                      σ_model_u,

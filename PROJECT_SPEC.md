@@ -2,8 +2,8 @@
 
 > 面向：接手的算法/计量工程师。读完应理解：**测什么、为什么仿真、算法怎么算、不确定度
 > 怎么来、nominal 验证应该怎么做（修正后）、未来实测怎么测**。
-> 配套：[ERROR_LOG.md](./ERROR_LOG.md)（审计/弯路）、[ARCHITECTURE_AND_DEV.md](./ARCHITECTURE_AND_DEV.md)
-> （代码结构/开发步骤）、[CONTEXT.md](./CONTEXT.md)（历史背景）、[HANDOFF.md](./HANDOFF.md)（路线图）。
+> 配套：[ERROR_LOG.md](./ERROR_LOG.md)（审计/弯路）、[ARCHITECTURE.md](./ARCHITECTURE.md)
+> （架构/工作流/开发参考）、[SUMMARY_REPORT.md](./SUMMARY_REPORT.md)（图文汇总）。历史背景/路线图见 [docs/archive/](./docs/archive/)。
 >
 > 本文以**计量学（GUM/ISO 14253）+ 统计推断**的严谨口径重写框架，纠正 Task 5 的设计偏差。
 
@@ -72,7 +72,7 @@ sens = p_um_per_pix / M  (object 侧)  或  p_um_per_pix (image 侧)   ; |M|=1 �
 3. 量化在理想模型下达不到的部分（**σ_model**，模型失配），回填预算。
 4. 标定「哪些 (pattern, z) 在大离焦下不可用」（acceptance 表）。
 
-**仿真 PASS/FAIL 是"算法 QC"，不是"测量最终 verdict"**（语义分离，见 CONTEXT §6）。
+**仿真 PASS/FAIL 是"算法 QC"，不是"测量最终 verdict"**（语义分离，见 ARCHITECTURE「两个语义分离」）。
 
 仿真器（`simulate_feature_patch`：oversample=10 + imgaussfilt + 降采样 + 噪声 + 12-bit）
 与模板拟合前向模型（`render_template_patch`：aa=4 + conv2）**故意不同路径**（inverse-crime 防护）。

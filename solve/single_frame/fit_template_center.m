@@ -73,7 +73,7 @@ function result = fit_template_center(image_patch, feature_spec, ...
 % 设计:
 %   外层 LM / lsqnonlin 仅对 (u_c, v_c) 做非线性优化, 线性 nuisance
 %   [b0, bu, bv, a] 在内层 QR 投影出 (variable projection). PSF 固定, 不参与
-%   拟合 (HANDOFF §4.3).  禁 inv() (项目硬性规则).
+%   拟合 (docs/archive/HANDOFF §4.3).  禁 inv() (项目硬性规则).
 %
 %   按 feature_spec.type 在本函数顶部设置 type-aware 默认 (窗口半径, 圆盘 mask),
 %   核心算法对两类 pattern 共享.  fit_template_center_A / _B 是薄壳 (类型校验
