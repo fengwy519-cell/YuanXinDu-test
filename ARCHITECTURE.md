@@ -40,8 +40,8 @@ flowchart LR
     style G fill:#d4edda
 ```
 
-**两套质心估计器**:`legacy` 边缘法(默认,gain≈1 可测)/ `template` PSF 模板法(救小特征,
-但亚像素 pixel-locking,已用 coarse→fine 初值修复,见 §4)。
+**两套质心估计器**:`legacy` 边缘法(默认,gain≈1,**当前唯一可放行**)/ `template` PSF 模板法(救小特征,
+但亚像素 pixel-locking,**当前不放行**;coarse→fine 候选修复已接入、全链路待复核,见 §4)。
 
 ---
 
@@ -126,8 +126,8 @@ flowchart TB
 ## 4. 模板估计器内部(varpro + 抗 pixel-locking 修复)
 
 外层只对中心 (u_c, v_c) 做非线性优化,线性 nuisance `[b0,bu,bv,a]` 在内层 QR 投影(variable
-projection,禁 `inv()`)。**2026-06 修复**:初值从 patch 整数中心改播种到 **legacy 质心**(coarse→fine),
-治亚像素 pixel-locking(详见 SIMULATION_RESULTS §2.3/2.4)。
+projection,禁 `inv()`)。**2026-06 候选修复(已接入代码,全链路待复核)**:初值从 patch 整数中心改播种到
+**legacy 质心**(coarse→fine),针对亚像素 pixel-locking;隔离验证有效,但**全链路 θ-恢复未闭环,A3 暂不放行**(详见 SIMULATION_RESULTS §2.3/2.4)。
 
 ```mermaid
 flowchart TB
@@ -195,8 +195,9 @@ flowchart LR
     style VERD fill:#d4edda
 ```
 
-> **当前能力**(2026-06):legacy A1/A2 已验证可测(gain≈1);模板 A3 经 coarse→fine 修复,
-> 全链路从锁死 ≈0 恢复到 **gain≈0.85**(残 ~10% 尺度偏);A4/B5 待 legacy-无关初值;B1/B2/B4 失败。
+> **当前能力**(2026-06):**当前可信测量路径仍为 legacy A1/A2**(gain≈1,已验证)。模板 A3 的 pixel-locking 机理
+> 已定位;coarse→fine 候选修复已接入代码、隔离验证有效,但**全链路 θ-恢复待复核,A3 当前不放行**。A4/B5 待
+> legacy-无关初值;B1/B2/B4 失败。
 
 > **两个语义分离(务必牢记)**:① 仿真 **algorithm-QC**(有 truth/error/coverage)vs 实测
 > **measurement-verdict**(无 truth),由 `cfg.report_mode` 切;② per-measurement **随机不确定度**

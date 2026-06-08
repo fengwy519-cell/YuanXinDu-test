@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | A1 | legacy | 0.034 | 待验(同 A2 族,预期可用) | 可用(待验 θ 恢复) |
 | **A2** | **legacy** | **0.025** | **线性 → 0.20 ✓**(bias<0.006 全程) | **★ 已验证可用** |
-| A3 | 模板 | 0.033 | **卡死 ≈0**(0.20→0.008) | ✗ 偏置低估,不可测 |
+| A3 | 模板 | 0.033 | **卡死 ≈0**(0.20→0.008) | ✗ 不放行(候选修复待全链路复核,见 §2.4) |
 | A4 | 模板 | 0.039 | 推定同 A3(pixel-locking 机理通用) | ✗ 偏置(待单独复核) |
 | B5 | 模板 | 0.047 | 推定同 A3 | ✗ 偏置(待单独复核) |
 | B3 | 模板 | 0.167 | 推定同 A3 | ✗(且 U 超标) |
@@ -81,18 +81,28 @@
 - **EXP-C**:抗锯齿 `aa` 4→8→10→16 对 center-init 增益**毫无影响**(0.14→0.11)→ 不是渲染 ripple,是优化器没迈步。
 - 手写 LM 阻尼调度激进些,能走到 0.81(仍不足);lsqnonlin 更保守,卡在 0.14。
 
-### 2.4 修复:coarse→fine 初值播种(已实现,隔离已验)★
-既然真极小可复现、只是初值不到位 —— 在 `template_primary` 模式下 **legacy 拟合本就先跑且 gain≈1**,把模板优化器的初值从 patch 整数中心**播种到 legacy 质心**(并跳过 NCC,避免重定位回整数栅格),即 coarse(legacy)→fine(模板 PSF 精修)。`cfg.template_solver='lm'` + `cfg.template_seed_from_legacy=true`(commit `5ae4200`,仅 template 模式生效,legacy bit-exact)。
+### 2.4 候选修复:coarse→fine 初值播种(已实现 · 隔离验证有效 · **全链路待复核 · 不放行**)★
+既然真极小可复现、只是初值不到位 —— 在 `template_primary` 模式下 **legacy 拟合本就先跑且 gain≈1**,把模板优化器的初值从 patch 整数中心**播种到 legacy 质心**(并跳过 NCC,避免重定位回整数栅格),即 coarse(legacy)→fine(模板 PSF 精修)。`cfg.template_solver='lm'` + `cfg.template_seed_from_legacy=true`(commit `5ae4200`,仅 template 模式生效,legacy bit-exact)。**这是候选修复,不是已验证的放行结论。**
 
-**隔离验证**(合成 legacy seed=真值+0.03px 噪声,A3,N_frame=5):
+**(a) 隔离验证**(合成 legacy seed=真值+0.03px 噪声,A3,N_frame=5):
 
 | | θ̂ | 增益 |
 |---|---|---|
-| seed_from_legacy=**true**(修复) | 0.1943 | **0.97** |
+| seed_from_legacy=**true**(候选修复) | 0.1943 | **0.97** |
 | seed_from_legacy=false(回退,LM@center) | 0.1654 | 0.83 |
 
-→ **播种到 legacy 质心把增益从 0.13(旧)拉到 0.97**(bias −0.006 mrad,在 U 预算内)。
-**全链路 MATLAB 复核中**(预期 A3 gain≈1)。**适用范围**:legacy 能出心的 pattern(A1/A2/A3);**A4/B5 legacy 失败 → 无 seed → 仍锁**,待 legacy-无关初值(强度质心粗定位 / LM 多起点)。
+→ 隔离条件下把增益从 0.13(旧)拉到 0.97(方向正确)。**注意:此为"合成近真值种子"下的隔离结果,不等于全链路放行。**
+
+**(b) 全链路(MATLAB,单 seed,2026-06,`run_precision_scan('theta')`,cfg=`template_primary`+`{'A3'}`+`seed_from_legacy=true`,10 帧/z,±1.5mm)**:
+
+| 注入 θ | 0.05 | 0.10 | 0.15 | 0.20 |
+|---|---|---|---|---|
+| A3 θ̂ | 0.059 | 0.081 | 0.121 | **0.182** |
+| 增益 | (1.18) | 0.81 | 0.81 | 0.91 |
+
+→ 仅**一次单 seed**,增益约 0.85、偏小 10–15%,且未与"legacy 种子直通"干净分离 → **既非"稳定恢复"、又非"接近真值",不构成达标依据。**
+
+> **结论(保守)**:候选修复**隔离验证有效、全链路待复核**;在新的、多 seed、可复现、归档的全链路 θ-恢复闭环之前,**A3 不得写作"已修复可测/已达标",当前不放行**。**适用范围**:仅 legacy 能出心的 pattern;**A4/B5 legacy 失败→无 seed→仍锁**,待 legacy-无关初值。
 
 ---
 

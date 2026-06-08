@@ -45,16 +45,18 @@ MC  = dict(lab=['A3·u','A3·v','A4·u','A4·v','B3·u','B3·v'], kappa=[0.63,0.
 PX  = dict(pat=['A1','A2','A3'], sf=[0.0014,0.0026,0.0053], sz=[0.00156,0.00270,0.00620])
 ZR  = dict(z=[-1.5,-1,-0.5,0,0.5,1,1.5], szm=[0.01709,0.01751,0.00477,0.00270,0.00473,0.02442,0.01197],
            Z=[1.0,1.5], sthZ=[0.0152,0.0111])
-# 判定按"能否测非零 θ"口径(U@θ=0 小 ≠ 可测): 仅 legacy A1/A2 可测; 模板 A3/A4/B5 pixel-locking 低估
-TBL = [['A1','legacy','0.034','—','已验证 (gain≈1)'],['A2','legacy','0.025','—','★ 已验证 (最佳)'],
-       ['A3','模板','0.036','100%','△ 修复后 gain~0.85 (0.20→0.182)'],['A4','模板','0.039','47%','× 仍锁 (待无关初值)'],
-       ['B5','模板','0.047','—','× 仍锁 (待无关初值)'],['B3','模板','0.167','80%','× U 超标'],
+# 判定按"能否放行测量非零 θ"口径(U@θ=0 小 ≠ 可测): 仅 legacy A1/A2 可放行;
+# 模板 A3/A4/B5 pixel-locking,A3 全链路被压成≈0(0.20→0.008),coarse→fine 为候选修复待复核,当前不放行。
+TBL = [['A1','legacy','0.034','—','已验证可放行 (gain≈1)'],['A2','legacy','0.025','—','★ 已验证可放行 (最佳)'],
+       ['A3','模板','0.033','100%','× 不放行 (候选修复待复核)'],['A4','模板','0.039','47%','× 仍锁 (待无关初值)'],
+       ['B5','模板','0.047','—','× 仍锁 (待无关初值)'],['B3','模板','0.167','80%','× U 超标 (不放行)'],
        ['B1/B2/B4','—','—','—','× 失败']]
-TBLC = [GRN,GRN,'#E8C84D','#E8A0A0','#E8A0A0','#E8A0A0','#E8A0A0']
-# θ-恢复 (全流水线 MATLAB, 10帧/z): A2 legacy 线性无偏; A3 模板 修复前锁死≈0 / 修复后 gain~0.85
+TBLC = [GRN,GRN,'#E8A0A0','#E8A0A0','#E8A0A0','#E8A0A0','#E8A0A0']
+# θ-恢复 (全流水线 MATLAB, 10帧/z): A2 legacy 线性无偏可测;
+# A3 模板 全链路锁死≈0(已验证,不放行);a3cand=coarse→fine 候选修复的一次单 seed 全链路(0.182,待复核·非放行)
 THR = dict(inj=[0,0.05,0.10,0.15,0.20], a2=[0.0018,0.0462,0.0984,0.1483,0.2050],
            a3=[0.0003,-0.0005,0.0093,0.0114,0.0078],
-           a3fix=[0.0024,0.0588,0.0807,0.1212,0.1823])
+           a3cand=[0.0024,0.0588,0.0807,0.1212,0.1823])
 # pixel-locking 机理 (隔离单帧): 增益随位移升向 1 (蓝点=A3 模板; 规格点 0.20mrad=0.12px)
 GN  = dict(th=[0.20,0.50,1.00,2.00], shift=[0.12,0.30,0.60,1.20], hat=[0.139,0.424,0.846,1.861], gain=[0.70,0.85,0.85,0.93])
 # 噪声鲁棒性: A2 legacy ≥40DN 崩; A3 模板 U 平 (但 §2 偏置使其无意义)
@@ -133,17 +135,17 @@ def fig7():
     fig.savefig(f'{D}/fig7_能力总表.png'); plt.close(fig)
 
 def fig8():
-    # 左: θ-恢复 (legacy 跟 y=x; A3 模板 修复前锁死≈0 / 修复后 gain~0.85); 右: pixel-locking 指纹
+    # 左: θ-恢复 (legacy 可测; A3 模板 全链路锁死≈0=已验证不放行; 候选修复 0.182 待复核); 右: pixel-locking 指纹
     inj=np.array(THR['inj']); fig,(a1,a2)=plt.subplots(1,2,figsize=(11.5,4.6))
     a1.plot([0,0.21],[0,0.21],'--',color='gray',lw=1.4,label='理想 y=x')
-    a1.plot(inj,THR['a2'],'o-',color=LEG,lw=2,ms=7,label='A2 legacy (gain≈1)')
-    a1.plot(inj,THR['a3'],'x:',color='#bbbbbb',lw=1.6,ms=8,label='A3 模板 修复前 (锁死≈0)')
-    a1.plot(inj,THR['a3fix'],'s-',color=TMP,lw=2,ms=7,label='A3 模板 修复后 (gain~0.85)')
-    a1.annotate('coarse→fine\n初值修复', xy=(0.20,0.182), xytext=(0.085,0.165), fontsize=8.5, color=TMP,
-                arrowprops=dict(arrowstyle='->',color=TMP,lw=1.2))
+    a1.plot(inj,THR['a2'],'o-',color=LEG,lw=2,ms=7,label='A2 legacy (gain≈1, 可放行)')
+    a1.plot(inj,THR['a3'],'s-',color=RED,lw=2,ms=7,label='A3 模板 全链路 (锁死≈0, 不放行)')
+    a1.plot(inj,THR['a3cand'],'x:',color='#cc9966',lw=1.5,ms=7,label='A3 候选修复 (单seed, 待复核·非放行)')
+    a1.annotate('候选修复\n(待全链路复核)', xy=(0.20,0.182), xytext=(0.075,0.168), fontsize=8, color='#aa7744',
+                arrowprops=dict(arrowstyle='->',color='#cc9966',lw=1.1))
     a1.axvline(0.20,color=RED,ls=':',lw=1.3); a1.text(0.20,0.012,'规格 0.20',color=RED,ha='right',rotation=90,fontsize=9)
     a1.set_xlabel('注入 θ (mrad)'); a1.set_ylabel(r'反算 $\hat{\theta}$ (mrad)'); a1.set_xlim(0,0.215); a1.set_ylim(-0.02,0.215)
-    a1.set_title('θ-恢复: legacy 无偏 · 模板经修复从锁死→可跟',fontweight='bold'); a1.legend(loc='upper left',fontsize=8.5)
+    a1.set_title('θ-恢复: 仅 legacy(A2)可放行;模板 A3 全链路锁死≈0',fontweight='bold'); a1.legend(loc='upper left',fontsize=8)
     sh=np.array(GN['shift']); g=np.array(GN['gain'])
     a2.axhline(1.0,color='gray',ls='--',lw=1.4,label='理想增益=1')
     a2.plot(sh,g,'D-',color=TMP,lw=2,ms=8)
@@ -151,7 +153,7 @@ def fig8():
     a2.axvline(0.12,color=RED,ls=':',lw=1.3); a2.text(0.12,0.55,'规格 0.20mrad\n=0.12px (锁定区)',color=RED,ha='left',fontsize=9)
     a2.set_xlabel('最大质心位移 (px)'); a2.set_ylabel(r'模板增益 $\hat{\theta}/\theta$'); a2.set_xlim(0,1.3); a2.set_ylim(0.5,1.05)
     a2.set_title('机理 (H2): 位移越小增益越低 → 初值锁定',fontweight='bold'); a2.legend(loc='lower right')
-    fig.suptitle('pixel-locking 诊断(H2:优化器初值)+ 修复(播种 legacy 质心): A3 ≈0 → gain~0.85',fontweight='bold',fontsize=12)
+    fig.suptitle('pixel-locking: A3 全链路锁死≈0(不放行);coarse→fine 候选修复待复核 · 当前唯一可放行路径=legacy',fontweight='bold',fontsize=11.5)
     fig.savefig(f'{D}/fig8_theta恢复_legacy_vs_模板.png'); plt.close(fig)
 
 def fig9():

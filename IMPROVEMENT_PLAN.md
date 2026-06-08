@@ -24,11 +24,13 @@
 
 ## 1. ★ 头号任务
 
-### 1.1 修模板 pixel-locking ✓ 已定位 + 已实现主修法(SIMULATION_RESULTS §2.3/2.4)
+### 1.1 ★ 头号任务:A3 候选修复的**全链路复核**(机理已定位,修复待闭环)
 **机理已判明 = H2**:真极小可复现(初值放真值 → 两 solver 都 gain≈1.00),失效只是优化器从
 整数像素初值没迈到亚像素真极小(lsqnonlin `iter1/exitflag4`;LM 仅 0.81)。**抗锯齿 aa 无效**(排除 H1)。
-- **✓ 已做(commit `5ae4200`)**:coarse→fine —— 模板初值播种到 **legacy 质心** + 跳过 NCC + `template_solver='lm'`。
-  隔离验证 A3 **0.13→0.97**;全链路 MATLAB 复核中(预期 gain≈1)。
+- **候选修复已实现(commit `5ae4200`)**:coarse→fine —— 模板初值播种到 **legacy 质心** + 跳过 NCC + `template_solver='lm'`。
+  隔离验证 A3 **0.13→0.97**(方向对);但**全链路仅一次单 seed(0.20→0.182,gain≈0.85,偏小 10–15%),不构成达标依据**。
+- **★ 头号待办 = A3 全链路复核闭环**:多 seed `run_precision_repeat`/`run_precision_scan('theta')`,
+  确认能否**稳定、接近真值**(0.20 处 gain≈1、|bias|<0.01);**闭环前 A3 不放行,当前可放行路径仍仅 legacy A1/A2**。
 - **待办 A4/B5**(legacy 失败 → 无 seed → 仍锁):需 **legacy-无关的亚像素初值** ——
   (a) 强度质心/重心粗定位做 seed;(b) LM 多起点 {0,±0.25,±0.5}px 取最优;(c) 自迭代 continuation。
   各自用 `probe_template_pixel_locking` 重跑增益曲线验收(0.20 处 gain≈1、|bias|<0.01)。
@@ -61,8 +63,8 @@
 ---
 
 ## 4. 下一分支任务清单
-1. **[Tier-0]** 修模板 pixel-locking(aa_factor↑ / 非整数初值 / 去偏)→ 重跑增益曲线;若救不动,正式收口为 legacy-only。
-2. **[Tier-0]** A4/B5 模板单独 θ-恢复(确认同 A3)。
+1. **[Tier-0 ★]** **A3 候选修复全链路复核闭环**:多 seed 全链路 θ-恢复,确认稳定+接近真值才放行;闭环前 A3 不放行(当前可放行仅 legacy A1/A2)。
+2. **[Tier-0]** A4/B5 模板单独 θ-恢复(确认同 A3);若整体救不动,正式收口为 legacy-only。
 3. **[Tier-1]** A1 legacy θ-恢复;A3 legacy 窄 z;A2 噪声边界。
 4. **[Tier-2/3]** u_rep / runout / coma σ_model 等。
 
