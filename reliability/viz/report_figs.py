@@ -123,8 +123,8 @@ def fig6():
     fig.savefig(f'{D}/fig6_z范围权衡_A2.png'); plt.close(fig)
 
 def fig7():
-    fig,ax=plt.subplots(figsize=(8.5,3.6)); ax.axis('off')
-    t=ax.table(cellText=TBL,colLabels=['Pattern','推荐估计器','U(θ) k=2','MC 良率','判定'],cellLoc='center',loc='center',colWidths=[.13,.18,.16,.13,.32])
+    fig,ax=plt.subplots(figsize=(9.2,4.2)); ax.axis('off')
+    t=ax.table(cellText=TBL,colLabels=['Pattern','推荐估计器','U@θ=0 (k=2)','MC良率@θ=0','判定(能否放行)'],cellLoc='center',loc='center',colWidths=[.12,.16,.16,.14,.32])
     t.auto_set_font_size(False); t.set_fontsize(11); t.scale(1,1.7)
     for j in range(5): c=t[0,j]; c.set_facecolor('#34495E'); c.set_text_props(color='w',fontweight='bold')
     for i in range(7):
@@ -132,6 +132,10 @@ def fig7():
             t[i+1,j].set_facecolor(TBLC[i])
             if j==4: t[i+1,j].set_text_props(fontweight='bold')
     ax.set_title('远心度测量 — pattern 能力总表  (±1.5mm / 10 帧 / 20DN, U 目标 0.05 mrad)',fontweight='bold',fontsize=12,pad=14)
+    ax.text(0.5,-0.13,'注: U@θ=0 与 MC良率@θ=0 是「零远心度」指标(只证 θ=0 下拟合成功+U 诚实),'
+            '是放行的必要非充分条件;放行由「判定」列(能否测非零 θ)决定。\n'
+            'legacy A1/A2 未参与该模板 MC → 良率「—」;A3 良率 100%@θ=0 但仍不放行(非零 θ 被 pixel-locking 压成≈0)。',
+            transform=ax.transAxes,ha='center',va='top',fontsize=8.4,color='#555')
     fig.savefig(f'{D}/fig7_能力总表.png'); plt.close(fig)
 
 def fig8():
