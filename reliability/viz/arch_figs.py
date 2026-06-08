@@ -131,10 +131,63 @@ def fig_algo():
         box(ax, x, y, bw, bh, body, fc=fc, ec='#444', fs=9.2, bold=False); cx.append((x, x+bw)); x += bw + 0.18
     for i in range(len(cx)-1):
         arrow(ax, (cx[i][1], y+bh/2), (cx[i+1][0], y+bh/2), color='#444', lw=1.8)
-    ax.text(6.3, 1.35, '两套质心估计器:  legacy 边缘法 (gain≈1,默认,可测)   |   PSF 模板法 (救小特征;亚像素 pixel-locking,已 coarse→fine 修)',
-            ha='center', fontsize=9.6, color=GRY)
+    ax.text(6.3, 1.35, '两套质心估计器:  legacy 边缘法 (gain≈1,默认,当前唯一可放行)   |   PSF 模板法 (救小特征;亚像素 pixel-locking,当前不放行,候选修复待复核)',
+            ha='center', fontsize=9.2, color=GRY)
     fig.savefig('%s/arch_algo.png' % D); plt.close(fig)
 
+
+def fig_targets():
+    # 标定靶标几何 (LBTEK RTS3Ee-P): A 类同心圆 / B 类十字线 / 3×3 布局, 均按比例
+    fig, axs = plt.subplots(2, 2, figsize=(11.6, 8.6))
+    # (0,0) A2 七同心边 (按真实半径)
+    ax = axs[0, 0]; ax.set_aspect('equal'); ax.axis('off')
+    A2 = [15.6, 31.3, 62.5, 70.3, 117.2, 121.1, 250]
+    ax.add_patch(plt.Rectangle((-265, -265), 530, 530, fc='#eef0f2', ec='#999', lw=1))
+    for i, r in enumerate(reversed(A2)):
+        fc = '#3a3a3a' if i % 2 == 0 else '#eef0f2'
+        ax.add_patch(plt.Circle((0, 0), r, fc=fc, ec='#3a3a3a', lw=0.7))
+    ax.set_xlim(-275, 275); ax.set_ylim(-285, 275)
+    ax.set_title('A 类同心圆 (以 A2 为例)\n7 条同心边·明暗交替·半径 15.6→250 μm', fontsize=10.5, fontweight='bold')
+    # (0,1) A1-A4 外径尺寸阶梯
+    ax = axs[0, 1]; ax.set_aspect('equal'); ax.axis('off')
+    A_outer = [('A1', 500, BLU_E), ('A2', 250, GRN_E), ('A3', 125, '#d08a30'), ('A4', 62.5, RED_E)]
+    for nm, R, c in A_outer:
+        ax.add_patch(plt.Circle((0, 0), R, fc='none', ec=c, lw=2))
+        ax.text(0, R + 14, '%s 外径%g μm' % (nm, 2 * R), ha='center', va='bottom', fontsize=9, color=c, fontweight='bold')
+    ax.set_xlim(-540, 540); ax.set_ylim(-540, 600)
+    ax.set_title('A 类尺寸阶梯 (外径)\nA1:A2:A3:A4 = 2:1:0.5:0.25 → 越小越难', fontsize=10.5, fontweight='bold')
+    # (1,0) B 类十字线 (线宽到比例; B3 单线, 其余双线)
+    ax = axs[1, 0]; ax.axis('off'); ax.set_xlim(0, 10); ax.set_ylim(0, 6)
+    Bs = [('B1', 6.25, True), ('B2', 12.5, True), ('B4', 25, True), ('B3', 50, False), ('B5', 100, True)]
+    xc = [1.0, 2.8, 4.6, 6.4, 8.4]; yc = 3.4; arm = 0.78
+    for (nm, w, dbl), x in zip(Bs, xc):
+        lw_pt = max(0.8, w * 0.085)            # 线宽 ∝ μm
+        s = min(0.34, w / 100 * 0.34)          # 双线中心半间距 (视觉)
+        if dbl:
+            for d in (-s, s):
+                ax.plot([x - arm, x + arm], [yc + d, yc + d], color='#333', lw=lw_pt, solid_capstyle='butt')
+                ax.plot([x + d, x + d], [yc - arm, yc + arm], color='#333', lw=lw_pt, solid_capstyle='butt')
+        else:
+            ax.plot([x - arm, x + arm], [yc, yc], color='#333', lw=lw_pt, solid_capstyle='butt')
+            ax.plot([x, x], [yc - arm, yc + arm], color='#333', lw=lw_pt, solid_capstyle='butt')
+        ax.text(x, yc - arm - 0.45, '%s\n%g μm\n%s' % (nm, w, '双线' if dbl else '单线'), ha='center', va='top', fontsize=8.6)
+    ax.set_title('B 类十字线 (全长 500 μm·线宽不同)\n细线宽 B1/B2/B4 当前测不出', fontsize=10.5, fontweight='bold')
+    # (1,1) 3×3 布局
+    ax = axs[1, 1]; ax.set_aspect('equal'); ax.axis('off'); ax.set_xlim(-0.2, 3.2); ax.set_ylim(-0.6, 3.2)
+    layout = [['A1', 'B1', 'A2'], ['B2', 'B3', 'B4'], ['A3', 'B5', 'A4']]
+    cmap = {'A': GRN, 'B': BLU}
+    for r in range(3):
+        for cc in range(3):
+            nm = layout[r][cc]; x = cc; yy = 2 - r
+            ax.add_patch(FancyBboxPatch((x, yy), 0.92, 0.92, boxstyle='round,pad=0.02',
+                                        fc=cmap[nm[0]], ec='#444', lw=1.2))
+            ax.text(x + 0.46, yy + 0.46, nm, ha='center', va='center', fontsize=12, fontweight='bold')
+    ax.annotate('', xy=(2.05, -0.32), xytext=(0.95, -0.32), arrowprops=dict(arrowstyle='<->', color='#444'))
+    ax.text(1.5, -0.5, '相邻中心间距 1 mm', ha='center', fontsize=9, color=GRY)
+    ax.set_title('靶标 3×3 布局 (LBTEK RTS3Ee-P)\nB3 居中;绿=同心圆 蓝=十字线', fontsize=10.5, fontweight='bold')
+    fig.suptitle('标定靶标几何 — A 类同心圆(4 尺寸) · B 类十字线(5 线宽) · 3×3 布局', fontsize=13, fontweight='bold')
+    fig.savefig('%s/arch_targets.png' % D); plt.close(fig)
+
 if __name__ == '__main__':
-    fig_layers(); fig_workflow(); fig_algo()
+    fig_layers(); fig_workflow(); fig_algo(); fig_targets()
     print('arch figs ->', D)
