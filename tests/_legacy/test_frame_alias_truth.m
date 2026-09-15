@@ -1,5 +1,5 @@
 function test_frame_alias_truth(test_output_dir_base)
-% test_frame_alias_truth  Task 1 commit A:
+% test_frame_alias_truth
 %   验证 attach_truth_snapshot + add_fit_alias_fields + add_algorithm_qc_alias_fields
 %   三件套, 以及 run_pattern_telecentricity 内部正确注入这些字段.
 %

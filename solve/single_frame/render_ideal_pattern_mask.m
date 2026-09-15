@@ -1,6 +1,6 @@
 function mask = render_ideal_pattern_mask(feature_spec, N_pix, ...
                                           u_c_pix, v_c_pix, cfg, opts)
-% render_ideal_pattern_mask  (Task 2) 渲染理想暗特征 mask, 不含 PSF / 噪声
+% render_ideal_pattern_mask 渲染理想暗特征 mask, 不含 PSF / 噪声
 %
 % 用法:
 %   mask = render_ideal_pattern_mask(feature_spec, N_pix, u_c, v_c, cfg);

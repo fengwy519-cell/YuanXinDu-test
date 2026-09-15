@@ -1,5 +1,5 @@
 function kernel = build_psf_kernel_gaussian(sigma_pix, opts)
-% build_psf_kernel_gaussian  (Task 2) 构造各向同性高斯 PSF 核 (用于模板卷积)
+% build_psf_kernel_gaussian 构造各向同性高斯 PSF 核 (用于模板卷积)
 %
 % 用法:
 %   k = build_psf_kernel_gaussian(sigma_pix);

@@ -1,5 +1,5 @@
 function test_summary_json(test_output_dir_base)
-% test_summary_json  Task 1 commit C: summary.json 序列化
+% test_summary_json  summary.json 序列化
 %
 % 测试:
 %   单元 (用合成 res, 不跑仿真):
@@ -63,7 +63,7 @@ function test_summary_json(test_output_dir_base)
     assert(isfield(j2.legacy_or_measurement_verdict, 'note'), 'T2: missing note');
 
     %% ====== T3: NaN → null ======
-    % uncertainty.U_theta_x_total_k2_mrad 在 Task 1 始终是 NaN
+    % uncertainty.U_theta_x_total_k2_mrad 始终是 NaN
     j3_raw = fileread(path1);
     assert(contains(j3_raw, 'null'), ...
         'T3: JSON should contain "null" tokens for NaN fields');

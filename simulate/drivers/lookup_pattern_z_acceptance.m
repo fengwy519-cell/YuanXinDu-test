@@ -1,7 +1,7 @@
 function [cls, reason] = lookup_pattern_z_acceptance(pattern_name, z_mm, cfg)
-% lookup_pattern_z_acceptance  (Task 7) pattern×z 验收分类: 'Pass' | 'LowWeight' | 'Reject'
+% lookup_pattern_z_acceptance  pattern×z 验收分类: 'Pass' | 'LowWeight' | 'Reject'
 %
-% 透明的 cfg 驱动规则 (取代已退役的 LUT/coverage 机器; σ_model≈0, A4 已弃用):
+% 透明的 cfg 驱动规则 (阈值全部来自 cfg, 无外部 LUT 依赖):
 %   Reject    : pattern ∈ cfg.acceptance_reject_patterns
 %   LowWeight : pattern ∈ cfg.acceptance_lowweight_patterns 且 |z| ≥ cfg.acceptance_lowweight_abs_z_mm
 %   Pass      : 其余

@@ -1,6 +1,6 @@
 function [gradT_u_vec, gradT_v_vec, info] = template_jacobian_center_analytic( ...
         T_full, mask_lin_idx)
-% template_jacobian_center_analytic  (Task 4A) 模板对中心 (u_c, v_c) 的解析 Jacobian
+% template_jacobian_center_analytic 模板对中心 (u_c, v_c) 的解析 Jacobian
 %
 % 用法:
 %   [gu, gv]       = template_jacobian_center_analytic(T_full, mask_lin_idx);

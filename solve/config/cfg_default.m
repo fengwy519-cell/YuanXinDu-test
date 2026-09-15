@@ -5,7 +5,7 @@ function cfg = cfg_default()
 %   cfg = cfg_default();
 %
 % 说明:
-%   所有字段为远心度仿真+反算流水线共享配置 (历史背景见 CONTEXT.md).
+%   所有字段为远心度仿真+反算流水线共享配置 (计量口径见 PROJECT_SPEC.md).
 %   字段顺序按背景文档章节组织, 每个字段后含中文单位/物理意义注释.
 %   任何字段都不可省略, validate_cfg 会做完整性检查.
 %
@@ -167,7 +167,7 @@ cfg.sigma_mean_combine_str             = 'max';     % 'max'|'rss'|'repeat_only'|
 cfg.sigma_floor_pix                    = 1e-4;      % sigma 下限 (pix), 防 WLS 零除
 cfg.rms_resid_gate_pix                 = 0.10;      % 线性拟合残差 RMS 阈 (pix)
 cfg.max_resid_gate_pix                 = 0.30;      % 线性拟合残差 max 阈 (pix)
-cfg.truth_consistency_tol_pix          = 1e-6;      % Task 1: per_zpoint 内同一 z 各帧 truth std
+cfg.truth_consistency_tol_pix          = 1e-6;      % per_zpoint 内同一 z 各帧 truth std
                                                     % 大于此值时 truth_consistency_warning=true
                                                     % (仿真器一般完全确定, std 应=0; 留容差防浮点噪声)
 
@@ -194,7 +194,7 @@ cfg.test_output_dir_base               = 'output/test_artifacts';
 cfg.run_seed                           = uint32(20260519);
                                                     % 端到端 demo 主种子
 
-%% --- Pipeline 模式开关 (Task 0) ---
+%% --- Pipeline 模式开关 ---
 % 这些开关给后续 template estimator / acceptance / 报告口径预留接入点,
 % 默认值保持 legacy 行为完全不变 — 不调用模板算法、不改 WLS、不改报告结构.
 cfg.estimator_mode                     = 'legacy';
@@ -205,17 +205,16 @@ cfg.template_uncertainty_mode          = 'stub';
                                                     % 'stub' : LUT 未建立时用 cfg 默认值返回 NaN/常量
                                                     % 'lut'  : 从 template_uncertainty_lut.mat 读取 kappa / sigma_model
 
-% --- Task 4B: template sigma_used 公式 cfg 默认值 ---
+% --- template sigma_used 公式的 cfg 默认值 ---
 % sigma_used_u = max(kappa_u * sigma_fit_u, sigma_mc_floor_u, sigma_model_u, sigma_floor)
-% Task 4B 阶段 LUT 为空 (mode='stub'), 全部按这些默认值返回. Task 5 nominal MC
-% 后会得到 per-(pattern, z) 的 kappa / sigma_mc_floor; Task 6 stress 后会得到
-% per-(pattern, z) 的 sigma_model. 在那之前用这些保守默认值.
+% LUT 为空 (mode='stub') 时全部按这些默认值返回. 建立 LUT 后可改为
+% per-(pattern, z) 的 kappa / sigma_mc_floor / sigma_model; 在那之前用这些保守默认值.
 cfg.template_default_kappa             = 1.0;       % 信息矩阵 inflation factor 默认 (无放大)
 cfg.template_default_sigma_mc_floor_pix = 0.01;     % Monte Carlo 散布底 (pix), 估算下限
 cfg.template_default_sigma_model_pix    = 0.05;     % 模型失配 bias 上限 (pix), 保守值
                                                     % sigma_floor 继承 cfg.sigma_floor_pix (WLS 用同一字段)
 
-% --- Task 5C: template_uncertainty_lut.mat 路径 ---
+% --- template_uncertainty_lut.mat 路径 ---
 % mode='lut' 时 lookup_template_uncertainty_lut 从此路径读 .mat. 文件不存在
 % (e.g. MC 还没在本机跑过) 时 warn 一次然后 fallback 到 cfg 默认 (mode='stub' 行为).
 % 默认 'solve/config/template_uncertainty_lut.mat' — 与 cfg_default.m 同目录, 不被
@@ -229,31 +228,31 @@ cfg.template_primary_patterns          = {};
                                                     % template_primary 模式下用模板结果替代 legacy 的白名单 pattern,
                                                     % 元素必须属于 {'A1'..'A4','B1'..'B5'}; 空 cell = 不替换任何 pattern
 
-% --- 模板优化器 + 抗 pixel-locking 初值 (2026-06 诊断后接入) ---
-% 诊断(SIMULATION_RESULTS §2.2/§2.3)证实:模板 pixel-locking 是 H2(优化器从整数像素
-% 初值没迈到亚像素真极小),非 H1(真极小被渲染 ripple 推离)——真极小可复现,近真值初值
-% 下两种 solver 都 gain≈1。故:
-cfg.template_solver                    = 'lm';      % 模板中心优化器: 'lm'(手写 LM,稳健,
-                                                    %   Octave 兼容,本问题优于 lsqnonlin) | 'lsqnonlin' | 'auto'
-cfg.template_seed_from_legacy          = true;      % true: 模板初值播种到 legacy 质心(coarse→fine,
-                                                    %   并跳过 NCC,避免把好的亚像素初值重定位回整数栅格)。
-                                                    %   legacy qc 失败 / 越界时自动回退到 patch 中心 + NCC(旧行为)。
+% --- 模板中心优化器与初值策略 (coarse→fine) ---
+% 模板目标函数的真极小就在真中心处 (初值置于真值时两种 solver 都 gain≈1); 决定增益的是
+% 优化器能否从初值走到该亚像素极小。故初值取 legacy 质心 (已是亚像素, gain≈1) 而非整数
+% 像素栅格。依据见 results/SIMULATION_RESULTS.md §2.3/§2.4。
+cfg.template_solver                    = 'lm';      % 模板中心优化器: 'lm'(手写 LM, 稳健,
+                                                    %   Octave 兼容, 本问题优于 lsqnonlin) | 'lsqnonlin' | 'auto'
+cfg.template_seed_from_legacy          = true;      % true: 模板初值播种到 legacy 质心(coarse→fine),
+                                                    %   并跳过 NCC(NCC 会把亚像素初值重定位回整数栅格)。
+                                                    %   legacy qc 失败 / 越界时回退到 patch 中心 + NCC。
                                                     %   仅在 estimator_mode≠legacy 时生效 → legacy 路径 bit-exact 不变。
 cfg.use_pattern_z_acceptance           = false;
                                                     % true  : WLS 之前查 pattern_z_acceptance 表, Reject 不进 WLS
                                                     % false : 全部 zres 直接进 WLS (legacy 行为)
 
-% --- Task 7: pattern×z acceptance gate 策略 (use_pattern_z_acceptance=true 时由驱动消费) ---
-% 透明的 cfg 驱动规则 (不依赖已退役的 LUT/coverage 机器; σ_model≈0, A4 已弃用):
+% --- pattern×z acceptance gate 策略 (use_pattern_z_acceptance=true 时由驱动消费) ---
+% 透明的 cfg 驱动规则 (阈值全部来自 cfg, 无外部 LUT 依赖):
 %   Reject    : pattern ∈ acceptance_reject_patterns        → 该 (pattern,z) 不进 WLS
 %   LowWeight : pattern ∈ acceptance_lowweight_patterns 且 |z|≥abs_z → σ_wls ×= 倍数 (降权)
 %   Pass      : 其余, 正常进 WLS
-cfg.acceptance_reject_patterns         = {'A4'};    % 最小特征/最噪, 项目决定弃用
+cfg.acceptance_reject_patterns         = {'A4'};    % A4 最小特征、本征噪声最大, 默认不进 WLS
 cfg.acceptance_lowweight_patterns      = {};        % 默认空 (可填 {'A3','B1','B2'} 等小特征)
 cfg.acceptance_lowweight_abs_z_mm      = 1.0;       % 超过此 |z| 才对上面 pattern 降权
 cfg.lowweight_sigma_multiplier         = 3.0;       % LowWeight 时 σ_wls 放大倍数 (>1)
 
-% --- Task 7: zero-telecentricity bias sweep QC 阈值 ---
+% --- zero-telecentricity bias sweep QC 阈值 ---
 % truth θ=0 时算法不应伪造斜率; |θ̂_x|,|θ̂_y| 任一超此阈值即 zero-slope QC fail。
 cfg.zero_slope_qc_threshold_mrad       = 0.010;     % (参考) 伪斜率绝对量级提示, ≪ spec 0.20
 cfg.zero_slope_qc_k_sigma              = 2;         % zero-slope QC 主判据: |θ̂|≤k·σ_θ (与零统计一致)

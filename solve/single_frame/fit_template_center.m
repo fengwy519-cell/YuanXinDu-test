@@ -1,6 +1,6 @@
 function result = fit_template_center(image_patch, feature_spec, ...
                                        u_init_pix, v_init_pix, z_mm, cfg, opts)
-% fit_template_center  (Task 3) PSF-aware template forward model 中心拟合
+% fit_template_center PSF-aware template forward model 中心拟合
 %
 % 用法:
 %   res = fit_template_center(I_DN, spec, u0, v0, z_mm, cfg);
@@ -39,16 +39,16 @@ function result = fit_template_center(image_patch, feature_spec, ...
 %     .success             logical, 优化是否成功收敛
 %     .u_fit_pix           [scalar] 拟合中心 u (image 坐标, 1-based 子像素)
 %     .v_fit_pix           同
-%     .sigma_center_u_pix  (Task 4A) sqrt(Σ_θ(1,1)), 协方差派生 raw σ_fit
+%     .sigma_center_u_pix sqrt(Σ_θ(1,1)), 协方差派生 raw σ_fit
 %                          (病态时 Inf); 字段名与 legacy fit_concentric_center 对齐
 %     .sigma_center_v_pix  同
-%     .sigma_used_u_pix    (Task 4B) max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
-%                          保守 sigma_used, 给 WLS / Task 4C primary 替换用
+%     .sigma_used_u_pix max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
+%                          保守 sigma_used, 给 WLS / template_primary 替换用
 %     .sigma_used_v_pix    同
-%     .covariance          (Task 4A) 完整诊断 (Σ_2×2 / σ̂_resid /
+%     .covariance 完整诊断 (Σ_2×2 / σ̂_resid /
 %                          low_observability / jacobian_mode / FD-vs-analytic
 %                          rel_diff / ...), 见 template_center_covariance 文档
-%     .uncertainty         (Task 4B) sigma_used 分量诊断 (u/v 各 4 分量 +
+%     .uncertainty sigma_used 分量诊断 (u/v 各 4 分量 +
 %                          dominant_str + lut 透传), 见 compute_sigma_used 文档
 %     .alpha               [4×1] 线性参数 [b0; bu; bv; a]; a > 0 ↔ 暗特征振幅
 %     .residual_norm       ||r|| 在最优点
@@ -73,7 +73,7 @@ function result = fit_template_center(image_patch, feature_spec, ...
 % 设计:
 %   外层 LM / lsqnonlin 仅对 (u_c, v_c) 做非线性优化, 线性 nuisance
 %   [b0, bu, bv, a] 在内层 QR 投影出 (variable projection). PSF 固定, 不参与
-%   拟合 (HANDOFF §4.3).  禁 inv() (项目硬性规则).
+%   拟合 (VarPro, 见 PROJECT_SPEC.md §5.2).  禁 inv() (项目硬性规则).
 %
 %   按 feature_spec.type 在本函数顶部设置 type-aware 默认 (窗口半径, 圆盘 mask),
 %   核心算法对两类 pattern 共享.  fit_template_center_A / _B 是薄壳 (类型校验
@@ -237,7 +237,7 @@ residual_norm = norm(res_final);
 residual_rms_DN = sqrt(sum(res_final .^ 2) / max(1, n_pix_used));
 
 % ============================================================
-%  Task 4A: 2×2 中心协方差 (Schur complement + QR, 禁 inv)
+%  2×2 中心协方差 (Schur complement + QR, 禁 inv)
 % ============================================================
 % 重新渲染一次最优 T_full (供解析 Jacobian); 与 template_objective_center_only
 % 的内部 render 一致, 但这里需要 N_win×N_win 完整矩阵, 不能只拿 T_vec.
@@ -276,15 +276,15 @@ catch ME_cov
 end
 
 % ============================================================
-%  Task 4B: sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
+%  sigma_used = max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
 % ============================================================
-% LUT (Task 4B 阶段 mode='stub' 返回 cfg 默认; Task 5 后切 mode='lut').
+% LUT.
 % 异常 try/catch 兜底, 任何分量缺失都用 NaN 输出.
 % feature_spec.name 是 'A2'/'B3'/... 形式, 直接传入 LUT.
 if isfield(feature_spec, 'name') && (ischar(feature_spec.name) || isstring(feature_spec.name))
     feat_name_lut = char(feature_spec.name);
 else
-    feat_name_lut = '';   % LUT 实现里允许空字符 (Task 4B 全部 pattern 同默认)
+    feat_name_lut = '';   % LUT 实现里允许空字符 (全部 pattern 同默认)
 end
 try
     lut_entry = lookup_template_uncertainty_lut(feat_name_lut, z_mm, cfg);
@@ -370,7 +370,7 @@ if ~isfield(opts, 'ncc_template_size_pix')
     opts.ncc_template_size_pix = cfg.sim_default_window_pix;  % 与 simulate patch 一致 (512)
 end
 
-% Task 4A: 协方差选项
+% 协方差选项
 if ~isfield(opts, 'cov_jacobian_mode'), opts.cov_jacobian_mode = 'analytic'; end
 if ~isfield(opts, 'cov_fd_step_pix'),   opts.cov_fd_step_pix   = 0.5;        end
 if ~isfield(opts, 'cov_rcond_min'),     opts.cov_rcond_min     = 1e-10;      end

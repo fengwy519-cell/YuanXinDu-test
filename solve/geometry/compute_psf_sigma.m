@@ -1,7 +1,7 @@
 function [sigma_psf_sub_pix, info] = compute_psf_sigma(z_defocus_mm, cfg)
 % compute_psf_sigma - v0.1 PSF 简化合成模型
 %
-% PSF 几何离焦 ⊕ Airy 经验合成 (历史背景见 CONTEXT.md §2 / §6).
+% PSF 几何离焦 ⊕ Airy 经验合成 (模型与量级见 PROJECT_SPEC.md §5.3).
 %
 % 模型组成:
 %   (1) 几何离焦圆盘 (uniform disk):

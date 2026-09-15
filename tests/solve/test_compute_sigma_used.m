@@ -1,5 +1,5 @@
 function test_compute_sigma_used(test_output_dir_base)
-% test_compute_sigma_used  (Task 4B) sigma_used 公式 + LUT stub + cfg / validator
+% test_compute_sigma_used sigma_used 公式 + LUT stub + cfg / validator
 %
 % Sub-tests (纯单元, 无仿真 → 应 < 5 秒):
 %   T1 公式: 4 分量已知, max 输出 + dominant_str 正确

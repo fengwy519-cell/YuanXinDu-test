@@ -1,6 +1,6 @@
 function [k_x_truth, k_y_truth, ok_truth, fail_reason] = ...
     fit_truth_slope_equal_weight(z_mm, u_true_pix, v_true_pix, cfg)
-% fit_truth_slope_equal_weight  (Task 1) 仅供 diagnostics 的等权 truth WLS
+% fit_truth_slope_equal_weight 仅供 diagnostics 的等权 truth WLS
 %
 % 用法:
 %   [k_x_t, k_y_t, ok, reason] = fit_truth_slope_equal_weight(z, ut, vt, cfg)

@@ -1,21 +1,21 @@
 function out = probe_phase_systematic(records_path)
-% probe_phase_systematic  诊断 κ_θ 巨大(5-21)的来源: even-z bias×噪声权重投影 vs 真 odd-z 相位偏置
+% probe_phase_systematic  质心轨迹的 even/odd-in-z 分解 + 三种权重下的斜率对比
 %
 % 用法 (MATLAB/Octave 项目根目录):
 %   probe_phase_systematic('output/mc_nominal/records_<时间戳>.mat')
 %
-% 背景: run_nominal_validation('small') 给出 κ_θ=5-21 (远超 E5 修复后预期的 ~1)。E5 已确认修好
-% (合成纯噪声 κ_θ→1)，故残留巨大 κ_θ 是真实信号。但远心度斜率只由质心轨迹的 ODD-in-z 分量
-% 决定；PSF 偶对称 ⟹ 无噪声 bias 应 EVEN-in-z ⟹ 真斜率≈0。则 u_alg 大有两种可能:
-%   (a) even bias × 噪声权重(umu ~47% 噪声)投影成假斜率 → 改对称权重可消 (可约估计器问题);
+% 要回答的问题: 跨相位的 θ 散布若偏大, 它是可约的估计器效应还是不可约的真系统项?
+% 远心度斜率只由质心轨迹的 ODD-in-z 分量决定; PSF 偶对称 ⟹ 无噪声 bias 应 EVEN-in-z ⟹ 真斜率≈0。
+% 故散布偏大有两种可能:
+%   (a) even bias × 不对称的噪声权重(umu ~47% 噪声)被投影成假斜率 → 改对称权重可消 (可约);
 %   (b) 真 odd-z 相位相关偏置 → 不可约 (真 σ_model)。
 %
 % 本脚本对每条 ray 帧平均出 ubar(z), 再用三种权重算斜率, 并做 even/odd 分解:
-%   - ualg_umu : 当前 1/umu² 权重 (复现 task5 报告值)
+%   - ualg_umu : 1/umu² 权重 (每 z 帧 std 加权, 不对称)
 %   - ualg_ols : 均匀(OLS)权重 = 对称 → even bias 不投影, 斜率=odd 分量斜率
 %   - ualg_sym : 1/σ̄(|z|)² 池化对称平滑权重 (低噪声、对称)
 %   - kth_OLS  : std(OLS斜率)/mean(OLS解析SE)  ← 关键判据
-%       ≈1 ⟹ odd-z 纯噪声 (bias 偶对称, κ_θ 巨大是 umu 权重假象, 可换对称权重消除)
+%       ≈1 ⟹ odd-z 纯噪声 (bias 偶对称; 此时 umu 权重下的大散布是可约的估计器效应)
 %       ≫1 ⟹ 真 odd-z 相位相关偏置 (真 σ_model)
 %   - odd/flr  : odd 分量 rms / 噪声底(umu/√2): ≈1 odd 纯噪声; ≫1 odd 有系统结构
 %
@@ -38,10 +38,10 @@ sens = cfg.p_um_per_pix;
 pats = unique({recs.pattern});
 
 fprintf('\n================================================================\n');
-fprintf('  probe_phase_systematic: κ_θ 来源诊断 (even-z×权重噪声 vs 真 odd-z)\n');
+fprintf('  probe_phase_systematic: even/odd-in-z 分解 + 三种权重下的斜率\n');
 fprintf('================================================================\n');
 fprintf('  records: %s  (%d recs)\n', records_path, numel(recs));
-fprintf('  关键判据 kth_OLS: ≈1 ⟹ bias 偶对称(E6), κ_θ 巨大是 umu 权重投影假象(可约);\n');
+fprintf('  关键判据 kth_OLS: ≈1 ⟹ bias 偶对称, umu 权重下的大散布可约(换对称权重即消);\n');
 fprintf('                    ≫1 ⟹ 真 odd-z 相位相关偏置 → 真 σ_model(不可约).\n\n');
 fprintf('%-4s %2s %6s | %9s %9s %9s | %8s | %9s %9s %7s\n', ...
     'pat','ax','nrays','ualg_umu','ualg_ols','ualg_sym','kth_OLS','rms_odd','noiseFlr','odd/flr');
@@ -133,7 +133,7 @@ for ip = 1:numel(pats)
 end
 
 fprintf('\n解读:\n');
-fprintf('  ualg_umu = 当前(umu权重)跨相位 θ 散布(应≈task5 报告); ualg_ols/sym = 对称权重下散布.\n');
+fprintf('  ualg_umu = umu 权重下的跨相位 θ 散布; ualg_ols/sym = 对称权重下散布.\n');
 fprintf('  → 若 ualg_ols ≪ ualg_umu: even bias×umu噪声投影 主导 (可约: 改对称/平滑权重).\n');
 fprintf('  → 若 ualg_ols ≈ ualg_umu: 真 odd-z 系统 (不可约).\n');
 fprintf('  kth_OLS = std(OLS斜率)/mean(OLS解析SE): ≈1 ⟹ odd 纯噪声(bias偶对称); ≫1 ⟹ 真 odd-z 系统.\n');

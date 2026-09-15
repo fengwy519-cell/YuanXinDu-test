@@ -1,5 +1,5 @@
 function test_template_rendering(test_output_dir_base)
-% test_template_rendering  (Task 2) 验证 render_ideal_pattern_mask +
+% test_template_rendering 验证 render_ideal_pattern_mask +
 %   build_psf_kernel_gaussian + apply_psf_to_template + render_template_patch
 %
 % 测试:

@@ -4,9 +4,8 @@ function test_e2e_theta_recovery(output_dir_base)
 % 守护什么: 交付物"整条解算链给对答案"。注入已知斜率(= 已知 θ), 喂**真实**
 %   per_zpoint → per_feature_round → compute_uncertainty_raw, 断言:
 %   (T1) 反算 θ 落在注入值附近; (T2) U 有限为正 + 护带判定 PASS; (T3) 超标 θ 判 FAIL。
-% 为何这样写: 不经图像仿真/优化器 → 秒级、确定性、Octave 可跑; 取代随 A2 脚手架
-%   删除的 test_end_to_end_C0/C1/C4 的"恢复正确性"保证。图像级 smoke 见
-%   tests/_legacy/test_run_pattern_telecentricity 与 demos/run_end_to_end_demo。
+% 为何这样写: 不经图像仿真/优化器 → 秒级、确定性、Octave 可跑, 适合进 code_test。
+%   图像级 smoke 见 tests/_legacy/test_run_pattern_telecentricity 与 demos/run_end_to_end_demo。
 
 if nargin < 1, output_dir_base = 'output/test_artifacts'; end %#ok<NASGU>
 this_file = mfilename('fullpath');

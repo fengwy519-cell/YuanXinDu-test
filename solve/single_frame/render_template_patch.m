@@ -1,7 +1,7 @@
 function [template, info] = render_template_patch(feature_spec, N_pix, ...
                                                   u_c_pix, v_c_pix, ...
                                                   sigma_psf_pix, cfg, opts)
-% render_template_patch  (Task 2) 模板渲染入口: mask + PSF → 模板
+% render_template_patch 模板渲染入口: mask + PSF → 模板
 %
 % 用法:
 %   [T, info] = render_template_patch(spec, 512, 256.3, 256.5, 6.8, cfg);
@@ -31,9 +31,9 @@ function [template, info] = render_template_patch(feature_spec, N_pix, ...
 %                     .template_min/max 输出范围
 %
 % 设计:
-%   Task 2 的"基础设施"入口, 后续 fit_template_center (Task 3) 内会调用.
+%   模板渲染的基础设施入口, fit_template_center 内会调用.
 %   - 与仿真器路径独立: 4× aa + 直接 conv2, 不走 oversample+downsample.
-%   - 输出供 NCC 初始匹配 (ncc_initial_center) 和未来精拟合 (Task 3).
+%   - 输出供 NCC 初始匹配 (ncc_initial_center) 和未来精拟合.
 
 if nargin < 7 || isempty(opts), opts = struct(); end
 if ~isfield(opts, 'aa_factor'),         opts.aa_factor         = 4;      end

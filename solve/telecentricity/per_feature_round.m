@@ -78,7 +78,7 @@ u_mean  = zeros(nz, 1);
 v_mean  = zeros(nz, 1);
 sigma_u = zeros(nz, 1);
 sigma_v = zeros(nz, 1);
-% Task 1: truth 列 (缺字段时 isfield 兜底; test_per_feature_round.make_zpoints_linear
+% truth 列 (缺字段时 isfield 兜底; test_per_feature_round.make_zpoints_linear
 % 手工构造的 zres 不含 has_truth/u_true_pix, 此时全部 NaN, 不报错)
 u_true_z = NaN(nz, 1);
 v_true_z = NaN(nz, 1);
@@ -104,7 +104,7 @@ u_mean(nan_mask)  = [];
 v_mean(nan_mask)  = [];
 sigma_u(nan_mask) = [];
 sigma_v(nan_mask) = [];
-% Task 1: truth 列对齐删除 (mask 与 z_mm 长度同步)
+% truth 列对齐删除 (mask 与 z_mm 长度同步)
 u_true_z(nan_mask)    = [];
 v_true_z(nan_mask)    = [];
 has_truth_z(nan_mask) = [];
@@ -188,7 +188,7 @@ Szz_used_mm2 = sum((z_mm - mean(z_mm)).^2);
 u_fitted_pix = u_mean - resid_u_pix;
 v_fitted_pix = v_mean - resid_v_pix;
 
-% ---------- (13) Task 1: truth 斜率/角度 + error + uncertainty alias ----------
+% ---------- (13) truth 斜率/角度 + error + uncertainty alias ----------
 % 仅在 *所有* 保留 zres 都有 truth 时认为本 fres 有 truth.
 % truth-WLS 是等权拟合, 不参与主 WLS (k_x/k_y) 的计算, 只填 diagnostics 字段.
 fres_has_truth = ~isempty(has_truth_z) && all(has_truth_z) ...
@@ -220,12 +220,12 @@ else
     truth_source_str = 'none';
 end
 
-% Task 1 uncertainty alias:
+% uncertainty alias:
 %   U_centroid / U_wls  : 由 u_kx (斜率不确定度, 已含 chi2_red external scaling) 派生.
-%                          二者在 Task 1 等同 (centroid + WLS scatter 混在一起),
-%                          Task 4+ 引入 sigma_components 分解后才能严格区分.
-%   U_model             : NaN (Task 6 LUT 建立后填)
-%   U_total_k2          : NaN (Task 7 由 compute_uncertainty_raw 合成 k=2 后填到这里)
+%                          二者当前等同 (centroid + WLS scatter 混在一起),
+%                          引入 sigma_components 分解后才能严格区分.
+%   U_model             : NaN
+%   U_total_k2          : NaN
 U_theta_x_centroid_mrad = abs(u_kx * sens);
 U_theta_y_centroid_mrad = abs(u_ky * sens);
 U_theta_x_wls_mrad      = U_theta_x_centroid_mrad;
@@ -258,12 +258,12 @@ fres.resid_v_pix              = resid_v_pix;
 fres.qc_pass                  = qc_pass;
 fres.qc_reason                = qc_reason;
 
-% Task 1: theta_fit alias (语义化命名, 与未来 'theta_template_fit_mrad' 对齐)
+% theta_fit alias (语义化命名)
 fres.theta_x_fit_mrad         = theta_x_raw_mrad;
 fres.theta_y_fit_mrad         = theta_y_raw_mrad;
 fres.theta_fit_mrad           = theta_raw_mrad;
 
-% Task 1: truth 字段
+% truth 字段
 fres.has_truth                = fres_has_truth;
 fres.k_x_truth_pix_per_mm     = k_x_truth;
 fres.k_y_truth_pix_per_mm     = k_y_truth;
@@ -275,7 +275,7 @@ fres.err_theta_x_mrad         = err_theta_x_mrad;
 fres.err_theta_y_mrad         = err_theta_y_mrad;
 fres.err_theta_mrad           = err_theta_mrad;
 
-% Task 1: U_theta alias (centroid/wls 等同, model/total_k2 暂 NaN, 见上文)
+% U_theta alias (centroid/wls 等同, model/total_k2 暂 NaN, 见上文)
 fres.U_theta_x_centroid_mrad  = U_theta_x_centroid_mrad;
 fres.U_theta_y_centroid_mrad  = U_theta_y_centroid_mrad;
 fres.U_theta_x_model_mrad     = NaN;
@@ -285,7 +285,7 @@ fres.U_theta_y_wls_mrad       = U_theta_y_wls_mrad;
 fres.U_theta_x_total_k2_mrad  = NaN;
 fres.U_theta_y_total_k2_mrad  = NaN;
 
-% Task 1: algorithm_qc alias
+% algorithm_qc alias
 fres.algorithm_qc_pass        = logical(qc_pass);
 fres.algorithm_qc_reason      = char(qc_reason);
 fres.algorithm_qc_stage       = 'legacy_alias';
@@ -297,7 +297,7 @@ end
 %  辅助函数
 % =========================================
 function fres = fill_fres_defaults(fres)
-% 给 qc fail 的 fres 填默认 NaN 值 (含 Task 1 新增字段, 保证 struct array 一致)
+% 给 qc fail 的 fres 填默认 NaN 值 (保证 struct array 字段集一致)
 fres.k_x_pix_per_mm           = NaN;
 fres.k_y_pix_per_mm           = NaN;
 fres.u_kx_pix_per_mm          = NaN;
@@ -322,7 +322,7 @@ fres.v_fitted_pix             = [];
 fres.resid_u_pix              = [];
 fres.resid_v_pix              = [];
 
-% Task 1: theta_fit alias / truth / U_theta / algorithm_qc 字段
+% theta_fit alias / truth / U_theta / algorithm_qc 字段
 fres.theta_x_fit_mrad         = NaN;
 fres.theta_y_fit_mrad         = NaN;
 fres.theta_fit_mrad           = NaN;

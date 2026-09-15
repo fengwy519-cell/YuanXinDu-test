@@ -1,5 +1,5 @@
 function test_template_center_covariance(test_output_dir_base)
-% test_template_center_covariance  (Task 4A) 模板中心 2×2 协方差单元测试
+% test_template_center_covariance 模板中心 2×2 协方差单元测试
 %
 % Sub-tests:
 %   T1 解析 vs FD Jacobian 一致性 (A2 @ z=0, σ=20): rel_diff < 15%
@@ -17,8 +17,8 @@ function test_template_center_covariance(test_output_dir_base)
 %   T2 / T7 用 synthetic 残差/alpha 直接调 template_center_covariance,
 %   避免每个 case 都跑 ~60s 仿真. T1/T3/T4/T5/T6 仍需仿真 (1 fit 各).
 %
-% 退出条件参考 HANDOFF.md §5.2 (Task 4); 本测试只验证协方差公式 + 接入正确,
-% κ inflation / σ_mc_floor / σ_model 是 Task 4B / 5 的事.
+% 本测试只验证协方差公式 + 接入正确,
+% κ inflation / σ_mc_floor / σ_model 由 compute_sigma_used 与 LUT 负责.
 
     this_file = mfilename('fullpath');
     if isempty(this_file)

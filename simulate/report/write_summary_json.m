@@ -1,5 +1,5 @@
 function summary_struct = write_summary_json(payload, output_path, cfg)
-% write_summary_json  (Task 1) 把仿真/实测 summary 序列化为 JSON 文件
+% write_summary_json  把仿真/实测 summary 序列化为 JSON 文件
 %
 % 用法:
 %   s = write_summary_json(res, output_path, cfg);            % per-pattern
@@ -41,7 +41,7 @@ function summary_struct = write_summary_json(payload, output_path, cfg)
 %     }
 %   }
 %
-% Task 1 设计原则:
+% 设计原则:
 %   - 不伪造不存在的不确定度分量 (NaN → null)
 %   - 仿真模式下 legacy_or_measurement_verdict 带 note 说明语义
 %   - 实测模式下省略 truth/error 字段
@@ -122,7 +122,7 @@ if isfield(f1, 'algorithm_qc_stage')
 else
     s.algorithm_qc.algorithm_qc_stage = 'legacy_alias';
 end
-% Task 5/6/7 升级后填; 现阶段统一 NaN (序列化为 null)
+% 占位字段: 统一 NaN (序列化为 null); 取值来源见 report_ch.md 的占位字段清单
 s.algorithm_qc.centroid_uncertainty_qc_pass    = NaN;
 s.algorithm_qc.coverage_qc_pass                = NaN;
 s.algorithm_qc.bias_qc_pass                    = NaN;

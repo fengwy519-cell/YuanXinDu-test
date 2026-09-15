@@ -1,5 +1,5 @@
 function record = run_single_mc_fit(job, cfg)
-% run_single_mc_fit  (Task 5A) 单次 MC fit (parfor-safe)
+% run_single_mc_fit  单次 MC fit (parfor-safe)
 %
 % 用法:
 %   record = run_single_mc_fit(job, cfg);
@@ -30,7 +30,7 @@ function record = run_single_mc_fit(job, cfg)
 %   .sigma_fit_v_pix      double
 %   .sigma_used_u_pix     double, max(κ·σ_fit, σ_mc_floor, σ_model, σ_floor)
 %   .sigma_used_v_pix     double
-%   .kappa_u              double, 来自 LUT (Task 5 前都是 cfg 默认)
+%   .kappa_u              double, 来自 LUT (未建立时取 cfg 默认)
 %   .kappa_v              double
 %   .sigma_mc_floor_u_pix double, 同
 %   .sigma_mc_floor_v_pix double
@@ -53,7 +53,7 @@ function record = run_single_mc_fit(job, cfg)
 %     (rng 由 simulate_feature_patch 内部根据 params.seed 重置).
 %   - 出错路径(simulate / fit 任一抛错)依然返回完整字段, 字段值填 NaN/false,
 %     error_id/error_msg 记录原因. 这样下游 struct concat 不会因字段集不一致崩.
-%   - 不在这里做 LUT 落盘或 coverage 统计; 那是 Task 5B/5C.
+%   - 不在这里做 LUT 落盘或统计汇总; 那是验收脚本的事.
 
 t0 = tic;
 record = make_mc_record_template(job);
@@ -66,7 +66,7 @@ try
 
     spec = build_feature_spec(job.pattern, cfg);
 
-    % Task 6 σ_model 探针: Z 定位误差 (仿真用 actual = commanded+z_err, 拟合/分析仍用
+    % σ_model 探针: Z 定位误差 (仿真用 actual = commanded+z_err, 拟合/分析仍用
     % commanded job.z_mm). 默认无 z_err_mm → z_sim=job.z_mm → bit-exact.
     z_sim = job.z_mm;
     if isfield(job, 'z_err_mm') && ~isempty(job.z_err_mm)
@@ -84,7 +84,7 @@ try
         'window_size_pix',      N, ...
         'seed',                 uint32(job.seed));
 
-    % Task 6 σ_model 探针: stress 扰动注入仿真 (拟合不知情). 默认无 stress → bit-exact.
+    % σ_model 探针: stress 扰动注入仿真 (拟合不知情). 默认无 stress → bit-exact.
     if isfield(job, 'stress') && ~isempty(job.stress)
         params.stress = job.stress;
     end
@@ -92,10 +92,9 @@ try
     patch = simulate_feature_patch(spec, params, cfg);
 
     % --- fit (初值给几何中心, 模拟 NCC 之前的真实场景) ---
-    % Task 5E: 取消原 |z|>=1 的 max_iter=12 节流. 探针 1 (诊断 §2.3) 证实该节流
-    % 在大离焦下导致欠收敛 → 假性"随 |z| 增长"的中心偏置 (曾被误判为模型失配).
-    % 充分收敛 (默认 max_iter=30) 后该偏置基本消失. 代价是大 |z| fit 更慢, 但
-    % nominal 标定的正确性优先 (重负载在 MATLAB+parfor 跑).
+    % 全 z 用同一套默认迭代预算 (max_iter=30), 让大离焦也充分收敛: 欠收敛会表现为
+    % 一个随 |z| 增长的假性中心偏置, 极易被误读为模型失配 (见 docs/ENGINEERING_LESSONS.md §2.7).
+    % 代价是大 |z| fit 更慢; nominal 标定的正确性优先 (重负载在 MATLAB+parfor 跑).
     fit_opts = struct();
     res = fit_template_center(patch.I_DN, spec, N/2, N/2, job.z_mm, cfg, fit_opts);
 

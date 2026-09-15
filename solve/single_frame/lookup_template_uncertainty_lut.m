@@ -1,5 +1,5 @@
 function lut = lookup_template_uncertainty_lut(pattern_name, z_mm, cfg)
-% lookup_template_uncertainty_lut  (Task 4B / 5C) 查 template 不确定度 LUT
+% lookup_template_uncertainty_lut 查 template 不确定度 LUT
 %
 % 用法:
 %   lut = lookup_template_uncertainty_lut('A2', 0.5, cfg);
@@ -30,8 +30,8 @@ function lut = lookup_template_uncertainty_lut(pattern_name, z_mm, cfg)
 %                                  'lut_file' (lut 命中)
 %
 % 设计:
-%   mode='stub' (Task 4B 默认): 直接返回 cfg 默认.
-%   mode='lut' (Task 5C 后):
+%   mode='stub': 直接返回 cfg 默认.
+%   mode='lut':
 %     1. cfg.template_uncertainty_lut_path 指向 .mat 文件
 %     2. 文件不存在 → warn 一次 + 退回 cfg 默认 (source='cfg_default_fallback')
 %     3. 文件存在 → load (persistent cache, 防每帧 disk IO) →
@@ -153,7 +153,7 @@ end
 
 % =========================================================================
 function lut = build_default_lut(pattern_name, z_mm, cfg)
-% Read defaults from cfg with isfield 兜底 (老 cfg 不含 Task 4B 字段时给硬编码).
+% Read defaults from cfg with isfield 兜底 (老 cfg 不含这些字段时给硬编码).
 kappa = get_or(cfg, 'template_default_kappa', 1.0);
 mc    = get_or(cfg, 'template_default_sigma_mc_floor_pix', 0.01);
 model = get_or(cfg, 'template_default_sigma_model_pix', 0.05);

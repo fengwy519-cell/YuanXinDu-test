@@ -1,5 +1,5 @@
 function template = apply_psf_to_template(mask, psf_kernel, opts)
-% apply_psf_to_template  (Task 2) 把理想 mask 与 PSF 核卷积, 输出归一化模板
+% apply_psf_to_template 把理想 mask 与 PSF 核卷积, 输出归一化模板
 %
 % 用法:
 %   T = apply_psf_to_template(mask, psf_kernel);

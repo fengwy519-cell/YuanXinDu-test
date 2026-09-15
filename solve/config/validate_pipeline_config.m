@@ -1,11 +1,11 @@
 function cfg = validate_pipeline_config(cfg)
-% validate_pipeline_config  Task 0 Pipeline 模式开关二次校验
+% validate_pipeline_config  Pipeline 模式开关二次校验
 %
 % 用法:
 %   cfg = validate_pipeline_config(cfg);
 %
 % 目的:
-%   在 validate_cfg 基础上对 Pipeline 模式开关 (Task 0 新增) 做集中检查,
+%   在 validate_cfg 基础上对 Pipeline 模式开关 做集中检查,
 %   供入口脚本 (run_pattern_telecentricity / run_end_to_end_demo) 在调用
 %   validate_cfg 之后再调一次, 形成"防御性二次校验". 调用本函数前默认
 %   cfg 已经过 validate_cfg, 但本函数对所有自身相关字段也做完整校验,
@@ -18,11 +18,11 @@ function cfg = validate_pipeline_config(cfg)
 %   4. template_primary_patterns  cell of {'A1'..'A4','B1'..'B5'}
 %   5. use_pattern_z_acceptance   logical scalar
 %   6. 交叉约束: template_primary 模式下 template_primary_patterns 不能为空
-%   7. (Task 7) acceptance gate 为 cfg 驱动、estimator-无关 — 不限制 estimator_mode
-%   8. (Task 4B) template_default_kappa             scalar > 0 finite
-%   9. (Task 4B) template_default_sigma_mc_floor_pix scalar >= 0 finite
-%  10. (Task 4B) template_default_sigma_model_pix    scalar >= 0 finite
-%  11. (Task 5C) template_uncertainty_lut_path       非空 char (字符路径)
+%   7. acceptance gate 为 cfg 驱动、estimator-无关 — 不限制 estimator_mode
+%   8. template_default_kappa             scalar > 0 finite
+%   9. template_default_sigma_mc_floor_pix scalar >= 0 finite
+%  10. template_default_sigma_model_pix    scalar >= 0 finite
+%  11. template_uncertainty_lut_path       非空 char (字符路径)
 %
 % 输入/输出:
 %   cfg in/out 透传, 不修改任何字段. 非法配置直接 error, 不静默 fallback.
@@ -106,19 +106,19 @@ if strcmp(cfg.estimator_mode, 'template_primary') ...
          'cfg.template_primary_patterns']);
 end
 
-% (7) [Task 7] acceptance gate 改为 cfg 驱动、estimator-无关 (可用于 legacy 默认路径);
-%     取消旧的"acceptance 仅模板路径"约束 (源自已退役的 LUT/coverage 机器)。
+% (7) acceptance gate 是 cfg 驱动、estimator-无关的 (legacy 默认路径同样可用),
+%     故此处不对 estimator_mode 附加约束。
 
-% (8) (Task 4B) template_default_kappa: scalar > 0, finite
+% (8) template_default_kappa: scalar > 0, finite
 check_positive_finite_scalar(cfg, 'template_default_kappa', true);
 
-% (9) (Task 4B) template_default_sigma_mc_floor_pix: scalar >= 0, finite
+% (9) template_default_sigma_mc_floor_pix: scalar >= 0, finite
 check_nonneg_finite_scalar(cfg, 'template_default_sigma_mc_floor_pix');
 
-% (10) (Task 4B) template_default_sigma_model_pix: scalar >= 0, finite
+% (10) template_default_sigma_model_pix: scalar >= 0, finite
 check_nonneg_finite_scalar(cfg, 'template_default_sigma_model_pix');
 
-% (11) (Task 5C) template_uncertainty_lut_path: non-empty char (路径)
+% (11) template_uncertainty_lut_path: non-empty char (路径)
 if ~isfield(cfg, 'template_uncertainty_lut_path')
     error('validate_pipeline_config:invalid', ...
         'cfg.template_uncertainty_lut_path is missing');

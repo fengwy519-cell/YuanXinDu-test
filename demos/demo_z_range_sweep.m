@@ -1,5 +1,5 @@
 function T = demo_z_range_sweep(output_dir_base)
-% demo_z_range_sweep  z 范围扫描 (v0.1 数据表骨架, 完整运行可推到 v0.2)
+% demo_z_range_sweep  z 范围扫描数据表骨架 (固定字段与输出路径)
 %
 % 用法:
 %   T = demo_z_range_sweep();
@@ -8,10 +8,10 @@ function T = demo_z_range_sweep(output_dir_base)
 % 输出:
 %   T   table, z_range_sweep_data 数据表
 %
-% v0.1 行为:
-%   - 数据表字段和输出路径必须固定
-%   - records 可全为 NaN (本周占位)
-%   - v0.2 在 TODO 处实现完整 end-to-end 收集
+% 当前行为:
+%   - 固化数据表的字段集与输出路径, 指标列为 NaN 占位
+%   - 实际的 z 范围精度分析用 reliability/run_precision_scan('z', ...):
+%     它给出逐 z 的 σ_frame/σ_zmean 与 σθ vs 对称半幅 Z, 并推荐最优半幅
 %
 % 数据表字段:
 %   z_range_label, z_range_span_mm, n_z_points, seed,
@@ -62,8 +62,8 @@ for rk = 1:numel(z_ranges_mm)
         cfg_local.z_nominal_mm = z_list;
         cfg_local.run_seed = uint32(20000 + 100*rk + s);
 
-        % TODO v0.2: 跑完整 end-to-end 收集指标
-        % v0.1 占位 (NaN), 数据表结构必须正确以便 v0.2 直接填值
+        % 指标列占位 (NaN); 数据表结构固定, 便于后续直接填值。
+        % 实测量化走 run_precision_scan('z', ...)。
         records(row, :) = { ...
             sprintf('R%d', rk), ...                          % z_range_label
             max(z_list) - min(z_list), ...                   % z_range_span_mm

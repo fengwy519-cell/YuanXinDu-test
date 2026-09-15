@@ -1,6 +1,6 @@
 function cov = template_center_covariance(theta_hat, alpha_hat, T_full, ...
                                             residual, ctx, opts)
-% template_center_covariance  (Task 4A) 模板拟合中心 (u_c, v_c) 的 2×2 协方差
+% template_center_covariance 模板拟合中心 (u_c, v_c) 的 2×2 协方差
 %
 % 用法:
 %   cov = template_center_covariance(theta_hat, alpha_hat, T_full, r, ctx);
@@ -63,7 +63,7 @@ function cov = template_center_covariance(theta_hat, alpha_hat, T_full, ...
 %   - 不显式调 inv(), 全部走 \ + QR-friendly 操作 (test_no_inv_usage 守护)
 %   - opts.jacobian_mode 默认 'analytic' (cheap), 'fd' 作 fallback, 'both' 用于
 %     单元测试 + 集成调试
-%   - σ̂² 用样本残差方差; Task 4B/5 后可切换到 sigma_used = max(...) 路径
+%   - σ̂² 用样本残差方差; 亦可切换到 sigma_used = max(...) 路径
 %   - 输出字段名 sigma_center_*_pix 与 legacy fit (fit_concentric_center) 对齐
 
 if nargin < 6 || isempty(opts), opts = struct(); end

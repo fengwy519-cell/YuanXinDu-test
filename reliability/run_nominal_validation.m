@@ -1,5 +1,5 @@
 function [verdict, summary] = run_nominal_validation(preset_name, use_parfor, records_path)
-% run_nominal_validation  (Nominal MC 验收驱动 — §6 真实链路口径)
+% run_nominal_validation  (Nominal MC 验收驱动 — 真实交付物链路口径)
 %
 % 跑 (或复用) MC per-frame records, 过【真实交付物链路】per_zpoint→per_feature_round
 % 每相位验 κ_θ_real = std(θ̂)/mean(交付物 U_kx), 核交付物 U(θ) 是否诚实(覆盖真实散布)。
@@ -17,11 +17,10 @@ function [verdict, summary] = run_nominal_validation(preset_name, use_parfor, re
 % 而是算法验收脚本: 真实跑 simulate+fit 收集 records, 再过真实链路核 U(θ) 诚实性。
 % 只在用户 MATLAB+parfor 环境跑 (重负载), 不放 code_test。
 %
-% === §6 重构记录 ===
-% 旧版编排 compute_mc_coverage(κ)/apply_lut_calibration/write_template_uncertainty_lut/
-% classify_nominal_acceptance/compute_theta_slope_acceptance —— 这些校准的是 per-frame
-% σ_used 旁路量(E1)、统计同义反复(E2)、κ_θ 被相位相关偶 bias 污染(E13)。已全部退役。
-% 现在直接验【交付物自报的 U(θ)】: κ_θ_real ≤ 1 即诚实。详见 ERROR_LOG §6 / E1/E2/E10/E13。
+% === 验收口径 ===
+% 验的就是【交付物自报的 U(θ)】: κ_θ_real = std_m(θ̂_m)/mean_m(U_m) ≤ 1 即诚实保守。
+% 分子(跨测量实测散布)与分母(交付物自报不确定度)来源独立, 不被构造成 1 → 非同义反复。
+% 设计依据见 PROJECT_SPEC.md §6; 方法学要点见 docs/ENGINEERING_LESSONS.md §2.1–2.2。
 %
 % 输出:
 %   verdict  validate_nominal_deliverable 输出 (.pass / .worst_kappa_real / .per_pattern / ...)
@@ -44,7 +43,7 @@ end
 cfg = cfg_default();
 
 fprintf('\n================================================================\n');
-fprintf('  Nominal Monte Carlo 验收 (§6 真实交付物链路口径)\n');
+fprintf('  Nominal Monte Carlo 验收 (真实交付物链路口径)\n');
 fprintf('================================================================\n');
 fprintf('  preset      : %s\n', preset_name);
 fprintf('  use_parfor  : %d\n', logical(use_parfor));
@@ -88,7 +87,7 @@ fprintf('[2/2] validate_nominal_deliverable (per_zpoint→per_feature_round per-
 fprintf('================================================================\n');
 if verdict.pass
     fprintf('  Nominal 验收: PASS\n  %s\n', verdict.reason);
-    fprintf('  → 交付物 U(θ) 诚实(覆盖真实跨相位散布); 算法层验证完成, 可进 Task 6(σ_model).\n');
+    fprintf('  → 交付物 U(θ) 诚实(覆盖真实跨相位散布); 算法层验证完成, 可进 σ_model 标定.\n');
 else
     fprintf('  Nominal 验收: FAIL\n  %s\n', verdict.reason);
     fprintf('  → 交付物 U(θ) 低估: 查 per_feature_round 权重(改对称) / 补 σ_model.\n');
@@ -120,7 +119,7 @@ end
 function local_write_summary(path, preset, verdict, detail)
 fid = fopen(path, 'w');
 if fid < 0, error('run_nominal_validation:io', '无法打开 %s', path); end
-fprintf(fid, 'Nominal MC 验收 (§6 真实交付物链路)\n');
+fprintf(fid, 'Nominal MC 验收 (真实交付物链路)\n');
 fprintf(fid, '====================================\n');
 fprintf(fid, 'preset            : %s\n', preset);
 fprintf(fid, 'pass              : %d\n', verdict.pass);
@@ -135,6 +134,6 @@ for k = 1:numel(verdict.per_pattern)
         p.pattern, p.axis, p.n_ok, p.n_fail, p.std_theta_mrad, p.mean_U_mrad, ...
         p.bias_mrad, p.mean_chi2_red, p.kappa_real);
 end
-fprintf(fid, '\n注: chi2≫1 是 pixel-locking 偶 bias 进残差所致, 已被交付物 √chi2 缩放计入 U (E13).\n');
+fprintf(fid, '\n注: chi2≫1 是亚像素偶 bias 进残差所致, 已被交付物 √chi2 缩放计入 U.\n');
 fclose(fid);
 end

@@ -1,7 +1,7 @@
 function test_no_inv_usage()
 % test_no_inv_usage  静态检查: 项目内所有 .m 文件禁止使用 MATLAB inv() 函数
 %
-% v0.1.1 硬性规则: CONTEXT.md §8.6
+% 硬性规则: ARCHITECTURE.md §7
 %   "禁用 inv(); 用 QR / 左除 (\)"
 %
 % 扫描范围: solve/, simulate/, reliability/, demos/, tests/

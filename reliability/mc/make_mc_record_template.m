@@ -1,5 +1,5 @@
 function record = make_mc_record_template(job)
-% make_mc_record_template  (Task 5A) 返回单 MC fit record 的空模板
+% make_mc_record_template  返回单 MC fit record 的空模板
 %
 % 用法:
 %   tmpl = make_mc_record_template(job);
@@ -25,7 +25,7 @@ if nargin < 1 || isempty(job)
         'seed',           uint32(0));
 end
 
-% 向后兼容 (Task 5E): 老式 job 或测试手工构造的 job 可能无 ray_idx/z_idx/frame_idx,
+% 向后兼容: 老式 job 或测试手工构造的 job 可能无 ray_idx/z_idx/frame_idx,
 % 回填默认 0, 避免下面按字段取值时报 "no member". build_mc_jobs 产出的 job 总是带这些字段.
 if ~isfield(job, 'ray_idx'),   job.ray_idx   = uint32(0); end
 if ~isfield(job, 'z_idx'),     job.z_idx     = uint32(0); end

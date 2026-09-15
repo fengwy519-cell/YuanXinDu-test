@@ -1,5 +1,5 @@
 function [summary_struct, md_text] = write_chinese_report(payload, output_dir, cfg)
-% write_chinese_report  (Task 1D) 写中文版 summary_ch.json + report_ch.md
+% write_chinese_report  写中文版 summary_ch.json + report_ch.md
 %
 % 用法:
 %   [s, md] = write_chinese_report(res, output_dir, cfg);            % per-pattern
@@ -89,8 +89,8 @@ s.has_truth = isfield(f1, 'has_truth') && f1.has_truth;
 
 % algorithm_qc
 s.algorithm_qc = struct();
-s.algorithm_qc.description_ch = ['算法层 QC 判定. Task 1 阶段是 legacy 别名,', ...
-    ' Task 5/6/7 后会接入 coverage/zero_slope/recovery 真实判据.'];
+s.algorithm_qc.description_ch = ['算法层 QC 判定 (当前为 legacy qc_pass 的别名;', ...
+    ' coverage / zero_slope / recovery 判据由 reliability/ 的验收脚本单独给出).'];
 s.algorithm_qc.algorithm_qc_pass  = ...
     isfield(f1, 'algorithm_qc_pass') && logical(f1.algorithm_qc_pass);
 s.algorithm_qc.algorithm_qc_stage = safe_get_str(f1, 'algorithm_qc_stage', 'legacy_alias');
@@ -121,8 +121,8 @@ s.fit = struct( ...
     'theta_total_mrad', get_or_nan(f1, 'theta_fit_mrad',   'theta_raw_mrad'));
 
 s.uncertainty = struct();
-s.uncertainty.description_ch = ['Task 1: centroid/wls 同源 (由 u_kx*sens 派生),', ...
-    ' model/total_k2 待 Task 6/7 填'];
+s.uncertainty.description_ch = ['centroid 与 wls 同源 (均由 u_kx*sens 派生);', ...
+    ' model/total_k2 为占位字段, 当前不在 fres 中合成'];
 s.uncertainty.U_theta_x_centroid_mrad = get_or_nan(f1, 'U_theta_x_centroid_mrad');
 s.uncertainty.U_theta_y_centroid_mrad = get_or_nan(f1, 'U_theta_y_centroid_mrad');
 s.uncertainty.U_theta_x_model_mrad    = get_or_nan(f1, 'U_theta_x_model_mrad');
@@ -246,13 +246,13 @@ lines{end+1} = '|---|---|---|---|';
 lines{end+1} = sprintf('| U_centroid (k=1) | %s | %s | ✓ 已计算 (由 u_k × sens 派生, 含 chi2_red WLS scaling) |', ...
     fmt_num(get_or_nan(f1, 'U_theta_x_centroid_mrad')), ...
     fmt_num(get_or_nan(f1, 'U_theta_y_centroid_mrad')));
-lines{end+1} = sprintf('| U_model    (k=1) | %s | %s | ⏳ **待 Task 6** (stress simulation + LUT 后填) |', ...
+lines{end+1} = sprintf('| U_model    (k=1) | %s | %s | ⏳ 占位 (σ_model 由 stress 仿真单独标定, 见 SIGMA_MODEL.md) |', ...
     fmt_num_pending(get_or_nan(f1, 'U_theta_x_model_mrad')), ...
     fmt_num_pending(get_or_nan(f1, 'U_theta_y_model_mrad')));
-lines{end+1} = sprintf('| U_wls      (k=1) | %s | %s | ✓ 已计算 (Task 1 阶段 = U_centroid, Task 4+ 后分离) |', ...
+lines{end+1} = sprintf('| U_wls      (k=1) | %s | %s | ✓ 已计算 (当前与 U_centroid 同源) |', ...
     fmt_num(get_or_nan(f1, 'U_theta_x_wls_mrad')), ...
     fmt_num(get_or_nan(f1, 'U_theta_y_wls_mrad')));
-lines{end+1} = sprintf('| U_total_k2 (k=2) | %s | %s | ⏳ **待 Task 7** (合成所有分量得到最终 k=2 不确定度) |', ...
+lines{end+1} = sprintf('| U_total_k2 (k=2) | %s | %s | ⏳ 占位 (k=2 全项预算由 compute_uncertainty_raw 给出) |', ...
     fmt_num_pending(get_or_nan(f1, 'U_theta_x_total_k2_mrad')), ...
     fmt_num_pending(get_or_nan(f1, 'U_theta_y_total_k2_mrad')));
 lines{end+1} = '';
@@ -271,9 +271,9 @@ if strcmp(cfg.report_mode, 'simulation') && isfield(f1, 'has_truth') && f1.has_t
         fmt_num(abs(err_y)), fmt_num(U_y), ...
         coverage_label(abs(err_y), U_y));
     lines{end+1} = '';
-    lines{end+1} = '注: Task 1 阶段 U_model / U_total_k2 尚未估计, 当前 U_centroid 可能';
-    lines{end+1} = '低估了模型失配风险. Task 5/6 引入 stress simulation 与 kappa inflation 后,';
-    lines{end+1} = 'U_used 会更保守.';
+    lines{end+1} = '注: fres 的 U_model / U_total_k2 为占位字段. 模型失配 σ_model 由 stress 仿真';
+    lines{end+1} = '单独标定 (本装置下 ≈0, 挂钩台架 runout=0 的假定, 见 SIGMA_MODEL.md);';
+    lines{end+1} = 'k=2 全项预算由 compute_uncertainty_raw 给出.';
     lines{end+1} = '';
 end
 
@@ -292,8 +292,8 @@ if ~isempty(qc_reason)
 end
 lines{end+1} = '';
 
-% --- 新增章节: 未实现字段清单 (告诉读者哪些功能在后续 Task 添加) ---
-lines = append_pending_tasks(lines);
+% --- 新增章节: 占位字段清单 ---
+lines = append_placeholder_fields(lines);
 
 verdict_str = safe_get_str(res, 'verdict_str', '');
 if ~isempty(verdict_str)
@@ -371,8 +371,8 @@ lines = append_run_root_figure_guide(lines);
 lines{end+1} = '## 说明';
 lines{end+1} = '';
 lines{end+1} = '- 本报告各 pattern 反算独立进行, 不合成';
-lines{end+1} = '- algorithm_qc 为算法层 QC, Task 1 阶段为 legacy 别名 (= 旧 qc_pass)';
-lines{end+1} = '- U_*_centroid 是由 WLS 斜率不确定度派生的 1-sigma; Task 6/7 后会有 U_model / U_total_k2';
+lines{end+1} = '- algorithm_qc 为算法层 QC, 当前是 legacy qc_pass 的别名';
+lines{end+1} = '- U_*_centroid 是由 WLS 斜率不确定度派生的 1-sigma; U_model / U_total_k2 为占位字段';
 lines{end+1} = '- 详细数据见同目录 `summary.json` / `summary_ch.json` 以及 `per_pattern_<name>/` 子目录';
 lines{end+1} = '';
 
@@ -458,8 +458,8 @@ lines{end+1} = '- `N_kept`: 该 z 通过单帧 QC + 3σ trim 后保留的帧数 
 lines{end+1} = '- `u_mean / v_mean`: 保留帧的拟合中心均值 (pixel, 子像素)';
 lines{end+1} = '- `u_true / v_true`: 仿真注入的真中心 (含远心度 θ × z 引起的横向漂移)';
 lines{end+1} = '- `Δu / Δv = mean - true`: 该 z 点的反算偏差 (pixel)';
-lines{end+1} = '- `σ_u_wls / σ_v_wls`: 该 z 点进入远心度 WLS 的中心不确定度. Task 1 阶段 = max(σ_repeat, σ_fit)';
-lines{end+1} = '  详细分量 (σ_repeat / σ_fit / σ_model 待 Task 6) 见 `summary.json`';
+lines{end+1} = '- `σ_u_wls / σ_v_wls`: 该 z 点进入远心度 WLS 的中心不确定度 = max(σ_repeat, σ_fit)';
+lines{end+1} = '  (由 cfg.sigma_mean_combine_str 选择); 详细分量见 `summary.json`';
 lines{end+1} = '- `zres QC`: per_zpoint 聚合后的整体 QC (PASS 才进入远心度 WLS)';
 lines{end+1} = '';
 end
@@ -500,7 +500,7 @@ lines{end+1} = '';
 lines{end+1} = '- **横轴**: 不确定度源 (fit / repeat / runout / dataset)';
 lines{end+1} = '- **纵轴**: 方差贡献 (mrad²)';
 lines{end+1} = '- **怎么看**: 哪一项最高即主因';
-lines{end+1} = '  - `fit` 主导: 算法精度限制 → 增帧数 / 改 SNR / Task 4+ 模板算法';
+lines{end+1} = '  - `fit` 主导: 算法精度限制 → 增帧数 / 改 SNR / 换估计器';
 lines{end+1} = '  - `repeat` 主导: 跨帧系统漂移 → 查 stage 稳定性';
 lines{end+1} = '  - `runout` 主导: stage 跟焦有横移 → 重新标定 stage';
 lines{end+1} = '  - `dataset` 主导: z 范围太窄 → 加 z 点';
@@ -515,7 +515,7 @@ lines{end+1} = '  - `σ_repeat`: 跨帧实测散布 (std / √N_eff)';
 lines{end+1} = '  - `σ_fit`: 算法自报 σ 的 RMS';
 lines{end+1} = '  - `σ_gate`: max(repeat, fit), 进 WLS 用';
 lines{end+1} = '- **怎么看**:';
-lines{end+1} = '  - σ_repeat ≈ σ_fit → 算法 σ 估计合理 (Task 5 coverage calibration 会量化)';
+lines{end+1} = '  - σ_repeat ≈ σ_fit → 算法 σ 估计合理 (诚实性由 nominal MC 的 κ_θ_real 量化)';
 lines{end+1} = '  - σ_repeat ≫ σ_fit → 算法**过度自信**, 低估了真实不确定度';
 lines{end+1} = '  - σ_repeat ≪ σ_fit → 算法保守 (无害)';
 lines{end+1} = '  - 大 |z| 处 σ 上翘 → PSF 模糊, 边缘检测不稳, 该 z 应低权或剔除';
@@ -542,39 +542,36 @@ lines{end+1} = '### `summary_theta_err.png` — 反算误差柱状图';
 lines{end+1} = '';
 lines{end+1} = '- **纵轴**: |Δθ| (mrad)';
 lines{end+1} = '- **怎么看**: 柱越短越好; 过高的 pattern 表明该 ROI / 算法在此 pattern 上不适用';
-lines{end+1} = '  (Task 6 的 pattern × z acceptance table 会量化哪些 pattern 应 Reject / LowWeight)';
+lines{end+1} = '  (cfg 的 pattern × z acceptance 表给出哪些 pattern/z 判 Reject / LowWeight)';
 lines{end+1} = '';
 end
 
 
 % ==========================================================
-function lines = append_pending_tasks(lines)
-% 追加 "未实现字段清单" 章节, 告诉读者哪些数据要等后续 Task
-lines{end+1} = '## 未实现字段清单 (待补充功能)';
+function lines = append_placeholder_fields(lines)
+% 追加 "占位字段清单" 章节: 报告中标 ⏳ 的字段当前不在本流水线内填值, 说明它们由谁给出。
+lines{end+1} = '## 占位字段清单';
 lines{end+1} = '';
-lines{end+1} = '当前报告中标记 ⏳ 的字段尚未在 Task 1 阶段实现. 完整功能路线图:';
+lines{end+1} = '报告中标 ⏳ 的字段在本流水线中保留为 NaN 占位; 对应的量由下列途径给出:';
 lines{end+1} = '';
-lines{end+1} = '| 字段 / 功能 | 待补 Task | 说明 |';
-lines{end+1} = '|---|---|---|';
-lines{end+1} = '| `sigma_model_*_pix` (单帧 / z 点) | **Task 6** | 模型失配不确定度 (stress simulation + LUT) |';
-lines{end+1} = '| `sigma_mc_floor_*_pix` | **Task 5** | Monte Carlo random floor |';
-lines{end+1} = '| `kappa_u / kappa_v` | **Task 5** | coverage calibration inflation factor |';
-lines{end+1} = '| `U_theta_*_model_mrad` | **Task 6** | model-mismatch 在 θ 上的贡献 |';
-lines{end+1} = '| `U_theta_*_total_k2_mrad` | **Task 7** | 合成 k=2 总不确定度 |';
-lines{end+1} = '| `centroid_uncertainty_qc_pass` | **Task 5** | 单帧不确定度 QC (coverage 判据) |';
-lines{end+1} = '| `coverage_qc_pass` | **Task 5** | Monte Carlo coverage 判据 (1σ ~ 68%, 2σ ~ 95%) |';
-lines{end+1} = '| `bias_qc_pass` | **Task 5** | bias < 0.25 σ_used 判据 |';
-lines{end+1} = '| `zero_slope_qc_pass` | **Task 7** | 零远心度仿真伪斜率判据 |';
-lines{end+1} = '| `telecentricity_recovery_qc_pass` | **Task 7** | 算法整体远心度恢复能力 QC |';
-lines{end+1} = '| pattern × z acceptance class (Pass/LowWeight/Reject) | **Task 6** | 哪些 pattern/z 进入主 WLS |';
-lines{end+1} = '| template estimator (A3/A4/B 类大离焦救援) | **Task 2-4** | PSF-aware template forward model |';
+lines{end+1} = '| 字段 | 当前取值来源 |';
+lines{end+1} = '|---|---|';
+lines{end+1} = '| `sigma_model_*_pix` (单帧 / z 点) | 模板路径经 `cfg.template_default_sigma_model_pix` 进 σ_used; 结构性结论见 `SIGMA_MODEL.md` |';
+lines{end+1} = '| `sigma_mc_floor_*_pix` | 模板路径经 `cfg.template_default_sigma_mc_floor_pix` 进 σ_used |';
+lines{end+1} = '| `kappa_u / kappa_v` | 模板路径经 `cfg.template_default_kappa` 进 σ_used |';
+lines{end+1} = '| `U_theta_*_model_mrad` | σ_model 在 θ 上的贡献; 本装置下 ≈0 (挂钩台架 runout=0 的假定) |';
+lines{end+1} = '| `U_theta_*_total_k2_mrad` | k=2 全项预算由 `compute_uncertainty_raw` 直接给出 |';
+lines{end+1} = '| `centroid_uncertainty_qc_pass` / `coverage_qc_pass` / `bias_qc_pass` | 由 `reliability/run_nominal_validation` 的 κ_θ_real 验收给出 |';
+lines{end+1} = '| `zero_slope_qc_pass` | 由 `reliability/run_zero_telecentric_bias_sweep` 给出 |';
+lines{end+1} = '| `telecentricity_recovery_qc_pass` | 由 `reliability/run_precision_scan(''theta'', ...)` 的 θ-恢复扫描给出 |';
+lines{end+1} = '| pattern × z acceptance class | 由 `lookup_pattern_z_acceptance` + `cfg.use_pattern_z_acceptance` 控制 |';
 lines{end+1} = '';
 end
 
 
 % ==========================================================
 function s = fmt_num_pending(v)
-% 待 Task 实现的字段格式化: NaN → "⏳ N/A", 数值正常显示
+% 占位字段格式化: NaN → "⏳ N/A", 数值正常显示
 if ~isnumeric(v) || ~isscalar(v) || isnan(v)
     s = '⏳ N/A';
 else

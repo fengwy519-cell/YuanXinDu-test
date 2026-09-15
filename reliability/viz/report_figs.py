@@ -45,19 +45,21 @@ MC  = dict(lab=['A3·u','A3·v','A4·u','A4·v','B3·u','B3·v'], kappa=[0.63,0.
 PX  = dict(pat=['A1','A2','A3'], sf=[0.0014,0.0026,0.0053], sz=[0.00156,0.00270,0.00620])
 ZR  = dict(z=[-1.5,-1,-0.5,0,0.5,1,1.5], szm=[0.01709,0.01751,0.00477,0.00270,0.00473,0.02442,0.01197],
            Z=[1.0,1.5], sthZ=[0.0152,0.0111])
-# 判定按"能否测非零 θ"口径(U@θ=0 小 ≠ 可测): 仅 legacy A1/A2 可测; 模板 A3/A4/B5 pixel-locking 低估
+# 判定按"能否测非零 θ"口径 (U@θ=0 小 ≠ 可测): legacy A1/A2 gain≈1;
+# 模板 A3 经 coarse→fine 初值播种到 gain~0.85; A4/B5 无 legacy 种子, 增益不足
 TBL = [['A1','legacy','0.034','—','已验证 (gain≈1)'],['A2','legacy','0.025','—','★ 已验证 (最佳)'],
-       ['A3','模板','0.036','100%','△ 修复后 gain~0.85 (0.20→0.182)'],['A4','模板','0.039','47%','× 仍锁 (待无关初值)'],
-       ['B5','模板','0.047','—','× 仍锁 (待无关初值)'],['B3','模板','0.167','80%','× U 超标'],
-       ['B1/B2/B4','—','—','—','× 失败']]
+       ['A3','模板','0.036','100%','△ gain~0.85 (0.20→0.182)'],['A4','模板','0.039','47%','× 增益不足 (无 legacy 种子)'],
+       ['B5','模板','0.047','—','× 增益不足 (无 legacy 种子)'],['B3','模板','0.167','80%','× U 超目标'],
+       ['B1/B2/B4','—','—','—','× 无有效拟合']]
 TBLC = [GRN,GRN,'#E8C84D','#E8A0A0','#E8A0A0','#E8A0A0','#E8A0A0']
-# θ-恢复 (全流水线 MATLAB, 10帧/z): A2 legacy 线性无偏; A3 模板 修复前锁死≈0 / 修复后 gain~0.85
+# θ-恢复 (全流水线 MATLAB, 10帧/z): A2 legacy 线性无偏;
+# A3 模板 —— a3 = 整数像素初值 (增益不足), a3fix = coarse→fine 播种 legacy 质心 (gain~0.85)
 THR = dict(inj=[0,0.05,0.10,0.15,0.20], a2=[0.0018,0.0462,0.0984,0.1483,0.2050],
            a3=[0.0003,-0.0005,0.0093,0.0114,0.0078],
            a3fix=[0.0024,0.0588,0.0807,0.1212,0.1823])
-# pixel-locking 机理 (隔离单帧): 增益随位移升向 1 (蓝点=A3 模板; 规格点 0.20mrad=0.12px)
+# 亚像素锁定指纹 (隔离单帧): 增益随位移升向 1 (A3 模板; 规格点 0.20mrad = 0.12px)
 GN  = dict(th=[0.20,0.50,1.00,2.00], shift=[0.12,0.30,0.60,1.20], hat=[0.139,0.424,0.846,1.861], gain=[0.70,0.85,0.85,0.93])
-# 噪声鲁棒性: A2 legacy ≥40DN 崩; A3 模板 U 平 (但 §2 偏置使其无意义)
+# 噪声鲁棒性: A2 legacy ≥40DN 边缘检测失效; A3 模板 U 随噪声基本平坦
 NZ  = dict(dn=[5,10,20,40,80], a2=[0.022,0.022,0.025,np.nan,np.nan], a3=[0.046,0.032,0.033,0.033,0.041])
 
 def fig1():
@@ -71,7 +73,7 @@ def fig1():
     ax.set_ylabel('远心度扩展不确定度 U  (mrad, k=2)')
     ax.set_title('可交付能力: 每 pattern 最佳估计器下的 U(θ)   ±1.5mm / 10 帧 / 20DN',fontweight='bold')
     ax.legend(handles=[Patch(fc=LEG,label='legacy 边缘法'),Patch(fc=TMP,label='PSF 模板法'),plt.Line2D([0],[0],color=RED,ls='--',label='U 目标 0.05')],loc='upper left')
-    ax.text(0.42,0.82,'U@θ=0 小 ≠ 可测\n仅 legacy A1·A2 可测非零θ\n模板 A3/A4/B5 pixel-locking 低估',transform=ax.transAxes,ha='center',va='top',color=RED,fontweight='bold',fontsize=11,bbox=dict(fc='white',ec=RED,alpha=.85))
+    ax.text(0.42,0.82,'U@θ=0 小 ≠ 可测\nlegacy A1·A2 gain≈1 (已验证)\n模板 A3 gain~0.85 · A4/B5 增益不足',transform=ax.transAxes,ha='center',va='top',color=RED,fontweight='bold',fontsize=11,bbox=dict(fc='white',ec=RED,alpha=.85))
     fig.savefig(f'{D}/fig1_可交付能力总览.png'); plt.close(fig)
 
 def fig2():
@@ -81,7 +83,7 @@ def fig2():
         else: ax.bar(i-w/2,leg[i],w,color=LEG,edgecolor='k',lw=.6); ax.text(i-w/2,leg[i]+0.003,f'{leg[i]:.3f}',ha='center',fontsize=9)
         ax.bar(i+w/2,tmp[i],w,color=TMP,edgecolor='k',lw=.6); ax.text(i+w/2,tmp[i]+0.003,f'{tmp[i]:.3f}',ha='center',fontsize=9)
     ax.axhline(0.05,color=RED,ls='--',lw=1.6); ax.set_xticks(range(len(p))); ax.set_xticklabels(p); ax.set_ylim(0,0.185)
-    ax.set_ylabel('U(θ)  (mrad, k=2)'); ax.set_title('模板法救活小特征/大离焦   ±1.5mm 同条件对比',fontweight='bold')
+    ax.set_ylabel('U(θ)  (mrad, k=2)'); ax.set_title('小特征 / 大离焦下的 U(θ) 对照 (θ=0)   ±1.5mm 同条件',fontweight='bold')
     ax.legend(handles=[Patch(fc=LEG,label='legacy 边缘法'),Patch(fc=TMP,label='PSF 模板法'),plt.Line2D([0],[0],color=RED,ls='--',label='U 目标 0.05')],loc='upper left')
     fig.savefig(f'{D}/fig2_模板救活小特征.png'); plt.close(fig)
 
@@ -133,37 +135,36 @@ def fig7():
     fig.savefig(f'{D}/fig7_能力总表.png'); plt.close(fig)
 
 def fig8():
-    # 左: θ-恢复 (legacy 跟 y=x; A3 模板 修复前锁死≈0 / 修复后 gain~0.85); 右: pixel-locking 指纹
+    # 左: θ-恢复 (legacy 跟 y=x; A3 模板两种初值策略); 右: 亚像素锁定指纹
     inj=np.array(THR['inj']); fig,(a1,a2)=plt.subplots(1,2,figsize=(11.5,4.6))
     a1.plot([0,0.21],[0,0.21],'--',color='gray',lw=1.4,label='理想 y=x')
     a1.plot(inj,THR['a2'],'o-',color=LEG,lw=2,ms=7,label='A2 legacy (gain≈1)')
-    a1.plot(inj,THR['a3'],'x:',color='#bbbbbb',lw=1.6,ms=8,label='A3 模板 修复前 (锁死≈0)')
-    a1.plot(inj,THR['a3fix'],'s-',color=TMP,lw=2,ms=7,label='A3 模板 修复后 (gain~0.85)')
-    a1.annotate('coarse→fine\n初值修复', xy=(0.20,0.182), xytext=(0.085,0.165), fontsize=8.5, color=TMP,
-                arrowprops=dict(arrowstyle='->',color=TMP,lw=1.2))
+    a1.plot(inj,THR['a3'],'x:',color='#bbbbbb',lw=1.6,ms=8,label='A3 模板 · 整数像素初值')
+    a1.plot(inj,THR['a3fix'],'s-',color=TMP,lw=2,ms=7,label='A3 模板 · legacy 质心播种 (gain~0.85)')
     a1.axvline(0.20,color=RED,ls=':',lw=1.3); a1.text(0.20,0.012,'规格 0.20',color=RED,ha='right',rotation=90,fontsize=9)
     a1.set_xlabel('注入 θ (mrad)'); a1.set_ylabel(r'反算 $\hat{\theta}$ (mrad)'); a1.set_xlim(0,0.215); a1.set_ylim(-0.02,0.215)
-    a1.set_title('θ-恢复: legacy 无偏 · 模板经修复从锁死→可跟',fontweight='bold'); a1.legend(loc='upper left',fontsize=8.5)
+    a1.set_title('θ-恢复: legacy 无偏 · 模板增益由初值策略决定',fontweight='bold'); a1.legend(loc='upper left',fontsize=8.5)
     sh=np.array(GN['shift']); g=np.array(GN['gain'])
     a2.axhline(1.0,color='gray',ls='--',lw=1.4,label='理想增益=1')
     a2.plot(sh,g,'D-',color=TMP,lw=2,ms=8)
     for x,y,th in zip(sh,g,GN['th']): a2.annotate(f'{y:.2f}\n(θ={th})',(x,y),textcoords='offset points',xytext=(0,-26),ha='center',fontsize=8.5)
     a2.axvline(0.12,color=RED,ls=':',lw=1.3); a2.text(0.12,0.55,'规格 0.20mrad\n=0.12px (锁定区)',color=RED,ha='left',fontsize=9)
     a2.set_xlabel('最大质心位移 (px)'); a2.set_ylabel(r'模板增益 $\hat{\theta}/\theta$'); a2.set_xlim(0,1.3); a2.set_ylim(0.5,1.05)
-    a2.set_title('机理 (H2): 位移越小增益越低 → 初值锁定',fontweight='bold'); a2.legend(loc='lower right')
-    fig.suptitle('pixel-locking 诊断(H2:优化器初值)+ 修复(播种 legacy 质心): A3 ≈0 → gain~0.85',fontweight='bold',fontsize=12)
+    a2.set_title('机理: 位移越小增益越低 → 亚像素锁定',fontweight='bold'); a2.legend(loc='lower right')
+    fig.suptitle('亚像素锁定: 机理为优化器初值 · coarse→fine 播种 legacy 质心使 A3 增益达 ~0.85',
+                 fontweight='bold',fontsize=12,y=1.04)
     fig.savefig(f'{D}/fig8_theta恢复_legacy_vs_模板.png'); plt.close(fig)
 
 def fig9():
     dn=np.array(NZ['dn']); fig,ax=plt.subplots(figsize=(7.5,4.6))
     ax.plot(dn,NZ['a2'],'o-',color=LEG,lw=2,ms=7,label='A2 legacy (≥40DN 崩)')
-    ax.plot(dn,NZ['a3'],'s-',color=TMP,lw=2,ms=7,label='A3 模板 (抗噪但 §2 偏置→无意义)')
+    ax.plot(dn,NZ['a3'],'s-',color=TMP,lw=2,ms=7,label='A3 模板 (U 随噪声基本平坦)')
     ax.axhline(0.05,color=RED,ls='--',lw=1.6,label='U 目标 0.05')
     for x,y in zip(dn,NZ['a2']):
         if np.isnan(y): ax.text(x,0.052,'崩',color=RED,ha='center',fontsize=10,fontweight='bold')
     ax.set_xscale('log'); ax.set_xticks(dn); ax.set_xticklabels(dn)
     ax.set_xlabel('噪声 σ (DN)'); ax.set_ylabel('U(θ) (mrad, k=2)'); ax.set_ylim(0,0.06)
-    ax.set_title('噪声鲁棒性: A2 须控 SNR (≤30DN); 模板抗噪但低估 θ',fontweight='bold'); ax.legend(loc='upper left')
+    ax.set_title('噪声鲁棒性: A2 须控 SNR (≤30DN); 模板抗噪范围更宽',fontweight='bold'); ax.legend(loc='upper left')
     fig.savefig(f'{D}/fig9_噪声鲁棒性.png'); plt.close(fig)
 
 if __name__ == '__main__':

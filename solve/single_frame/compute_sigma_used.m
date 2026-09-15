@@ -1,6 +1,6 @@
 function [sigma_used_u_pix, sigma_used_v_pix, components] = compute_sigma_used( ...
         sigma_fit_u_pix, sigma_fit_v_pix, lut, cfg)
-% compute_sigma_used  (Task 4B) 把 fit 协方差 + LUT 分量合并为保守 sigma_used
+% compute_sigma_used 把 fit 协方差 + LUT 分量合并为保守 sigma_used
 %
 % 用法:
 %   [su, sv]     = compute_sigma_used(sigma_fit_u, sigma_fit_v, lut, cfg);
@@ -26,7 +26,7 @@ function [sigma_used_u_pix, sigma_used_v_pix, components] = compute_sigma_used( 
 %                        .v.* 同
 %                        .lut                 透传输入 (用于审计)
 %
-% 公式 (HANDOFF §5.2):
+% 公式 (计量口径见 PROJECT_SPEC.md §5.2):
 %   sigma_used_u = max(κ_u · σ_fit_u,
 %                      σ_mc_floor_u,
 %                      σ_model_u,
@@ -34,7 +34,7 @@ function [sigma_used_u_pix, sigma_used_v_pix, components] = compute_sigma_used( 
 %
 % 设计:
 %   - 保守取 max — 任何分量过大都让 sigma_used 跟着大 (放大 → 不会低估);
-%   - 不在这里加 PSF / pattern-aware 调整, 那是 LUT 的职责 (Task 5/6);
+%   - 不在这里加 PSF / pattern-aware 调整, 那是 LUT 的职责;
 %   - 输出 components 给上层做诊断 / 报告 (哪个分量在 dominate);
 %   - sigma_fit ≥ 0 或 NaN/Inf 都能正确传递 (low_observability 路径).
 %

@@ -1,13 +1,13 @@
 function out = probe_inverse_crime(probe_opts)
-% probe_inverse_crime  (Task 5E 探针 1) A3/A4 偏置归因: 模型失配 vs 优化器 pixel-locking
+% probe_inverse_crime  A3/A4 偏置归因: 模型失配 vs 优化器亚像素锁定
 %
 % 用法 (项目根目录, Octave/MATLAB):
 %   probe_inverse_crime();
 %   out = probe_inverse_crime(struct('patterns', {{'A4','A3'}}, 'noise_DN', 0));
 %
-% 背景 (见 TASK5_DIAGNOSIS_AND_PLAN.md §2.1 / §6 探针1):
-%   诊断显示 A3/A4 在 phase=0.25/0.75 处有随 |z| 增大的系统偏置
-%   (A4 ph=0.25: z=0→+0.013, z=±0.5→+0.05, z=±1.5→+0.135 pix), phase=0.50 干净.
+% 要回答的问题:
+%   A3/A4 在偏离整像素的相位 (phase=0.25/0.75) 处有随 |z| 增大的单帧质心偏置
+%   (A4 ph=0.25: z=0→+0.013, z=±0.5→+0.05, z=±1.5→+0.135 pix), 而 phase=0.50 干净.
 %   两种机制候选:
 %     (H1 模型失配) fit 前向模型保真度不足: 模板 aa=4 + conv2 ≠ 仿真器 oversample=10.
 %                   优化器把"稍不准的模板"正确拟合上去 → 系统偏置, 但优化器本身无偏.

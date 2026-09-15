@@ -16,7 +16,7 @@ function [ok, msg] = validate_cfg(cfg)
 %   error 由调用方 try/catch 捕获时也能返回结构化错误.
 %
 % 检查项:
-%   (1) 字段存在性: cfg_default.m 中定义的每个字段都必须存在 (背景见 CONTEXT.md §9)
+%   (1) 字段存在性: cfg_default.m 中定义的每个字段都必须存在 (阈值唯一来源, 见 ARCHITECTURE.md §7)
 %   (2) 类型与取值范围合理性
 %   (3) 枚举类字符串字段必须在允许集合内
 
@@ -58,7 +58,7 @@ required_fields = { ...
     'output_dir_base', 'test_output_dir_base', ... % 输出路径
     'run_seed', ... % 通用
     'estimator_mode', 'template_uncertainty_mode', 'report_mode', ...
-    'template_primary_patterns', 'use_pattern_z_acceptance' ... % Pipeline 模式开关 (Task 0)
+    'template_primary_patterns', 'use_pattern_z_acceptance' ... % Pipeline 模式开关
     };
 
 for kk = 1:numel(required_fields)
@@ -300,7 +300,7 @@ for pname = {'output_dir_base', 'test_output_dir_base'}
     end
 end
 
-% Pipeline 模式开关 (Task 0): 枚举字段
+% Pipeline 模式开关: 枚举字段
 allowed_estimator_modes = {'legacy', 'template_shadow', 'template_primary'};
 if ~(ischar(cfg.estimator_mode) && ...
         any(strcmp(cfg.estimator_mode, allowed_estimator_modes)))

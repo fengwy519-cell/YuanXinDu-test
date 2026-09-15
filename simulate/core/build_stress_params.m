@@ -1,5 +1,5 @@
 function stress = build_stress_params(opts)
-% build_stress_params  (Task 6) 构造 stress 扰动参数 (注入仿真器, 拟合不知情 → 量 σ_model)
+% build_stress_params  构造 stress 扰动参数 (注入仿真器, 拟合不知情 → 量 σ_model)
 %
 % 用法:
 %   stress = build_stress_params();                      % 全 off (与非 stress 仿真 bit-exact)
@@ -10,7 +10,7 @@ function stress = build_stress_params(opts)
 % 平面背景/Gaussian PSF)。于是 θ̂ - θ_true = 该扰动引入的系统误差 = σ_model(Type-B)。
 % 全部默认 0/off → 仿真输出与无 stress 路径 bit-exact(每个注入点都有 ~=默认 的守卫)。
 %
-% σ 对 θ(质心斜率) 的影响关键(承接 nominal E6/E13): **偶-in-z 扰动不偏 θ**(只抬 U);
+% σ 对 θ(质心斜率) 的影响关键: **偶-in-z 扰动不偏 θ**(只抬 U);
 % θ 的 σ_model 主来自 **odd-in-z / 穿焦不对称**。各旋钮按此标注:
 %
 % 旋钮 (字段 → 物理来源 / 对 θ 的性质 / 对应测量装置规格):

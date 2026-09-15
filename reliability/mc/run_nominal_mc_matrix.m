@@ -1,9 +1,9 @@
 function [records, summary] = run_nominal_mc_matrix(mc_cfg, cfg)
-% run_nominal_mc_matrix  (Task 5A) Nominal Monte Carlo 主驱动
+% run_nominal_mc_matrix  Nominal Monte Carlo 主驱动
 %
 % 跑 (pattern × z × noise × phase × seed) 矩阵, 每 cell 跑 n_seeds 次拟合,
 % 收集 e_u/e_v 及 sigma_used 等分量到扁平 records struct array.
-% 不在本函数里做 coverage 统计 / LUT 写出 — 那是 Task 5B/5C.
+% 不在本函数里做统计汇总 / LUT 写出 — 那是验收脚本的事.
 %
 % 用法:
 %   mc_cfg = get_mc_preset('small');             % 1,350 fits
@@ -41,13 +41,13 @@ function [records, summary] = run_nominal_mc_matrix(mc_cfg, cfg)
 %   - parfor-safe: 每 job 都是独立 run_single_mc_fit, 不共享状态.
 %   - 进度打印控制总输出量: small preset 27 行, full preset 21 行 (每 5%).
 %   - 失败的 fit 也写入 records (record.error_id ≠ ''), 不抛出, 不退出循环.
-%     这样 Task 5B 可以统计 error_rate 进 coverage table.
+%     这样下游可以统计 error_rate.
 
 if nargin < 2 || isempty(cfg)
     cfg = cfg_default();
 end
 
-% 输入校验 (Task 5E Step A: phases_pix 不再是矩阵维度, 改 per-ray 连续 phase)
+% 输入校验 (phase 为 per-ray 连续采样, 不是矩阵维度)
 required = {'patterns','z_mm','sigma_noise_DN','n_seeds','seed_base'};
 for k = 1:numel(required)
     assert(isfield(mc_cfg, required{k}), ...

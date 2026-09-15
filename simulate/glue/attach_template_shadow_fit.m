@@ -1,6 +1,6 @@
 function fr = attach_template_shadow_fit(fr, patch, feature_spec, cfg, ...
                                           z_mm, u_init_pix, v_init_pix)
-% attach_template_shadow_fit  (Task 3 + 4C) 把 template centroid fit 挂到
+% attach_template_shadow_fit  把 template centroid fit 挂到
 %   fr.diagnostics.template; 在 cfg.estimator_mode='template_primary' + 白名单
 %   pattern + template 成功的条件下, 进一步用 template 结果替代 legacy 主字段.
 %
@@ -51,7 +51,7 @@ function fr = attach_template_shadow_fit(fr, patch, feature_spec, cfg, ...
 %   1. legacy 默认零侵入 (bit-exact 守护见 test_run_pattern_template_shadow);
 %   2. 白名单替换只动 6 个 fr 字段 (u_c_pix / v_c_pix / sigma_center_u/v_pix /
 %      qc_pass / qc_reason), 其他字段都靠 add_fit_alias_fields 重算同步;
-%   3. struct array 字段一致性 (CONTEXT.md §8.4): 同一 pattern run 内, 所有
+%   3. struct array 字段一致性 (ARCHITECTURE.md §6): 同一 pattern run 内, 所有
 %      frame 要么全替换要么全不替换 (whitelist 是 pattern-level 决定), 顶层
 %      fr 字段集不变 (sigma_center_*_pix 等本来就存在, 只是值改了);
 %   4. try/catch 兜底确保 template 异常不崩 legacy.
@@ -105,7 +105,7 @@ end
 
 fr.diagnostics.template = template_result;
 
-% Task 4C: template_primary 主结果替换 (白名单 + template 成功才动)
+% template_primary 主结果替换 (白名单 + template 成功才动)
 if strcmp(cfg.estimator_mode, 'template_primary') ...
         && local_is_in_primary_whitelist(feature_spec, cfg) ...
         && local_template_replaceable(template_result)

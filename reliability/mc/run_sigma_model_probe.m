@@ -1,5 +1,5 @@
 function result = run_sigma_model_probe(probe_cfg, cfg)
-% run_sigma_model_probe  (Task 6) 通过真实交付物链路度量各 stress/z-误差项的 θ σ_model
+% run_sigma_model_probe  通过真实交付物链路度量各 stress/z-误差项的 θ σ_model
 %
 % 思路: 同一组 ray(连续相位, noise=0) 先跑 baseline(无扰动) 得 θ̂ 基线, 再逐个 scenario
 % 注入扰动(只进仿真, 拟合不知情)重跑, 用 validate_nominal_deliverable 的真实链路
@@ -7,7 +7,7 @@ function result = run_sigma_model_probe(probe_cfg, cfg)
 %   σ_model_systematic = mean_rays(θ̂_scenario) - mean_rays(θ̂_baseline)   (系统偏移)
 %   σ_model_scatter    = std_rays(θ̂_scenario)  - std_rays(θ̂_baseline)    (散布抬升)
 % 二者按物理性质择一为该项 σ_model(Type-B): 偶/常数扰动多走 systematic, 随机 z-jitter
-% 多走 scatter。noise=0 → θ̂ 跨 ray 的散布纯来自相位 pixel-locking(偶, E13), 其均值
+% 多走 scatter。noise=0 → θ̂ 跨 ray 的散布纯来自相位相关的亚像素锁定(偶), 其均值
 % ≈真实系统项, 故 baseline 均值≈0、scenario 均值=该扰动引入的伪 θ。
 %
 % 用法:

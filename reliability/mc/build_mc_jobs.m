@@ -1,5 +1,5 @@
 function jobs = build_mc_jobs(mc_cfg)
-% build_mc_jobs  (Task 5A; 5E Step A 连续 phase; 5E 多帧 MC) 展开 MC 矩阵为扁平 job 列表
+% build_mc_jobs  (per-ray 连续 phase + 多帧) 展开 MC 矩阵为扁平 job 列表
 %
 % 用法:
 %   jobs = build_mc_jobs(mc_cfg);   % mc_cfg 来自 get_mc_preset
@@ -26,7 +26,7 @@ function jobs = build_mc_jobs(mc_cfg)
 %   .frame_idx          uint32, (ray,z) 内帧序号 (1..n_frames)
 %   .seed               uint32, 该 (ray,z,frame) 的 noise 种子 (= seed_base + job_idx, 确定性)
 %
-% === Task 5E 结构 (Path B) ===
+% === job 结构 ===
 % 1) **连续 phase** (Step A): 每 ray 用 seed 派生一组连续 phase ∈ [0,1) (u/v 独立),
 %    取代离散 {0.25,0.5,0.75} 三相位 (人为三峰).
 % 2) **ray = 一次焦面扫描 (一个 phase, 跨所有 z)**; z 在 ray 内层. 同 ray 跨 z 共享 phase.

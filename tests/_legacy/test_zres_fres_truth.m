@@ -1,5 +1,5 @@
 function test_zres_fres_truth(test_output_dir_base)
-% test_zres_fres_truth  Task 1 commit B:
+% test_zres_fres_truth
 %   验证 per_zpoint / per_feature_round 的 truth 聚合 + alias + fit_truth_slope_equal_weight
 %
 % 测试:
@@ -16,7 +16,7 @@ function test_zres_fres_truth(test_output_dir_base)
 %     T10 per_feature_round: 有 truth 的 zres → theta_x_truth_mrad 准确
 %     T11 per_feature_round: err_theta_x_mrad = theta_fit - theta_truth
 %     T12 per_feature_round: U_theta_x_centroid_mrad / wls_mrad alias 数值一致
-%     T13 per_feature_round: U_theta_x_model_mrad / total_k2_mrad 应为 NaN (Task 1)
+%     T13 per_feature_round: U_theta_x_model_mrad / total_k2_mrad 应为 NaN
 %     T14 per_feature_round: algorithm_qc_pass / reason 与 qc_pass / reason 同步
 %     T15 per_feature_round: qc fail 路径下新字段填齐 + algorithm_qc_pass=false
 %   集成:
@@ -162,9 +162,9 @@ function test_zres_fres_truth(test_output_dir_base)
     assert(abs(fres10.err_theta_y_mrad) < 1e-10, ...
         sprintf('T11: err_theta_y %.3g, should be ~0', fres10.err_theta_y_mrad));
 
-    % T12: U_theta_*_centroid_mrad / wls_mrad 在 Task 1 应相等
+    % T12: U_theta_*_centroid_mrad / wls_mrad 应相等
     assert(abs(fres10.U_theta_x_centroid_mrad - fres10.U_theta_x_wls_mrad) < 1e-15, ...
-        'T12: U_theta_x centroid != wls in Task 1 alias');
+        'T12: U_theta_x centroid != wls alias');
     assert(fres10.U_theta_x_centroid_mrad > 0, ...
         sprintf('T12: U_centroid should be > 0, got %g', fres10.U_theta_x_centroid_mrad));
 
@@ -241,8 +241,8 @@ function test_zres_fres_truth(test_output_dir_base)
                     f1.theta_x_truth_mrad, truth.theta_x_obj_truth_mrad, err_truth));
         assert(isfinite(f1.U_theta_x_centroid_mrad), ...
             'T16: U_theta_x_centroid should be finite');
-        assert(isnan(f1.U_theta_x_model_mrad), 'T16: U_theta_model NaN in Task 1');
-        assert(isnan(f1.U_theta_x_total_k2_mrad), 'T16: U_total_k2 NaN in Task 1');
+        assert(isnan(f1.U_theta_x_model_mrad), 'T16: U_theta_model should be NaN');
+        assert(isnan(f1.U_theta_x_total_k2_mrad), 'T16: U_total_k2 should be NaN');
     else
         fprintf('  T16 note: A2 fres qc_fail in short run, skipping fit assertions\n');
     end
@@ -338,7 +338,7 @@ end
 
 
 function zrs = make_zpoints_truth(z_list, kx, ky, u0, v0, sigma)
-% 含 truth 字段的 zres array (与 per_zpoint 经 Task 1 升级后输出一致)
+% 含 truth 字段的 zres array (与 per_zpoint 输出一致)
 zrs = make_zpoints_legacy(z_list, kx, ky, u0, v0, sigma);
 for i = 1:numel(z_list)
     z = z_list(i);

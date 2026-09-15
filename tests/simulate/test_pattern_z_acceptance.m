@@ -1,5 +1,5 @@
 function test_pattern_z_acceptance(output_dir_base)
-% test_pattern_z_acceptance — (Task 7) acceptance 门分类 lookup_pattern_z_acceptance 单测
+% test_pattern_z_acceptance — acceptance 门分类 lookup_pattern_z_acceptance 单测
 %
 % 守护什么: pattern×z 验收门的分类规则 (Reject/LowWeight/Pass) 与 cfg 一致、
 %   优先级正确、cfg 默认值合理。纯逻辑 (无图像/优化器) → 秒级、Octave 可跑。

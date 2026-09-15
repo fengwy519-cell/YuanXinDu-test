@@ -64,7 +64,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     if ~isfield(opts, 'viz_dir'),       opts.viz_dir       = '';                      end
     if ~isfield(opts, 'N_z_min'),       opts.N_z_min       = 3;                       end
     if ~isfield(opts, 'verbose'),       opts.verbose       = false;                   end
-    % Task 1: return_frame_results=true 时, res.all_frame_results 暴露全部单帧 (供
+    % return_frame_results=true 时, res.all_frame_results 暴露全部单帧 (供
     % CSV writer / unit test 检查 truth_snapshot/alias 字段); 默认 false 不增内存.
     if ~isfield(opts, 'return_frame_results'), opts.return_frame_results = false;     end
 
@@ -73,7 +73,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     if ~isfield(truth, 'test_mode_str'),         truth.test_mode_str = 'object'; end
     test_mode_str = truth.test_mode_str;
 
-    % Task 0: 二次校验 pipeline 模式开关 (legacy 默认值下无副作用)
+    % 二次校验 pipeline 模式开关 (legacy 默认值下无副作用)
     cfg = validate_pipeline_config(cfg);
 
     t_start = tic;
@@ -116,7 +116,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     all_qc_reasons   = {};               % 全部帧 reasons (用于全局计数)
 
     all_fres = struct([]);
-    all_frame_results_accum = struct([]);  % Task 1: 仅 opts.return_frame_results=true 时填
+    all_frame_results_accum = struct([]);  % 仅 opts.return_frame_results=true 时填
 
     %% ========== 5. 主循环: round × z × frame ==========
 
@@ -184,7 +184,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 fr.round_id      = round_id;
                 fr.test_mode_str = test_mode_str;
 
-                % Task 1: truth 注入 + fit/QC alias (注入顺序: truth → fit alias → qc alias.
+                % truth 注入 + fit/QC alias (注入顺序: truth → fit alias → qc alias.
                 % add_fit_alias_fields 依赖 attach_truth_snapshot 提供 has_truth/u_true_pix
                 % 才能算 err_*. 三件套都不修改原 fit 字段, 只新增.)
                 fr = attach_truth_snapshot(fr, patch, ...
@@ -193,7 +193,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
                 fr = add_fit_alias_fields(fr);
                 fr = add_algorithm_qc_alias_fields(fr);
 
-                % Task 3 (shadow): cfg.estimator_mode != 'legacy' 时把 template
+                % shadow 接入: cfg.estimator_mode != 'legacy' 时把 template
                 % centroid fit 挂到 fr.diagnostics.template (不替换主结果);
                 % legacy 模式下零开销 no-op, 保 bit-exact.
                 fr = attach_template_shadow_fit(fr, patch, feature_spec, cfg, ...
@@ -230,7 +230,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             zres.z_nominal_mm = z;
             zres.z_actual_mm  = z;
 
-            % Task 7: pattern×z acceptance gate (默认 off → bit-exact)。分类记入
+            % pattern×z acceptance gate (默认 off → bit-exact)。分类记入
             % zres.acceptance_*; on 时 Reject 跳过该 z, LowWeight 放大 σ_wls 降权。
             zres.acceptance_class  = 'Pass';
             zres.acceptance_reason = 'ok';
@@ -317,7 +317,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
     res.all_zres_last_round = all_zres;   % 给绘图用 (最后一轮的 per_zpoint 结果)
     res.summary        = summary;
     res.opts_used      = opts;
-    % Task 1: opts.return_frame_results=true 时暴露所有单帧 frame_result
+    % opts.return_frame_results=true 时暴露所有单帧 frame_result
     % (含 truth_snapshot / u_fit_pix / err_u_pix / sigma_used_u_pix 等 alias 字段).
     % 默认 false, 不影响现有调用者内存占用.
     if opts.return_frame_results
@@ -369,7 +369,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
 
     res.elapsed_s = toc(t_start);
 
-    % Task 1C: 当 viz_dir 已设, 同时写一份 per-pattern summary.json
+    % 当 viz_dir 已设, 同时写一份 per-pattern summary.json
     % (与现有 PNG/CSV 输出位置一致, 供报告/CI 消费)
     if ~isempty(opts.viz_dir)
         try
@@ -378,7 +378,7 @@ function res = run_pattern_telecentricity(pattern_name, field_uv, truth, cfg, op
             warning('run_pattern_telecentricity:summary_json_write', ...
                 'summary.json write failed: %s', err.message);
         end
-        % Task 1D: 中文报告 (summary_ch.json + report_ch.md)
+        % 中文报告 (summary_ch.json + report_ch.md)
         try
             write_chinese_report(res, opts.viz_dir, cfg);
         catch err

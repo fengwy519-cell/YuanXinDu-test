@@ -1,5 +1,5 @@
 function out = run_precision_compare(mode, opts)
-% run_precision_compare  (Task 7+) 同条件下 legacy vs 模板法 并排精度对比
+% run_precision_compare  同条件下 legacy vs 模板法 并排精度对比
 %
 % 背景: 流水线不会"legacy 失败自动切模板"—— 估计器由 cfg.estimator_mode 静态选定。
 % 本工具就是帮你在**完全相同条件**下, 分别用 legacy 与 template_primary 各跑一遍

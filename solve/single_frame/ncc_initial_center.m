@@ -1,7 +1,7 @@
 function [u_ncc_pix, v_ncc_pix, info] = ncc_initial_center( ...
         image_patch, template_patch, u_init_pix, v_init_pix, ...
         u_template_center_pix, v_template_center_pix, opts)
-% ncc_initial_center  (Task 2) 用 normalized cross-correlation 找质心粗位置
+% ncc_initial_center 用 normalized cross-correlation 找质心粗位置
 %
 % 用法:
 %   [u, v, info] = ncc_initial_center(I_DN, T, u_init, v_init, u_tc, v_tc);
@@ -45,7 +45,7 @@ function [u_ncc_pix, v_ncc_pix, info] = ncc_initial_center( ...
 %
 % 注意:
 %   - 失败时 (峰过低 / 在边界), 返回 init + ok=false, 不报错.
-%   - 仅作 Task 3 fit_template_center 的初值; 不应作硬 fail 条件.
+%   - 仅作 fit_template_center 的初值; 不应作硬 fail 条件.
 %   - 依赖 Image Processing Toolbox 的 normxcorr2 (项目已要求).
 
 if nargin < 7 || isempty(opts), opts = struct(); end

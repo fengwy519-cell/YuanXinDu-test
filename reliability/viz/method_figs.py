@@ -3,8 +3,8 @@
 #   python3 reliability/viz/method_figs.py  →  results/figs/method_legacy_vs_template.png
 #
 # 与 arch_figs / report_figs 同字体栈与配色。图中合成影像仅作示意 (简化渲染),
-# 不替代真实 simulate_feature_patch; 科学结论 (gain / U / pixel-locking) 取自
-# results/SIMULATION_RESULTS.md 与 ERROR_LOG.md。
+# 不替代真实 simulate_feature_patch; 科学结论 (gain / U / 亚像素锁定) 取自
+# results/SIMULATION_RESULTS.md。
 import os
 import numpy as np
 import matplotlib; matplotlib.use('Agg')
@@ -181,12 +181,12 @@ def fig_methods():
     bg.text(0.745, 0.347, '适用域与证据 (仿真)', ha='center', fontsize=10.2, fontweight='bold', color=ORG_E)
     bg.text(0.535, 0.300, '【可用】大离焦/小特征仍出数 (救 A3/A4/B5)', fontsize=9.2, color=GRN_E)
     bg.text(0.55, 0.271, 'θ=0 处 U 小且诚实; 抗噪到 80 DN', fontsize=8.9, color='black')
-    bg.text(0.535, 0.232, '【失效】pixel-locking (亚像素锁定)：核心缺陷', fontsize=9.2, color=RED_E)
+    bg.text(0.535, 0.232, '【边界】亚像素锁定：小位移增益不足', fontsize=9.2, color=RED_E)
     bg.text(0.55, 0.203, '规格量级位移仅 0.12 px → 被锁向整数栅格', fontsize=8.9, color='black')
-    bg.text(0.55, 0.176, '→ 系统性低估 (0.20→0.008, gain≈0) → 漏检风险', fontsize=8.9, color='black')
-    bg.text(0.535, 0.137, '【缓解】coarse→fine：播种 legacy 质心 + LM', fontsize=9.2, color='#b8860b')
-    bg.text(0.55, 0.108, '隔离验证 gain 0.13→0.97；全链路效力待补', fontsize=8.9, color='black')
-    bg.text(0.55, 0.081, 'A4/B5 (legacy 失败→无种子) 仍锁', fontsize=8.9, color='black')
+    bg.text(0.55, 0.176, '→ 整数像素初值下 gain≈0 → 低估 → 漏检风险', fontsize=8.9, color='black')
+    bg.text(0.535, 0.137, '【初值】coarse→fine：播种 legacy 质心 + LM', fontsize=9.2, color='#b8860b')
+    bg.text(0.55, 0.108, '隔离 gain 0.97 · 全链路 A3 gain≈0.85 (0.20→0.182)', fontsize=8.9, color='black')
+    bg.text(0.55, 0.081, 'A4/B5 (legacy 不出心→无种子) 增益不足', fontsize=8.9, color='black')
 
     out = 'results/figs/method_legacy_vs_template.png'
     os.makedirs('results/figs', exist_ok=True)

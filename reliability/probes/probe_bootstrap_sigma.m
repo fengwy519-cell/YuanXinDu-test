@@ -1,11 +1,11 @@
 function out = probe_bootstrap_sigma(probe_opts)
-% probe_bootstrap_sigma  (Task 5E 探针 2) B3 协方差低估: 多盆地/重尾 vs 公式 bug
+% probe_bootstrap_sigma  B3 协方差低估归因: 多盆地/重尾 vs 公式问题
 %
 % 用法 (项目根目录, Octave/MATLAB):
 %   probe_bootstrap_sigma();
 %   out = probe_bootstrap_sigma(struct('n_seeds', 80));
 %
-% 背景 (见 TASK5_DIAGNOSIS_AND_PLAN.md §2.2 / §6 探针2):
+% 要回答的问题:
 %   B3 z=0 真实散布 std≈0.03-0.04 pix, 但 Hessian σ_fit≈0.0006-0.0008 pix,
 %   κ=35-55. 细单线弱可辨识, CRLB/Hessian 系统低估方差.
 %

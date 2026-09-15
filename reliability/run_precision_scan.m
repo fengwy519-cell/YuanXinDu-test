@@ -2,19 +2,24 @@ function out = run_precision_scan(mode, opts)
 % run_precision_scan  分层精度扫描 —— 一次给出三层精度:
 %   L1 单帧质心 (px) · L2 单 Z 均值 (px, 当前 N_frame) · L3 远心度 (mrad, σ_θ/U/bias)
 %
-% 三种扫描 (mode):
-%   'z'      固定 pattern, 扫 z —— 看 L1/L2 随离焦怎么退化 + σ_θ 随对称 z-范围怎么变
-%            (给"z 扫描范围怎么定"的依据: 杠杆 √Szz vs 大|z|模糊 的权衡)
+% 五种扫描 (mode):
+%   'z'       固定 pattern, 扫 z —— 看 L1/L2 随离焦怎么退化 + σ_θ 随对称 z-范围怎么变
+%             (给"z 扫描范围怎么定"的依据: 杠杆 √Szz vs 大|z|模糊 的权衡)
 %   'pattern' 固定条件, 扫多 pattern —— 相同条件下谁最准 (比 L3 σ_θ/U)
 %   'nframe'  固定 pattern, 扫 N_frame —— 要多少帧把 U_k2 压到目标
+%   'noise'   固定 pattern, 扫 sigma_noise_DN —— 噪声鲁棒性 / 达标边界
+%   'theta'   固定 pattern, 扫注入 θ —— 准确度 (增益 θ̂/θ 与 bias=θ̂−θ_true)
 %
 % 用法 (本机 MATLAB; 走真实 simulate→fit, 较慢):
 %   out = run_precision_scan('z',      struct('pattern','A2'));
 %   out = run_precision_scan('pattern',struct('patterns',{{'A1','A2','A3','B3'}}));
 %   out = run_precision_scan('nframe', struct('pattern','A2','nframe_list',[5 10 20 50 100]));
+%   out = run_precision_scan('noise',  struct('pattern','A2','noise_list',[5 10 20 40 80]));
+%   out = run_precision_scan('theta',  struct('pattern','A2','theta_list',[0 .05 .1 .15 .2]));
 %
 % 通用 opts (均有默认):
-%   .cfg / .pattern / .patterns / .z_list / .N_frame / .nframe_list / .sigma_noise_DN
+%   .cfg / .pattern / .patterns / .z_list / .N_frame / .nframe_list / .noise_list / .theta_list
+%   .sigma_noise_DN
 %   .truth_theta_x_mrad/.._y  注入真值 (默认 0 → bias 即"伪斜率"; ≠0 → 测恢复, bias=θ̂−θ_true)
 %   .U_target_k2_mrad (默认 cfg.U_raw_target_k2_mrad 或 0.05) / .seed_base / .verbose
 %
@@ -22,6 +27,8 @@ function out = run_precision_scan(mode, opts)
 %   'z'      : .per_z, .vs_range (abs_z_mm/n_z/sigma_theta_x/y), .recommend_abs_z_mm
 %   'pattern': .rows (pattern/sigma_frame_z0/sigma_zmean_z0/sigma_theta_x/U_k2/bias)
 %   'nframe' : .rows (N_frame/sigma_theta_x/U_k2), .N_required
+%   'noise'  : .rows (sigma_noise_DN/sigma_theta_x/U_k2)
+%   'theta'  : .rows (theta_true_mrad/theta_x_hat_mrad/bias_theta_x_mrad/sigma_theta_x/U_k2)
 
 if nargin < 2, opts = struct(); end
 if isfield(opts,'cfg') && ~isempty(opts.cfg), cfg = opts.cfg; else, cfg = cfg_default(); end
@@ -125,7 +132,7 @@ case 'nframe'
         fprintf('  → N_required(U_k2<=%.3f) = %s\n', opts.U_target_k2_mrad, num2str(out.N_required));
     end
 
-% ============================================================ 'noise'  (T1.3 噪声扫描)
+% ============================================================ 'noise'  (噪声鲁棒性)
 case 'noise'
     Vs = opts.noise_list; rows = repmat(empty_row(), 0, 1);
     for i=1:numel(Vs)
@@ -144,7 +151,7 @@ case 'noise'
         end
     end
 
-% ============================================================ 'theta'  (T2.4 近规格 θ 恢复)
+% ============================================================ 'theta'  (近规格 θ 恢复 / 增益)
 case 'theta'
     Vs = opts.theta_list; rows = repmat(empty_row(), 0, 1);
     for i=1:numel(Vs)

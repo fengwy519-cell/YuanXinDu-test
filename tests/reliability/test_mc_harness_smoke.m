@@ -1,10 +1,10 @@
 function test_mc_harness_smoke(test_output_dir_base)
-% test_mc_harness_smoke  (Task 5A) Nominal MC harness 烟测
+% test_mc_harness_smoke Nominal MC harness 烟测
 %
 % 目的: 验证 src/mc/ 4 个文件 (get_mc_preset, build_mc_jobs,
 % make_mc_record_template, run_single_mc_fit, run_nominal_mc_matrix) 端到端
 % 跑通, 字段集合 / 取值范围 / 确定性都符合契约. 不验拟合精度 (那是 fit 测试
-% 的事), 不验 coverage (Task 5B), 不验 LUT 写盘 (Task 5C).
+% 的事), 不验 coverage, 不验 LUT 写盘.
 %
 % 测试范围 (8 sub-test, 全程 < 60s on Octave):
 %

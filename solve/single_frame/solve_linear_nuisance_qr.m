@@ -1,5 +1,5 @@
 function [alpha, info] = solve_linear_nuisance_qr(A, b, opts)
-% solve_linear_nuisance_qr  (Task 3) variable-projection 内层线性求解 (QR)
+% solve_linear_nuisance_qr variable-projection 内层线性求解 (QR)
 %
 % 用法:
 %   alpha = solve_linear_nuisance_qr(A, b);

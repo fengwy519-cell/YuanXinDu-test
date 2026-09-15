@@ -1,7 +1,7 @@
 function test_fit_template_center(test_output_dir_base)
-% test_fit_template_center  (Task 3) PSF-aware template centroid fit 单元测试
+% test_fit_template_center PSF-aware template centroid fit 单元测试
 %
-% 测试范围 (Task 3 第一版, 仅 fit 本身, 不接 run_pattern_telecentricity):
+% 测试范围:
 %
 %   T1  solve_linear_nuisance_qr: 已知 alpha 的合成线性系统能恢复
 %   T2  A2 @ z=0, 无噪声:   fit err < 0.05 pix (优于 NCC)
@@ -15,8 +15,8 @@ function test_fit_template_center(test_output_dir_base)
 %   T10 solver=lm 路径:      显式 LM 与 lsqnonlin 结果一致 (< 0.05 pix)
 % (扩展测试在 test_run_pattern_template_shadow 验证 shadow 接入 bit-exact.)
 %
-% 退出条件参考 HANDOFF.md §4.6 (终极目标 < 0.01 pix), 本测试用更宽阈值, 留出
-% Task 3 后续 fix (Jacobian 解析化 / 更精细 PSF 一致性) 优化空间.
+% 单帧定心的目标水位 < 0.01 pix (见 results/SIMULATION_RESULTS.md §7); 本测试用更宽阈值, 留出
+% Jacobian 解析化 / 更精细 PSF 一致性仍有优化空间.
 
     this_file = mfilename('fullpath');
     if isempty(this_file)
@@ -60,7 +60,7 @@ function test_fit_template_center(test_output_dir_base)
     fprintf('  T3 A2 z=0   σ=20 DN:   fit err=%.4f pix (NCC=%.4f)  PASS\n', fit_err, ncc_err);
 
     %% ===== T4: A2 @ z=+0.5 mm, σ=20 DN =====
-    % 阈值放宽: 离焦+噪声组合, Task 3 第一版可接受 ~0.35 pix; 后续 Task 4
+    % 阈值放宽: 离焦+噪声组合下可接受 ~0.35 pix; 协方差/初值改进后
     % (sigma_used / 协方差) + 解析 Jacobian 应能改善.
     [fit_err, ncc_err, res] = run_fit_case(cfg, 'A2', 0.5, 20);
     assert(fit_err < 0.35, ...

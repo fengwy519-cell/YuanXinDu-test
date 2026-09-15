@@ -1,6 +1,6 @@
 function [gradT_u_vec, gradT_v_vec, info] = template_jacobian_center_fd( ...
         theta, ctx, h_pix)
-% template_jacobian_center_fd  (Task 4A) 模板 Jacobian — FD 路径 (fallback / 校验)
+% template_jacobian_center_fd 模板 Jacobian — FD 路径 (fallback / 校验)
 %
 % 用法:
 %   [gu, gv]       = template_jacobian_center_fd(theta_hat, ctx);

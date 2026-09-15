@@ -51,7 +51,7 @@ function patch = simulate_feature_patch(feature_spec, params, cfg)
     params_snapshot = params;
     params_snapshot.window_size_pix = N_pix;
 
-    % Step 0.5: stress 扰动参数 (Task 6; 默认 off → 下方各注入点 ~=默认 守卫 → bit-exact)
+    % Step 0.5: stress 扰动参数 (默认 off → 下方各注入点 ~=默认 守卫 → bit-exact)
     if isfield(params, 'stress') && ~isempty(params.stress)
         stress = build_stress_params(params.stress);
     else
@@ -114,7 +114,7 @@ end
 
 % =========================================================================
 function spec = local_scale_feature_spec(spec, k)
-% (Task 6 stress) 按比例 k 缩放特征几何 (靶标尺度公差): concentric 缩半径, crosshair 缩长/宽/gap.
+% (stress) 按比例 k 缩放特征几何 (靶标尺度公差): concentric 缩半径, crosshair 缩长/宽/gap.
 switch spec.type
     case 'concentric'
         spec.R_um_arr = spec.R_um_arr * k;

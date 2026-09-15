@@ -1,5 +1,5 @@
 function test_ncc_initial_center(test_output_dir_base)
-% test_ncc_initial_center  (Task 2) 验证 NCC 粗定位精度
+% test_ncc_initial_center 验证 NCC 粗定位精度
 %
 % 测试场景:
 %   - 用 simulate_feature_patch (10× supersample 仿真器) 生成已知 truth 的 patch

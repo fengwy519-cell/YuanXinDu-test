@@ -52,7 +52,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
     cfg = cfg_default();
     [ok, msg] = validate_cfg(cfg);
     assert(ok, sprintf('cfg invalid: %s', msg));
-    cfg = validate_pipeline_config(cfg);  % Task 0: 二次校验 pipeline 模式开关
+    cfg = validate_pipeline_config(cfg);  % 二次校验 pipeline 模式开关
 
     if ~isfield(opts, 'pattern_list') || isempty(opts.pattern_list)
         opts.pattern_list = {'A2'};
@@ -135,7 +135,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
         save(fullfile(pat_dir, 'res.mat'), 'res');
 
         if res.qc_pass
-            % Task 1C: simulation 模式下展示语义改为 "algorithm QC" (verdict 字段
+            % simulation 模式下展示语义改为 "algorithm QC" (verdict 字段
             % 值保留, 仅 console 标签不同). measurement 模式保留 "verdict".
             if strcmp(cfg.report_mode, 'simulation')
                 verdict_label = 'algorithm_qc';
@@ -171,7 +171,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
 
     save(fullfile(output_dir, 'final.mat'), 'final');
 
-    % Task 1C: 写 run-root summary.json (含所有 pattern 的 truth/fit/error)
+    % 写 run-root summary.json (含所有 pattern 的 truth/fit/error)
     try
         write_summary_json(results, final.summary_json_path, cfg);
     catch err
@@ -179,7 +179,7 @@ function final = run_end_to_end_demo(output_dir_base, opts)
             'summary.json write failed: %s', err.message);
     end
 
-    % Task 1D: 中文报告 (summary_ch.json + report_ch.md, 与 summary.json 同目录)
+    % 中文报告 (summary_ch.json + report_ch.md, 与 summary.json 同目录)
     final.summary_ch_json_path = fullfile(output_dir, 'summary_ch.json');
     final.report_ch_md_path    = fullfile(output_dir, 'report_ch.md');
     try

@@ -5,7 +5,7 @@ function out = probe_template_aa(probe_opts)
 %   probe_template_aa();
 %   probe_template_aa(struct('patterns',{{'A4','A3'}}, 'aa_list',[4 8 16]))
 %
-% 动机 (E13/§6): A4 偶 bias(pixel-locking)大 → chi2_red=28-262 → U 撑大 + 47% 相位 QC-fail。
+% 要回答的问题: A4 的亚像素偶 bias 大 → chi2_red=28-262 → U 被撑大 + 47% 相位 QC-fail。
 % 已确认 PSF 无形状失配(仿真器/模板都 Gaussian 同 σ), 唯一失配是边缘渲染保真度:
 % 仿真器 oversample=10+降采样 vs 模板 aa=4+conv2。本实验提高模板 aa, 看偶 bias 是否减小。
 %

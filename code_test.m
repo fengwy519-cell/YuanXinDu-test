@@ -44,7 +44,7 @@ test_names = { ...
     'test_solve_standalone', ...              % solve/ 可独立打包守护 (无外部依赖)
     ... % ---------- simulate/ ----------
     'test_run_pattern_template_shadow', ...   % ★ legacy 路径 bit-exact 不被破坏
-    'test_pattern_z_acceptance', ...          % Task 7: pattern×z 验收门分类规则
+    'test_pattern_z_acceptance', ...          % pattern×z 验收门分类规则
     ... % ---------- reliability/ ----------
     'test_validate_nominal_deliverable', ...  % ★ κ_θ_real: 交付物 U(θ) 诚实性口径
     'test_mc_harness_smoke', ...              % MC harness 产出 records (字段/确定性)

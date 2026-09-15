@@ -1,5 +1,5 @@
 function test_run_pattern_template_shadow(test_output_dir_base)
-% test_run_pattern_template_shadow  (Task 3 shadow 接入) 验证 cfg.estimator_mode
+% test_run_pattern_template_shadow 验证 cfg.estimator_mode
 %   != 'legacy' 时 template fit 挂到 fr.diagnostics.template, 且 legacy 主结果
 %   bit-exact 不变.
 %
@@ -9,14 +9,14 @@ function test_run_pattern_template_shadow(test_output_dir_base)
 %   T3  bit-exact: legacy 与 shadow 所有 fr 顶层字段 isequaln (含 NaN)
 %   T4  bit-exact: legacy 与 shadow 顶层 res 字段 isequaln (theta_x_recovered_mrad
 %       / summary / qc_pass / ... 全部不变)
-%   T5  (Task 4C) primary + 白名单命中: fr.u_c_pix / sigma_center_*_pix / qc 被
+%   T5 primary + 白名单命中: fr.u_c_pix / sigma_center_*_pix / qc 被
 %       template 结果替代; err_* alias 自动重算; legacy_backup 保存在
 %       diagnostics.template; res.theta_x_recovered_mrad 与 legacy 不同
 %   T6  helper 单独调用 (legacy): no-op, fr 完全不变 (含 diagnostics)
 %   T7  helper 单独调用 (shadow + 极小 patch): 优雅降级 / try/catch 兜底, 不论
 %       fit_template_center 成功还是失败, fr.diagnostics.template 都存在且
 %       不会让 legacy 流程崩溃
-%   T8  (Task 4C) primary + 非白名单 pattern: fr / res 顶层字段 bit-exact ==
+%   T8 primary + 非白名单 pattern: fr / res 顶层字段 bit-exact ==
 %       legacy (whitelist gate 守护)
 %   T9  helper primary + 非白名单: fr 顶层字段不变, 只在 diagnostics 加 template
 %   T10 helper primary + 白名单 + 低观测度 (sigma_used=Inf): 不替换主字段
@@ -97,7 +97,7 @@ function test_run_pattern_template_shadow(test_output_dir_base)
     assert_res_top_bit_exact(res_legacy, res_shadow);
     fprintf('  T4 res top-level:      theta/summary/qc_* legacy == shadow  PASS\n');
 
-    %% ===== T5: (Task 4C) primary + 白名单 → 主结果被 template 替代 =====
+    %% ===== T5: primary + 白名单 → 主结果被 template 替代 =====
     cfg_primary = cfg_legacy;
     cfg_primary.estimator_mode = 'template_primary';
     cfg_primary.template_primary_patterns = {'A2'};
@@ -168,7 +168,7 @@ function test_run_pattern_template_shadow(test_output_dir_base)
     fprintf('  T7 helper shadow err:  template.success=%d (graceful degrade)  PASS\n', ...
         tpl_bad.success);
 
-    %% ===== T8: (Task 4C) primary + 非白名单 pattern → bit-exact == legacy =====
+    %% ===== T8: primary + 非白名单 pattern → bit-exact == legacy =====
     cfg_p_out = cfg_legacy;
     cfg_p_out.estimator_mode = 'template_primary';
     cfg_p_out.template_primary_patterns = {'A3'};   % A3 only, 跑 A2 不在

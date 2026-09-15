@@ -1,5 +1,5 @@
 function test_validate_pipeline_config(output_dir_base)
-% test_validate_pipeline_config  单测 validate_pipeline_config (Task 0)
+% test_validate_pipeline_config  单测 validate_pipeline_config
 %
 % 测试:
 %   T1  : 默认 cfg 应通过, 默认 estimator_mode='legacy'
@@ -10,7 +10,7 @@ function test_validate_pipeline_config(output_dir_base)
 %   T6  : template_primary_patterns 元素不在白名单应 error
 %   T7  : use_pattern_z_acceptance 非 logical scalar 应 error
 %   T8  : estimator_mode=template_primary + 空 template_primary_patterns 应 error
-%   T9  : (Task 7) use_pattern_z_acceptance=true + estimator_mode=legacy 现合法, 应通过
+%   T9  : use_pattern_z_acceptance=true + estimator_mode=legacy 现合法, 应通过
 %   T10 : cfg 不是 struct 应 error
 %   T11 : 合法的 template_shadow + 空 patterns + acceptance=false 应通过
 %   T12 : 合法的 template_primary + 非空 patterns + acceptance=true 应通过
@@ -80,7 +80,7 @@ cfg8.estimator_mode = 'template_primary';
 cfg8.template_primary_patterns = {};
 expect_invalid(cfg8, 'T8 template_primary needs non-empty whitelist');
 
-% T9: (Task 7) acceptance=true + legacy 现在合法 (gate 为 estimator-无关的 cfg 驱动策略)
+% T9: acceptance=true + legacy 现在合法 (gate 为 estimator-无关的 cfg 驱动策略)
 cfg9 = cfg;
 cfg9.estimator_mode = 'legacy';
 cfg9.use_pattern_z_acceptance = true;
@@ -110,7 +110,7 @@ assert(strcmp(cfg12_out.estimator_mode, 'template_primary'), ...
 assert(cfg12_out.use_pattern_z_acceptance, ...
     'T12: should keep use_pattern_z_acceptance=true');
 
-% T13: (Task 5C) template_uncertainty_lut_path
+% T13: template_uncertainty_lut_path
 %   13a 默认非空 char
 assert(isfield(cfg, 'template_uncertainty_lut_path'), ...
     'T13a: cfg.template_uncertainty_lut_path missing');

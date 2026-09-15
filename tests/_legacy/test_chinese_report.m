@@ -1,5 +1,5 @@
 function test_chinese_report(test_output_dir_base)
-% test_chinese_report  Task 1D: 中文 summary_ch.json + report_ch.md
+% test_chinese_report  中文 summary_ch.json + report_ch.md
 %
 % 测试:
 %   T1  per-pattern 模式: summary_ch.json + report_ch.md 同时生成
@@ -56,18 +56,19 @@ function test_chinese_report(test_output_dir_base)
     assert(contains(md1, '## 反算误差'), 'T4: missing 误差 section');
     assert(contains(md1, '## 不确定度预算'), 'T4: missing 不确定度 section');
     assert(contains(md1, '## 解读'), 'T4: missing 解读 section');
-    % 新增 (Task 1D enhancement):
+    % 叙述章节:
     assert(contains(md1, '## 每 z 点质心拟合详情'), 'T4: missing per-z table section');
     assert(contains(md1, '## 图表说明'), 'T4: missing 图表说明 section');
     assert(contains(md1, '## 算法 QC 结论'), 'T4: missing QC 结论 section');
-    assert(contains(md1, '## 未实现字段清单'), 'T4: missing pending tasks section');
+    assert(contains(md1, '## 占位字段清单'), 'T4: missing placeholder-fields section');
     % 数值检查: θ_x_fit = 0.0995 应出现
     assert(contains(md1, '0.0995'), 'T4: theta_x_fit value missing');
-    % 待 Task 标注
-    assert(contains(md1, '待 Task 6') || contains(md1, '**Task 6**'), ...
-        'T4: missing 待 Task 6 marker');
-    assert(contains(md1, '待 Task 7') || contains(md1, '**Task 7**'), ...
-        'T4: missing 待 Task 7 marker');
+    % 占位字段标注
+    assert(contains(md1, '⏳'), 'T4: missing placeholder marker');
+    assert(contains(md1, 'U_theta_*_model_mrad'), ...
+        'T4: missing U_model row in placeholder list');
+    assert(contains(md1, 'U_theta_*_total_k2_mrad'), ...
+        'T4: missing U_total_k2 row in placeholder list');
 
     %% T5: measurement 模式
     cfg_meas = cfg; cfg_meas.report_mode = 'measurement';

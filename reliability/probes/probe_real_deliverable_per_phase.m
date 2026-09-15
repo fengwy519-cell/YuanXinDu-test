@@ -1,13 +1,12 @@
 function out = probe_real_deliverable_per_phase(records_path)
-% probe_real_deliverable_per_phase  (§6 最终背书) 把已存 MC records 过【真实交付物链路】
+% probe_real_deliverable_per_phase  把已存 MC records 过【真实交付物链路】
 % per_zpoint → per_feature_round (每 ray=每相位), 核交付物报告的 U(θ) 是否诚实。
 %
 % 用法 (MATLAB/Octave 项目根目录):
 %   probe_real_deliverable_per_phase('output/mc_nominal/records_<时间戳>.mat')
 %
-% 动机: task5 的 umu-加权 κ_θ=5-21 已查明是相位相关 EVEN-in-z bias 的估计器假象(E13)。
-% 但那是 MC 内部【重实现】的斜率/SE。本脚本改用【交付物自己的】per_zpoint(max(σrep,σfit)
-% 加权) + per_feature_round(WLS + √chi2_red 外缩放) 得每相位的 (θ̂, U_kx), 再跨相位核:
+% 口径: 分子分母都取自【交付物自己的】链路 —— per_zpoint(max(σrep,σfit) 加权) +
+% per_feature_round(WLS + √chi2_red 外缩放) 得每相位的 (θ̂, U_kx), 再跨相位核:
 %   κ_θ_real = std_rays(θ̂) / mean_rays(U_kx_centroid)
 %     ≈1 ⟹ 交付物报告的 U(θ) 与真实跨相位散布一致 → U(θ) 诚实(算法+报告双背书);
 %     >1 ⟹ 交付物仍低估 → 需把 per_feature_round WLS 改对称权重 / 补 σ_model。
@@ -40,7 +39,7 @@ ws = warning('off', 'wls_qr_fit:large_chi2');
 restore_w = onCleanup(@() warning(ws));
 
 fprintf('\n================================================================\n');
-fprintf('  §6 真实交付物 per-phase: κ_θ_real = std(θ̂) / mean(交付物 U_kx)\n');
+fprintf('  真实交付物 per-phase: κ_θ_real = std(θ̂) / mean(交付物 U_kx)\n');
 fprintf('================================================================\n');
 fprintf('  records: %s  (%d recs)\n', records_path, numel(recs));
 fprintf('  每 ray(相位) 过 per_zpoint→per_feature_round 得 (θ̂, U_kx); 跨 ray 统计.\n');
@@ -93,7 +92,7 @@ fprintf('  std_theta = 跨相位 θ̂ 实测散布(交付物 max(σrep,σfit) �
 fprintf('  mean_U    = 交付物报告的 U_kx (k=1, 已含 √max(1,chi2_red) 外缩放).\n');
 fprintf('  κθ_real   = std_theta/mean_U: ≈1 ⟹ 交付物 U(θ) 诚实; >1 ⟹ 仍低估.\n');
 fprintf('  chi2      = 平均 chi2_red: >1 表明偶 bias 进了残差、U 已被 √chi2 放大(自洽机制).\n');
-fprintf('  对比基准: task5 umu-κθ=5-21(旁路量假象); 探针 OLS ualg≈0.007-0.02(对称权重真散布).\n');
+fprintf('  参照: probe_phase_systematic 的 OLS ualg≈0.007-0.02 (对称权重下的真散布).\n');
 fprintf('  std_theta 落点揭示交付物 max(σrep,σfit) 权重对偶 bias 的敏感度.\n');
 fprintf('================================================================\n\n');
 

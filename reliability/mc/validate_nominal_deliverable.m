@@ -1,5 +1,5 @@
 function [verdict, detail] = validate_nominal_deliverable(records, cfg, opts)
-% validate_nominal_deliverable  (§6 nominal 验证, 替代退役的 umu-κ_θ/coverage/LUT 机器)
+% validate_nominal_deliverable  nominal 验证: 核交付物自报的 U(θ) 是否诚实
 %
 % 把已存 MC per-frame records 过【真实交付物链路】per_zpoint → per_feature_round
 % (每 ray=每亚像素相位), 核交付物自报的 U(θ) 是否覆盖真实跨相位散布:
@@ -7,9 +7,9 @@ function [verdict, detail] = validate_nominal_deliverable(records, cfg, opts)
 %     ≲1 ⟹ 交付物 U(θ) 诚实(保守不低估) → PASS;
 %     >1 ⟹ 交付物低估 → 需改 per_feature_round 权重 / 补 σ_model。
 %
-% 这是 nominal 验证的【正确口径】: 验交付物自己报告的量, 而非 MC 内部重实现的旁路量。
-% 退役机器(compute_mc_coverage/compute_theta_slope_acceptance/...) 测的是 θ-无关的相位
-% 相关偶 bias(pixel-locking, E13), 与交付物 θ 不确定度无关。
+% 口径要点: 验的是交付物自己报告的量, 分子(跨相位实测散布)与分母(交付物自报 U)来源独立,
+% 不被构造成 1 → 非同义反复。设计依据见 PROJECT_SPEC.md §6.2;
+% 方法学要点见 docs/ENGINEERING_LESSONS.md §2.1-2.3。
 %
 % 用法:
 %   [v, d] = validate_nominal_deliverable(records, cfg);
@@ -56,7 +56,7 @@ mode = opts.test_mode_str;
 pats = unique({records.pattern});
 
 if opts.verbose
-    fprintf('\n  §6 真实交付物 per-phase 验证: κ_θ_real = std(θ̂) / mean(交付物 U_kx)\n');
+    fprintf('\n  真实交付物 per-phase 验证: κ_θ_real = std(θ̂) / mean(交付物 U_kx)\n');
     fprintf('  κθ_real ≲ %.2f ⟹ 交付物 U(θ) 诚实(保守不低估).\n', opts.kappa_real_max);
     fprintf('  %-4s %2s %5s %5s | %10s %10s %10s | %7s | %8s\n', ...
         'pat','ax','nOK','nFail','std_theta','mean_U','bias','chi2','κθ_real');
@@ -71,7 +71,7 @@ worst_kappa = 0;
 pass = true;
 reason_parts = {};
 
-% 静音 per_feature_round 的 large_chi2 告警 (偶 bias 致 chi2≫5 是预期, 见 E13; save/restore)
+% 静音 per_feature_round 的 large_chi2 告警 (偶 bias 致 chi2≫5 是预期; save/restore)
 ws = warning('off', 'wls_qr_fit:large_chi2');
 restore_w = onCleanup(@() warning(ws));
 
@@ -144,7 +144,7 @@ detail = struct('per_ray', per_ray, 'records_path', records_path);
 if opts.verbose
     fprintf('  ---------------------------------------------------------------------------------\n');
     fprintf('  验证: %s → %s\n', local_tf(pass), reason);
-    fprintf('  (注: chi2≫1 是 pixel-locking 偶 bias 进残差所致, 已被 √chi2 缩放计入 U, 见 E13.)\n\n');
+    fprintf('  (注: chi2≫1 是亚像素偶 bias 进残差所致, 已被 √chi2 缩放计入 U.)\n\n');
 end
 
 end

@@ -1,5 +1,5 @@
 function [res, alpha, T_vec, design_info] = template_objective_center_only(theta, ctx)
-% template_objective_center_only  (Task 3) variable-projection 残差函数
+% template_objective_center_only variable-projection 残差函数
 %
 % 用法 (供 lsqnonlin / 内置 LM 调用):
 %   r = template_objective_center_only(theta, ctx);
@@ -33,8 +33,8 @@ function [res, alpha, T_vec, design_info] = template_objective_center_only(theta
 %   Variable projection: 把线性参数 alpha = [b_0, b_u, b_v, a] 投影出去,
 %   外层 lsqnonlin / LM 只对 (u_c, v_c) 做非线性优化.
 %
-%   Task 3 阶段 PSF 固定 (sigma_psf_pix), 不估计 PSF / scale / 椭圆性 — 自由度
-%   控制见 HANDOFF.md §4.3.
+%   当前 PSF 固定 (sigma_psf_pix), 不估计 PSF / scale / 椭圆性 — 自由度
+%   控制见 PROJECT_SPEC.md §5.2 (VarPro: 非线性参数仅中心, 线性 nuisance 内层 QR 投影).
 
 u_c = theta(1);
 v_c = theta(2);

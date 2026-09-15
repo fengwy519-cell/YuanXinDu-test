@@ -131,7 +131,7 @@ def fig_algo():
         box(ax, x, y, bw, bh, body, fc=fc, ec='#444', fs=9.2, bold=False); cx.append((x, x+bw)); x += bw + 0.18
     for i in range(len(cx)-1):
         arrow(ax, (cx[i][1], y+bh/2), (cx[i+1][0], y+bh/2), color='#444', lw=1.8)
-    ax.text(6.3, 1.35, '两套质心估计器:  legacy 边缘法 (gain≈1,默认,可测)   |   PSF 模板法 (救小特征;亚像素 pixel-locking,已 coarse→fine 修)',
+    ax.text(6.3, 1.35, '两套质心估计器:  legacy 边缘法 (默认, gain≈1, 已验证)   |   PSF 模板法 (救小特征/大离焦; coarse→fine 初值播种)',
             ha='center', fontsize=9.6, color=GRY)
     fig.savefig('%s/arch_algo.png' % D); plt.close(fig)
 

@@ -1,5 +1,5 @@
 function frame_result = attach_truth_snapshot(frame_result, patch, varargin)
-% attach_truth_snapshot  (Task 1) 把 patch 的真值快照写入 frame_result
+% attach_truth_snapshot  把 patch 的真值快照写入 frame_result
 %
 % 用法:
 %   frame_result = attach_truth_snapshot(frame_result, patch);
@@ -32,7 +32,7 @@ function frame_result = attach_truth_snapshot(frame_result, patch, varargin)
 %   .u_true_pix                     顶层便捷字段 = truth_snapshot.u_true_pix
 %   .v_true_pix                     顶层便捷字段 = truth_snapshot.v_true_pix
 %
-% 设计要点 (Task 1 alias-only 策略):
+% 设计要点 (alias-only 策略):
 %   1. 不修改任何原有 fit 字段;
 %   2. 同时填 truth_snapshot 子 struct 和顶层便捷字段 (CSV/报告直接用);
 %   3. 缺 truth 时 has_truth=false, 数值字段为 NaN, 字符串为 ''/'';

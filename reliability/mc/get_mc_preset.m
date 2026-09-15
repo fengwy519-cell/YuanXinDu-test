@@ -1,8 +1,8 @@
 function mc_cfg = get_mc_preset(preset_name)
-% get_mc_preset  (Task 5A; Task 5E Step A 重构) 返回 nominal Monte Carlo 矩阵预设
+% get_mc_preset  返回 nominal Monte Carlo 矩阵预设
 %
 % 用法:
-%   mc_cfg = get_mc_preset('small');   % 默认, 1,500 fits, MATLAB+parfor ~15min
+%   mc_cfg = get_mc_preset('small');   % 默认, 4,500 fits, MATLAB+parfor ~30-60min
 %   mc_cfg = get_mc_preset('full');    % 13,500 fits, MATLAB+parfor ~3h
 %   mc_cfg = get_mc_preset('smoke');   % 2 fits, 仅 harness 烟测 (Octave)
 %   mc_cfg = get_mc_preset('custom');  % 空骨架, 调用方自填
@@ -18,11 +18,11 @@ function mc_cfg = get_mc_preset(preset_name)
 %   .seed_base          scalar uint32, 种子起点 (确定性复现)
 %   .use_parfor         logical, true → parfor (MATLAB 推荐) / false → for
 %   .verbose            logical
-%   .save_per_fit_csv   logical, 是否同步写 CSV (Task 5B 用)
+%   .save_per_fit_csv   logical, 是否同步写 CSV
 %   .n_frames           uint32, 每 (ray,z) 帧数 (多帧 MC; 1=单帧)
 %   .estimate_n_jobs    自动派生, n_patterns * n_z * n_noise * n_seeds * n_frames
 %
-% === Task 5E (Path B) ===
+% === 结构说明 ===
 %   - 连续 phase (Step A): n_seeds 即每 (pattern,noise) 的 ray(measurement/phase) 数,
 %     一条 ray 跨所有 z 共享 phase (z 内层); 取代离散 {0.25,0.5,0.75} 三相位.
 %   - 多帧 MC (本次): n_frames 即每 (ray,z) 帧数 (同相位重复曝光). zero-slope 验收先把
@@ -37,8 +37,8 @@ function mc_cfg = get_mc_preset(preset_name)
 %   full         13,500   ~2-3h           3 × 5 × 3 × 30 ray × 10 frame
 %   (Octave 单线程慢, 不建议跑 small/full; 用 MATLAB+parfor.)
 %
-% 任何 preset 跑完后, 用 run_nominal_mc_matrix 的 records 进 Task 5B coverage
-% 统计, 再进 Task 5C 写 template_uncertainty_lut.mat.
+% preset 跑完后, 把 run_nominal_mc_matrix 的 records 交给
+% validate_nominal_deliverable 核 κ_θ_real (见 reliability/run_nominal_validation).
 
 if nargin < 1 || isempty(preset_name)
     preset_name = 'small';

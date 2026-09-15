@@ -1,8 +1,12 @@
-# HOW_TO_USE — 远心度反算工具傻瓜版指南
+# 操作手册 (HOW_TO_USE)
 
-本文档教你**不读源码也能跑测试、看结果、改参数**。如果你想看架构 / 算法细节，请读 `README.md`。
+本文档教你**不读源码也能跑测试、看结果、改参数、读图**。
+项目全貌见 [README.md](./README.md)，计量口径见 [PROJECT_SPEC.md](./PROJECT_SPEC.md)，
+代码结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
 > 假设：MATLAB R2020a+ 或 Octave 6+；已 `cd` 到本仓库根目录。
+> 注：完整 legacy 流水线依赖 MATLAB 的 `optimoptions`；模板路径在 Octave
+> （`pkg load image` + `cfg.template_solver='lm'`）下可完整运行。
 
 ---
 
@@ -39,14 +43,14 @@ final = run_end_to_end_demo('output', struct( ...
 
 - 输出在 `output/e2e_demo/<时间戳>/per_pattern_<name>/`
 - 顶层 `report_ch.md` + `summary.json` / `summary_ch.json` 含 9 patterns 对比 + per-pattern QC 诊断
-- 顶层 `summary_table.csv` / `summary_table.md` 是简化的数据表 (兼容历史)
+- 顶层 `summary_table.csv` / `summary_table.md` 是简化的数据表
 
 ## 2. 场景指南 — "我想做 X"
 
 ### "我想加 / 减一个 pattern"
 
 改 `solve/config/cfg_default.m`：
-- A 类圆环：加 `cfg.A5_R_um = [...]`（按 v0.1.1 7 圆半径数组规则）
+- A 类圆环：加 `cfg.A5_R_um = [...]`（按 7 边半径数组规则，单调递增）
 - B 类十字：在 `cfg.B_linewidth_um` / `cfg.B_is_double` 加新字段
 
 或者临时跑：传 `opts.pattern_list = {'A1','A2'}` 跳过你不想跑的。
@@ -67,7 +71,7 @@ cfg.z_nominal_mm = -0.5 : 0.25 : 0.5;   % 5 个 z 点 (适合 A4/B5)
 ### "我想增 / 减每 z 的帧数"
 
 ```matlab
-% v0.1.1 兼容 (改 cfg)
+% 改 cfg
 cfg.N_frame = 30;
 
 % multi-pattern 流程: 通过 opts (不改 cfg)
@@ -142,7 +146,7 @@ run_end_to_end_demo('output', struct( ...
 | `cfg.lambda_um` | `0.625` | 主波长 | 光源波长 |
 | `cfg.z_nominal_mm` | `[-1.5..+1.5]` 步长 0.5 | z 扫描序列 | A4/B5 建议缩到 ±0.5 |
 | `cfg.N_frame` | `10` | 每 z 仿真帧数 | 想要更小 σ → 增到 30/50/100 |
-| `cfg.N_round` | `1` | 重复轮数 (跨 round 算 σ_repeat) | v0.1 用 1，新硬件可设 3 看长期稳定 |
+| `cfg.N_round` | `1` | 重复轮数 (跨 round 算 u_rep) | 默认 1；实测可设 3 看长期稳定性 |
 | `cfg.N_z_min` | `5` | per_feature_round 最少 z 点 | multi-pattern 流程中由 opts.N_z_min=3 覆盖 |
 | `cfg.theta_spec_mrad` | `0.2` | 远心度合格阈值 | 系统设计指标 |
 | `cfg.sim_default_bg_DN` | `2500` | 仿真背景灰度 | 实际 sensor 暗值 |
@@ -178,14 +182,14 @@ cfg.z_nominal_mm = -0.5:0.25:0.5;
 
 ### 顶层输出 (output/e2e_demo/`<ts>`/)
 
-**数据文件** (Task 1C/1D 新增):
+**数据文件**:
 
 | 文件 | 内容 |
 |---|---|
 | `summary.json` | 英文机器可读: mode / has_truth / algorithm_qc / truth / fit / error / uncertainty / per_pattern. 适合喂 CI/Dashboard |
 | `summary_ch.json` | 中文版, 字段结构同 summary.json, 加 description_ch + 中文 note |
 | `report_ch.md` | 中文叙述报告: 共享真值 + 各 pattern 反算汇总表 + 图表说明 |
-| `summary_table.csv` / `.md` | 简化数据表 (兼容历史) |
+| `summary_table.csv` / `.md` | 简化数据表 |
 | `final.mat` | 完整 final struct dump |
 
 **图表**:
@@ -209,7 +213,7 @@ cfg.z_nominal_mm = -0.5:0.25:0.5;
 
 - 横轴：z (mm)；纵轴：拟合质心 u_c / v_c (pix)
 - 蓝点：每个 z 的 mean(u_c) 跨帧均值；蓝实线：WLS 直线拟合
-- **斜率 k_x pix/mm** × p/M = **θ_x mrad**
+- **斜率 k_x pix/mm** × sens (= p/M) = **θ_x mrad**
 - **怎么看**：
   - 点紧贴直线 → 反算可靠
   - 点散开或弯曲 → 噪声大 / PSF 行为非线性
@@ -289,7 +293,13 @@ A: viz_level='high' 时每 z 存 1 张代表帧仿真 + overlay，~150 KB/张 ×
 A: Ctrl+C。已存的子目录可用，restart 会建新时间戳目录。
 
 **Q: 想给真实拍摄的图喂进去算？**
-A: 不走 `run_end_to_end_demo` (它是仿真驱动)。直接调 `fit_feature_center(I_DN, u_init, v_init, feature_spec, cfg, z)` 拿质心，自己组多 z 数据后调 `per_feature_round`. 目前没有专门的真图入口；如果需要，加一个 `fit_image_to_theta(image_rois, z_list, ...)` 的 thin wrapper。
+A: `run_end_to_end_demo` 是仿真驱动，实测走 `solve/` 本身：
+`fit_feature_center(I_DN, u_init, v_init, feature_spec, cfg, z)` 拿质心 → 自己按 z 组好
+`frame_results` → `per_zpoint` → `per_feature_round` → `compute_uncertainty_raw`，
+并设 `cfg.report_mode='measurement'`（首页只显 Measurement Verdict，无 truth/error）。
+完整片段见 [README §5.4](./README.md)，接入流程见 [PROJECT_SPEC §8](./PROJECT_SPEC.md)。
+视场分割（从全幅图切出每个 pattern 的 ROI）由使用方负责。
+若要一个 `fit_image_to_theta(image_rois, z_list, ...)` 的薄封装，需另行添加。
 
 
 ---
@@ -344,6 +354,9 @@ out.N_required   % U_k2 ≤ 目标(默认 0.05 mrad k=2) 的最小帧数; 改 op
 - 快速可视化单点: `run_end_to_end_demo()` (注入 0.10, 出 report_ch.md + 图)。
 - 严格跨相位精度 + U 诚实性: `run_nominal_validation('small')` (4500 fits, MATLAB+parfor)。
 - 零远心度伪斜率 QC: `run_zero_telecentric_bias_sweep(cfg_default(), struct('verbose',true))`。
+- 准确度 (增益 / bias): `run_precision_scan('theta', struct('pattern','A2'))`。
+- 噪声鲁棒性: `run_precision_scan('noise', struct('pattern','A2'))`。
+- fig5/fig6 两项表征的多-seed 与扩展 z 口径: `run_figure_refresh()`。
 
 ### 7.5 legacy vs 模板法 (估计器静态选定, 无自动回退)
 估计器由 `cfg.estimator_mode` **静态**选定, **不会** "legacy 某帧失败就自动切模板法":
@@ -355,6 +368,10 @@ out.N_required   % U_k2 ≤ 目标(默认 0.05 mrad k=2) 的最小帧数; 改 op
 out = run_precision_compare('pattern', struct('patterns',{{'A1','A2','A3','B3'}}));
 ```
 典型: 大特征 (A1/A2) 两者都准; 小特征/大离焦 (A3/B3 @ ±1.5) 常见 **legacy 失败(qc=0)、模板法存活**。
+> **选估计器时注意**: 上面比的是 θ=0 处的 U。能否测量取决于**非零 θ 的增益** ——
+> legacy (A1/A2) gain≈1 已验证; 模板法在规格量级位移 (0.20 mrad = 0.12 px) 下增益不足,
+> A3 经 coarse→fine 初值播种到 gain≈0.85, A4/B5 无 legacy 种子时增益仍不足。
+> 详见 [results/SIMULATION_RESULTS.md §2](./results/SIMULATION_RESULTS.md)。
 > 注: A1/A3 大窗口 + 模板法在 ±1.5 较慢, 首跑建议先窄 z (如 ±0.5) 或单 pattern。
 > 若需要"per-(pattern,z) legacy 失败自动回退模板法", 那是一个**新功能**(需统一两估计器的 U 口径), 目前未实现。
 

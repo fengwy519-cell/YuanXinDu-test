@@ -1,7 +1,7 @@
 # tests/ — 测试清单与用途
 
 > **每个测试"在验证什么"一目了然。** 两档运行:
-> - **`code_test()`** — 核心回归(承重测试 ★ + 基础守护 + 端到端/独立性)。日常开发跑这个。
+> - **`code_test()`** — 核心回归 **19 项**(承重测试 ★ + 基础守护 + 端到端/独立性)。日常开发跑这个。
 > - **`run_all_tests()`** — 全量(自动发现 `tests/` 下所有 `test_*.m`,含 `tests/_legacy/`)。
 >
 > 目录镜像代码三层:`tests/solve` · `tests/simulate` · `tests/reliability`(+ `tests/_legacy` 非核心)。
@@ -30,12 +30,14 @@
 | 测试 | 守护的保证 |
 |---|---|
 | ★ `test_run_pattern_template_shadow` | estimator_mode 切换下 legacy 主结果 **bit-exact 不变** |
+| `test_pattern_z_acceptance` | pattern×z 验收门的分类规则(Pass / LowWeight / Reject) |
 
 ### `tests/reliability/`
 | 测试 | 守护的保证 |
 |---|---|
 | ★ `test_validate_nominal_deliverable` | `κ_θ_real=std(θ̂)/mean(U)≤1`:交付物 U(θ) **诚实性**口径 |
 | `test_mc_harness_smoke` | MC harness 产 records(字段 schema / 确定性 / error 路径) |
+| `test_precision_metrics` | 分层精度提取(L1 单帧 / L2 单 Z)的公式 |
 
 ### `tests/`(顶层)
 | 测试 | 守护的保证 |
@@ -51,3 +53,4 @@ legacy 边缘法部件(`fit_concentric` / `fit_crosshair` / `extract_radial_edge
 ## 缺口与约定(非单元测试,补充覆盖)
 - **真图像→θ 的交互验证**:`demos/run_end_to_end_demo`(看图,非断言)。
 - **重负载 MC 验收**(数千次真实 fit):`reliability/run_nominal_validation('small'|'full')`,MATLAB+parfor。
+- **准确度(增益/bias)**:`reliability/run_precision_scan('theta', ...)`,非单测(重负载,走真实 simulate→fit)。
