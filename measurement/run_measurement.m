@@ -26,7 +26,12 @@ for f=1:numel(c.x_mm)
   fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
   imshow(ref,[]); hold on;
   for p=1:height(P)
-   viscircles([P.u(p),P.v(p)],P.r(p),'Color','g');
+   % Green: full integration aperture; yellow: detected complete disk but aperture too close to edge.
+   d=min([P.u(p)-0.5,W+0.5-P.u(p),P.v(p)-0.5,H+0.5-P.v(p)]);
+   needed=P.r(p)+P.margin(p);
+   if strcmp(c.method,'edge'), needed=ceil(needed+6)+0.5; end
+   color='g'; if d<needed, color='y'; end
+   viscircles([P.u(p),P.v(p)],P.r(p),'Color',color);
    text(P.u(p),P.v(p),num2str(p),'Color','r');
   end
   if c.review
@@ -48,6 +53,9 @@ for f=1:numel(c.x_mm)
      b=base; b.fit_window_pix=2*a+1; b.sensor_width_pix=numel(xx); b.sensor_height_pix=numel(yy);
      b.sensor_center_u_pix=a+1; b.sensor_center_v_pix=a+1; b.feature_mask_margin_pix=ceil(P.margin(p));
      try
+      if min(xx)<1 || max(xx)>W || min(yy)<1 || max(yy)>H
+       error('measurement:edgeBoundary','Edge fitting requires complete ROI');
+      end
       q=fit_feature_center(double(I(yy,xx)),P.u(p)-xx(1)+1,P.v(p)-yy(1)+1,build_feature_spec(char(P.type(p)),b),b,c.z_mm(z));
       uv=[q.u_c_pix+xx(1)-1,q.v_c_pix+yy(1)-1]; ok=q.qc_pass && all(isfinite(uv)); why=q.qc_reason;
      catch ME, uv=[NaN NaN]; ok=false; why=ME.identifier; end
