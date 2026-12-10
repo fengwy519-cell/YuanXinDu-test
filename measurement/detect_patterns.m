@@ -1,0 +1,19 @@
+function P=detect_patterns(I,c)
+% Dark connected components on reference image. Filled holes preserve outer geometry.
+J=mat2gray(I); BW=~imbinarize(J,'adaptive','ForegroundPolarity','dark','Sensitivity',0.5);
+% MATLAB imbinarize returns bright pixels; dark objects are complement.
+BW=imfill(BW,'holes');
+S=regionprops(BW,'Area','Centroid','Perimeter','BoundingBox');
+P=table('Size',[0 5],'VariableTypes',{'double','double','double','string','double'}, ...
+ 'VariableNames',{'u','v','r','type','margin'});
+blur=max(abs(c.z_mm))*1000*tan(asin(c.NA))/c.pixel_um;
+margin=ceil(blur+c.max_shift_px+3);
+for k=1:numel(S)
+ r=sqrt(S(k).Area/pi); [err,t]=min(abs(r-c.radius_um/c.pixel_um)./(c.radius_um/c.pixel_um));
+ if err>c.radius_tol || 4*pi*S(k).Area/max(eps,S(k).Perimeter^2)<c.min_circularity, continue; end
+ u=S(k).Centroid(1); v=S(k).Centroid(2); a=ceil(r+margin+6);
+ if u-a<1 || v-a<1 || u+a>size(I,2) || v+a>size(I,1), continue; end
+ P(end+1,:)={u,v,r,string(c.types{t}),margin};
+end
+P=sortrows(P,{'v','u'});
+end

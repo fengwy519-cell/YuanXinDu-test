@@ -1,0 +1,104 @@
+function results=run_measurement(folder,c)
+% One stack per FOV, exact filename X_<stage coordinate>.tif.
+here=fileparts(mfilename('fullpath')); addpath(here);
+if nargin<1 || isempty(folder), folder=uigetdir; if isequal(folder,0), results=[]; return; end; end
+if nargin<2, c=cfg_measurement(); end
+assert(numel(unique(c.z_mm))==numel(c.z_mm) && any(c.z_mm==0),'Invalid Z positions');
+assert(norm(c.R'*c.R-eye(2),'fro')<1e-8,'R must be orthogonal');
+if strcmp(c.method,'edge')
+ addpath(genpath(fullfile(here,'..','solve')));
+ base=cfg_default(); base.p_um_per_pix=c.pixel_um; base.NA_img_dimless=c.NA;
+ base.qc_saturation_DN=65535; base.fit_min_rings_required=4;
+elseif ~strcmp(c.method,'centroid'), error('Unknown method'); end
+out=tempname(folder); mkdir(out);
+F=table(); Z=table(); T=table(); C=table();
+for f=1:numel(c.x_mm)
+ path=fullfile(folder,sprintf('X_%g.tif',c.x_mm(f))); info=imfinfo(path);
+ nz=numel(c.z_mm); nf=c.nframe;
+ assert(numel(info)==nz*nf,'Wrong frame count: %s',path);
+ assert(all([info.BitDepth]==16),'Expected 16-bit grayscale TIFF');
+ H=info(1).Height; W=info(1).Width;
+ assert(all([info.Height]==H & [info.Width]==W),'Inconsistent dimensions');
+ ref=zeros(H,W); iz=find(c.z_mm==0,1);
+ for k=(iz-1)*nf+(1:nf), ref=ref+double(imread(path,k,'Info',info))/nf; end
+ P=detect_patterns(ref,c);
+ if c.review || c.export_overlay
+  fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
+  imshow(ref,[]); hold on;
+  for p=1:height(P)
+   viscircles([P.u(p),P.v(p)],P.r(p),'Color','g');
+   text(P.u(p),P.v(p),num2str(p),'Color','r');
+  end
+  if c.review
+   drawnow; answ=input('IDs to exclude (e.g. [1 3], empty keeps all): ');
+   if ~isempty(answ), P(unique(answ),:)=[]; end
+  end
+  if c.export_overlay, saveas(fig,fullfile(out,sprintf('FOV_%02d.png',f))); end
+  close(fig);
+ end
+ n=height(P); U=nan(n,nz,nf); V=U;
+ for z=1:nz
+  for k=1:nf
+   I=imread(path,(z-1)*nf+k,'Info',info);
+   for p=1:n
+    if strcmp(c.method,'centroid')
+     [uv,ok,why]=fit_gray_centroid(I,P.u(p),P.v(p),P.r(p),P.margin(p),c);
+    else
+     a=ceil(P.r(p)+P.margin(p)+6); xx=round(P.u(p))+(-a:a); yy=round(P.v(p))+(-a:a);
+     b=base; b.fit_window_pix=2*a+1; b.sensor_width_pix=numel(xx); b.sensor_height_pix=numel(yy);
+     b.sensor_center_u_pix=a+1; b.sensor_center_v_pix=a+1; b.feature_mask_margin_pix=ceil(P.margin(p));
+     try
+      q=fit_feature_center(double(I(yy,xx)),P.u(p)-xx(1)+1,P.v(p)-yy(1)+1,build_feature_spec(char(P.type(p)),b),b,c.z_mm(z));
+      uv=[q.u_c_pix+xx(1)-1,q.v_c_pix+yy(1)-1]; ok=q.qc_pass && all(isfinite(uv)); why=q.qc_reason;
+     catch ME, uv=[NaN NaN]; ok=false; why=ME.identifier; end
+    end
+    if ok, U(p,z,k)=uv(1); V(p,z,k)=uv(2); end
+    F=[F;table(f,p,c.z_mm(z),k,uv(1),uv(2),ok,string(why),'VariableNames',{'fov','id','z','frame','u','v','ok','reason'})];
+   end
+  end
+ end
+ for p=1:n
+  m=nan(nz,2); sd=m;
+  for z=1:nz
+   a=[reshape(U(p,z,:),[],1),reshape(V(p,z,:),[],1)]; a=a(all(isfinite(a),2),:);
+   nk=size(a,1);
+   if nk>=c.min_frames, m(z,:)=mean(a,1); sd(z,:)=std(a,0,1); end
+   Z=[Z;table(f,p,c.z_mm(z),nk,m(z,1),m(z,2),sd(z,1),sd(z,2),'VariableNames',{'fov','id','z','n','u','v','sd_u','sd_v'})];
+  end
+  good=all(isfinite(m),2); theta=[NaN NaN]; rms=theta; ur=theta; ok=false;
+  if nnz(good)>=max(3,c.min_z)
+   zz=c.z_mm(good)'; A=[ones(numel(zz),1),zz]; B=A\m(good,:); E=m(good,:)-A*B;
+   rms=sqrt(mean(E.^2,1)); slope=(c.R*B(2,:)')';
+   theta=1000*atan(c.pixel_um/1000*slope);
+   ur=sqrt(sum(E.^2,1)/(numel(zz)-2)/sum((zz-mean(zz)).^2))*c.pixel_um;
+   ok=all(rms<=c.max_resid_px);
+  end
+  xy=[c.x_mm(f);0]+c.R*([P.u(p);P.v(p)]-[(W+1)/2;(H+1)/2])*c.pixel_um/1000;
+  T=[T;table(f,p,P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok'})];
+ end
+ extent=abs(c.R)*[W;H]*c.pixel_um/2000;
+ C=[C;table(f,c.x_mm(f)-extent(1),c.x_mm(f)+extent(1),-extent(2),extent(2),n,'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected'})];
+end
+assert(~isempty(T),'No patterns detected; inspect reference images and detection settings');
+valid=T(T.ok,:);
+if ~isempty(c.field_bounds_mm)
+ b=c.field_bounds_mm; valid=valid(valid.x>=b(1)&valid.x<=b(2)&valid.y>=b(3)&valid.y<=b(4),:);
+end
+s=calc_relative_theta(valid); sorted=sortrows(C,'xmin'); gaps=sorted.xmin(2:end)-sorted.xmax(1:end-1);
+results=struct('config',c,'frames',F,'zstats',Z,'patterns',T,'valid',valid,'coverage',C,'relative',s,'gaps_mm',gaps,'output',out);
+save(fullfile(out,'results.mat'),'results');
+if c.export_csv
+ writetable(F,fullfile(out,'frames.csv')); writetable(Z,fullfile(out,'zstats.csv')); writetable(T,fullfile(out,'patterns.csv')); writetable(C,fullfile(out,'coverage.csv'));
+end
+summary=table(s.x,s.y,s.xy,height(valid),height(T),any(gaps>0),c.orientation_confirmed,'VariableNames',{'relative_x_mrad','relative_y_mrad','relative_2d_mrad','valid_count','detected_count','gap','orientation_confirmed'});
+if c.export_excel
+ xls=fullfile(out,'results.xlsx'); writetable(summary,xls,'Sheet','Summary'); writetable(T,xls,'Sheet','Patterns'); writetable(Z,xls,'Sheet','ZStats'); writetable(F,xls,'Sheet','Frames'); writetable(C,xls,'Sheet','Coverage');
+ if ~isempty(s.pair), writetable(valid(s.pair,:),xls,'Sheet','WorstPair'); end
+end
+if c.export_csv, writetable(summary,fullfile(out,'summary.csv')); end
+if ~isempty(valid)
+ fig=figure('Visible','off'); scatter(valid.x,valid.tx,12,'filled'); hold on; scatter(valid.x,valid.ty,12,'filled'); xlabel('X (mm)'); ylabel('Tilt (mrad)'); legend('X','Y'); grid on; saveas(fig,fullfile(out,'tilt.png')); close(fig);
+ fig=figure('Visible','off'); quiver(valid.x,valid.y,valid.tx-mean(valid.tx),valid.ty-mean(valid.ty)); axis equal; xlabel('X (mm)'); ylabel('Y (mm)'); title('Tilt relative to mean (auto-scaled)'); saveas(fig,fullfile(out,'vectors.png')); close(fig);
+end
+disp(summary); fprintf('Exploratory result only; no overlap correction or full uncertainty. Output: %s\n',out);
+end
