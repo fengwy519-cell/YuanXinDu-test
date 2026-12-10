@@ -20,3 +20,12 @@ r=run_measurement('D:\\data',c);
 
 ## V0.3.2 质心核验
 三个独立开关：export_annotated_stack（默认 false，RGB8 显示副本，原始16位不变）、export_fit_plots（默认 true）、export_centroid_trajectory（默认 true）。每个 FOV 子目录输出对应文件。Stack 页序与输入一致，红十字为通过逐帧 QC 的实际质心（显示取整，精确值见 Frames），绿虚线为固定质心积分圆（edge 模式仅示意），黄叉为失败点。拟合图使用传感器 u/v 坐标，标题显示全局 X/Y 倾角；误差棒为帧间标准差。轨迹图以 Z=0 均值为原点，缺失时使用首个有效均值并标明。人工删除后保留原始编号。经典 TIFF 超过约3.8GB 未压缩预算时拒绝导出。未在 MATLAB 执行验证。
+
+## V0.3.3 多算法实测对比
+```matlab
+addpath('measurement'); c=cfg_measurement();
+c.x_mm=4.5; c.method='compare'; c.export_annotated_stack=true;
+r=run_measurement('D:\\data',c);
+```
+默认依次运行 centroid（原灰度质心）、binary（二值填孔外轮廓质心）、outer（外圆径向梯度亚像素圆拟合）、edge（旧多圆法）及灰度积分外扩12/15/18/22 px。所有算法使用首次检测的同一图案和ID；逐方法独立QC，不自动切换或选择赢家。可通过 c.compare_methods、c.compare_margins_px 控制算法列表及敏感性扫描。单独运行时 method 可设 binary 或 outer；centroid_margin_px 可设置固定外扩量。外圆拟合使用自由半径、鲁棒剔除及角覆盖门限，不要求Optimization Toolbox；旧edge仍需该工具箱并保留实验性16bit适配。各算法顺序独立读取原栈，非并行执行。
+输出 algorithm_comparison.xlsx、逐帧CSV、不同算法同点倾角差、全有效点及共同有效点的相对远心度、逐点Z轨迹对比图。可选同帧彩色标注TIFF：红=灰度、青=二值、黄=外圆、紫=多圆，不同长度的十字端点便于区分，中心显示取整，真实亚像素坐标见CSV。各算法结果独立存放在原有运行输出目录，comparison.mat记录路径。较小积分半径可能截断大离焦信号，仅用于敏感性分析。无真值不能以低残差断言准确度。新增 test_center_algorithms 合成测试，未在MATLAB执行。PSF模板不接入。跨FOV去重及完整不确定度仍待开发。

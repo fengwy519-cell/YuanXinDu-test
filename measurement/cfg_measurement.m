@@ -3,7 +3,13 @@ c.x_mm=[24.5 14.5 4.5 -5.5 -15.5 -24.5];
 c.z_mm=-2:0.5:2; c.nframe=10; c.pixel_um=6.5; c.NA=0.033;
 c.R=eye(2); % sensor u,v to stage X,Y; verify orientation before use
 c.orientation_confirmed=false;
-c.method='centroid'; % centroid or edge (experimental)
+c.method='centroid'; % centroid | binary | outer | edge | compare
+c.compare_methods={'centroid','binary','outer','edge'};
+c.compare_margins_px=[12 15 18 22]; % fixed apertures; diagnostics, not automatic selection
+c.centroid_margin_px=[]; % empty: original automatically computed margin
+c.binary_fraction=0.5;
+c.outer_radial_step_px=0.25; c.outer_angles=180;
+c.outer_min_arc_fraction=0.75; c.outer_max_rms_px=0.5;
 c.radius_um=[500 250]; c.types={'A1','A2'};
 c.radius_tol=0.20; c.min_circularity=0.85;
 c.min_frames=8; c.min_z=9; c.max_shift_px=8;

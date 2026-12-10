@@ -3,8 +3,9 @@ function results=run_measurement(folder,c)
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(folder), folder=uigetdir; if isequal(folder,0), results=[]; return; end; end
 if nargin<2, c=cfg_measurement(); end
+if strcmp(c.method,'compare'), results=compare_measurement(folder,c); return; end
 defaults=cfg_measurement();
-for name={'export_annotated_stack','export_fit_plots','export_centroid_trajectory'}
+for name=fieldnames(defaults)'
  key=name{1}; if ~isfield(c,key), c.(key)=defaults.(key); end
 end
 assert(numel(unique(c.z_mm))==numel(c.z_mm) && any(c.z_mm==0),'Invalid Z positions');
@@ -13,7 +14,7 @@ if strcmp(c.method,'edge')
  addpath(genpath(fullfile(here,'..','solve')));
  base=cfg_default(); base.p_um_per_pix=c.pixel_um; base.NA_img_dimless=c.NA;
  base.qc_saturation_DN=65535; base.fit_min_rings_required=4;
-elseif ~strcmp(c.method,'centroid'), error('Unknown method'); end
+elseif ~any(strcmp(c.method,{'centroid','binary','outer'})), error('Unknown method'); end
 out=tempname(folder); mkdir(out);
 F=table(); Z=table(); T=table(); C=table();
 for f=1:numel(c.x_mm)
@@ -25,8 +26,12 @@ for f=1:numel(c.x_mm)
  assert(all([info.Height]==H & [info.Width]==W),'Inconsistent dimensions');
  ref=zeros(H,W); iz=find(c.z_mm==0,1);
  for k=(iz-1)*nf+(1:nf), ref=ref+double(imread(path,k,'Info',info))/nf; end
- P=detect_patterns(ref,c);
- P.id=(1:height(P))';
+ if isfield(c,'fixed_patterns') && numel(c.fixed_patterns)>=f
+  P=c.fixed_patterns{f};
+ else
+  P=detect_patterns(ref,c); P.id=(1:height(P))';
+ end
+ if ~isempty(c.centroid_margin_px) && strcmp(c.method,'centroid'), P.margin(:)=c.centroid_margin_px; end
  if c.review || c.export_overlay
   fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
   imshow(ref,[]); hold on;
@@ -46,6 +51,7 @@ for f=1:numel(c.x_mm)
   if c.export_overlay, saveas(fig,fullfile(out,sprintf('FOV_%02d.png',f))); end
   close(fig);
  end
+ detected{f}=P; %#ok<AGROW>
  n=height(P); U=nan(n,nz,nf); V=U;
  fdir=fullfile(out,sprintf('FOV_%02d',f)); mkdir(fdir);
  stackfile=fullfile(fdir,'Annotated_Stack.tif');
@@ -59,7 +65,11 @@ for f=1:numel(c.x_mm)
   for k=1:nf
    I=imread(path,(z-1)*nf+k,'Info',info);
    for p=1:n
-    if strcmp(c.method,'centroid')
+    if strcmp(c.method,'binary')
+     [uv,ok,why]=fit_binary_centroid(I,P.u(p),P.v(p),P.r(p),P.margin(p),c);
+    elseif strcmp(c.method,'outer')
+     [uv,ok,why]=fit_outer_circle(I,P.u(p),P.v(p),P.r(p),c);
+    elseif strcmp(c.method,'centroid')
      [uv,ok,why]=fit_gray_centroid(I,P.u(p),P.v(p),P.r(p),P.margin(p),c);
     else
      a=ceil(P.r(p)+P.margin(p)+6); xx=round(P.u(p))+(-a:a); yy=round(P.v(p))+(-a:a);
@@ -114,7 +124,7 @@ if ~isempty(c.field_bounds_mm)
  b=c.field_bounds_mm; valid=valid(valid.x>=b(1)&valid.x<=b(2)&valid.y>=b(3)&valid.y<=b(4),:);
 end
 s=calc_relative_theta(valid); sorted=sortrows(C,'xmin'); gaps=sorted.xmin(2:end)-sorted.xmax(1:end-1);
-results=struct('config',c,'frames',F,'zstats',Z,'patterns',T,'valid',valid,'coverage',C,'relative',s,'gaps_mm',gaps,'output',out);
+results=struct('config',c,'frames',F,'zstats',Z,'patterns',T,'valid',valid,'coverage',C,'relative',s,'gaps_mm',gaps,'output',out,'detected',{detected});
 save(fullfile(out,'results.mat'),'results');
 if c.export_csv
  writetable(F,fullfile(out,'frames.csv')); writetable(Z,fullfile(out,'zstats.csv')); writetable(T,fullfile(out,'patterns.csv')); writetable(C,fullfile(out,'coverage.csv'));
