@@ -3,6 +3,10 @@ function results=run_measurement(folder,c)
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(folder), folder=uigetdir; if isequal(folder,0), results=[]; return; end; end
 if nargin<2, c=cfg_measurement(); end
+defaults=cfg_measurement();
+for name={'export_annotated_stack','export_fit_plots','export_centroid_trajectory'}
+ key=name{1}; if ~isfield(c,key), c.(key)=defaults.(key); end
+end
 assert(numel(unique(c.z_mm))==numel(c.z_mm) && any(c.z_mm==0),'Invalid Z positions');
 assert(norm(c.R'*c.R-eye(2),'fro')<1e-8,'R must be orthogonal');
 if strcmp(c.method,'edge')
@@ -22,6 +26,7 @@ for f=1:numel(c.x_mm)
  ref=zeros(H,W); iz=find(c.z_mm==0,1);
  for k=(iz-1)*nf+(1:nf), ref=ref+double(imread(path,k,'Info',info))/nf; end
  P=detect_patterns(ref,c);
+ P.id=(1:height(P))';
  if c.review || c.export_overlay
   fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
   imshow(ref,[]); hold on;
@@ -32,7 +37,7 @@ for f=1:numel(c.x_mm)
    if strcmp(c.method,'edge'), needed=ceil(needed+6)+0.5; end
    color='g'; if d<needed, color='y'; end
    viscircles([P.u(p),P.v(p)],P.r(p),'Color',color);
-   text(P.u(p),P.v(p),num2str(p),'Color','r');
+   text(P.u(p),P.v(p),num2str(P.id(p)),'Color','r');
   end
   if c.review
    drawnow; answ=input('IDs to exclude (e.g. [1 3], empty keeps all): ');
@@ -42,6 +47,14 @@ for f=1:numel(c.x_mm)
   close(fig);
  end
  n=height(P); U=nan(n,nz,nf); V=U;
+ fdir=fullfile(out,sprintf('FOV_%02d',f)); mkdir(fdir);
+ stackfile=fullfile(fdir,'Annotated_Stack.tif');
+ if c.export_annotated_stack
+  % Fixed display scaling for all pages; raw data remain unchanged.
+  limits=stretchlim(uint16(ref),[0.005 0.995])*65535;
+  if limits(2)<=limits(1), limits=[0;65535]; end
+  assert(double(H)*double(W)*3*nz*nf<3.8e9,'Annotated TIFF too large for classic TIFF; disable export or process smaller stacks');
+ end
  for z=1:nz
   for k=1:nf
    I=imread(path,(z-1)*nf+k,'Info',info);
@@ -61,7 +74,12 @@ for f=1:numel(c.x_mm)
      catch ME, uv=[NaN NaN]; ok=false; why=ME.identifier; end
     end
     if ok, U(p,z,k)=uv(1); V(p,z,k)=uv(2); end
-    F=[F;table(f,p,c.z_mm(z),k,uv(1),uv(2),ok,string(why),'VariableNames',{'fov','id','z','frame','u','v','ok','reason'})];
+    F=[F;table(f,P.id(p),c.z_mm(z),k,uv(1),uv(2),ok,string(why),'VariableNames',{'fov','id','z','frame','u','v','ok','reason'})];
+   end
+   if c.export_annotated_stack
+    rgb=render_centroid_overlay(I,P,U(:,z,k),V(:,z,k),limits);
+    if z==1 && k==1, imwrite(rgb,stackfile,'Compression','lzw');
+    else, imwrite(rgb,stackfile,'WriteMode','append','Compression','lzw'); end
    end
   end
  end
@@ -71,7 +89,7 @@ for f=1:numel(c.x_mm)
    a=[reshape(U(p,z,:),[],1),reshape(V(p,z,:),[],1)]; a=a(all(isfinite(a),2),:);
    nk=size(a,1);
    if nk>=c.min_frames, m(z,:)=mean(a,1); sd(z,:)=std(a,0,1); end
-   Z=[Z;table(f,p,c.z_mm(z),nk,m(z,1),m(z,2),sd(z,1),sd(z,2),'VariableNames',{'fov','id','z','n','u','v','sd_u','sd_v'})];
+   Z=[Z;table(f,P.id(p),c.z_mm(z),nk,m(z,1),m(z,2),sd(z,1),sd(z,2),'VariableNames',{'fov','id','z','n','u','v','sd_u','sd_v'})];
   end
   good=all(isfinite(m),2); theta=[NaN NaN]; rms=theta; ur=theta; ok=false;
   if nnz(good)>=max(3,c.min_z)
@@ -81,8 +99,11 @@ for f=1:numel(c.x_mm)
    ur=sqrt(sum(E.^2,1)/(numel(zz)-2)/sum((zz-mean(zz)).^2))*c.pixel_um;
    ok=all(rms<=c.max_resid_px);
   end
+  if c.export_fit_plots || c.export_centroid_trajectory
+   export_centroid_diagnostics(fdir,P.id(p),c,squeeze(U(p,:,:)),squeeze(V(p,:,:)),m,sd,theta,rms,ok);
+  end
   xy=[c.x_mm(f);0]+c.R*([P.u(p);P.v(p)]-[(W+1)/2;(H+1)/2])*c.pixel_um/1000;
-  T=[T;table(f,p,P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok'})];
+  T=[T;table(f,P.id(p),P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok'})];
  end
  extent=abs(c.R)*[W;H]*c.pixel_um/2000;
  C=[C;table(f,c.x_mm(f)-extent(1),c.x_mm(f)+extent(1),-extent(2),extent(2),n,'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected'})];
