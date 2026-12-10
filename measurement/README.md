@@ -29,3 +29,6 @@ r=run_measurement('D:\\data',c);
 ```
 默认依次运行 centroid（原灰度质心）、binary（二值填孔外轮廓质心）、outer（外圆径向梯度亚像素圆拟合）、edge（旧多圆法）及灰度积分外扩12/15/18/22 px。所有算法使用首次检测的同一图案和ID；逐方法独立QC，不自动切换或选择赢家。可通过 c.compare_methods、c.compare_margins_px 控制算法列表及敏感性扫描。单独运行时 method 可设 binary 或 outer；centroid_margin_px 可设置固定外扩量。外圆拟合使用自由半径、鲁棒剔除及角覆盖门限，不要求Optimization Toolbox；旧edge仍需该工具箱并保留实验性16bit适配。各算法顺序独立读取原栈，非并行执行。
 输出 algorithm_comparison.xlsx、逐帧CSV、不同算法同点倾角差、全有效点及共同有效点的相对远心度、逐点Z轨迹对比图。可选同帧彩色标注TIFF：红=灰度、青=二值、黄=外圆、紫=多圆，不同长度的十字端点便于区分，中心显示取整，真实亚像素坐标见CSV。各算法结果独立存放在原有运行输出目录，comparison.mat记录路径。较小积分半径可能截断大离焦信号，仅用于敏感性分析。无真值不能以低残差断言准确度。新增 test_center_algorithms 合成测试，未在MATLAB执行。PSF模板不接入。跨FOV去重及完整不确定度仍待开发。
+
+## V0.3.4 结果目录管理
+默认在原始数据目录下的 Results 中创建 yyyyMMdd_HHmmss_算法_视场范围[_样品名]，例如 20261210_172100_compare_X+4.5mm_sample01；多视场使用 6FOV 等数量标记。重名追加 _01、_02，不覆盖已有结果。cfg.output_root 可设自定义输出根路径（建议绝对路径），cfg.run_label 可设样品编号。results.output 为本次总目录。多算法对比仅创建一个总目录，各算法独立结果归入 Methods/centroid、Methods/binary、Methods/outer、Methods/edge、Methods/gray_12px 等。总目录保留 Excel、CSV、MAT；FOVs/FOV_01_X+24.5mm 等按实际相机坐标命名，含识别图、对比图子目录 Pattern_Comparison、可选 Annotated_Comparison.tif。单算法运行的 FOVs 子目录含 Pattern_Detection.png、可选 Annotated_Stack.tif 以及 Pattern_Diagnostics。原有导出选项保持不变；对比模式子算法继续仅保存MAT和汇总图，表格集中在总目录。coverage 新增 stage_x_mm。旧结果不移动、不删除。test_output_layout 为新增路径测试脚本，未在 MATLAB 执行。

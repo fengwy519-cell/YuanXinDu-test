@@ -1,4 +1,4 @@
-function results=run_measurement(folder,c)
+function results=run_measurement(folder,c,internal_output)
 % One stack per FOV, exact filename X_<stage coordinate>.tif.
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(folder), folder=uigetdir; if isequal(folder,0), results=[]; return; end; end
@@ -15,7 +15,14 @@ if strcmp(c.method,'edge')
  base=cfg_default(); base.p_um_per_pix=c.pixel_um; base.NA_img_dimless=c.NA;
  base.qc_saturation_DN=65535; base.fit_min_rings_required=4;
 elseif ~any(strcmp(c.method,{'centroid','binary','outer'})), error('Unknown method'); end
-out=tempname(folder); mkdir(out);
+if nargin<3 || isempty(internal_output)
+ out=create_measurement_output(folder,c);
+else
+ out=internal_output;
+ assert(~exist(out,'file') && ~isfolder(out),'Output directory already exists');
+ [ok,msg]=mkdir(out); assert(ok,msg);
+end
+fprintf('Measurement output: %s\n',out);
 F=table(); Z=table(); T=table(); C=table();
 for f=1:numel(c.x_mm)
  path=fullfile(folder,sprintf('X_%g.tif',c.x_mm(f))); info=imfinfo(path);
@@ -31,6 +38,7 @@ for f=1:numel(c.x_mm)
  else
   P=detect_patterns(ref,c); P.id=(1:height(P))';
  end
+ fdir=fullfile(out,'FOVs',measurement_fov_name(f,c.x_mm(f))); mkdir(fdir);
  if ~isempty(c.centroid_margin_px) && strcmp(c.method,'centroid'), P.margin(:)=c.centroid_margin_px; end
  if c.review || c.export_overlay
   fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
@@ -48,13 +56,13 @@ for f=1:numel(c.x_mm)
    drawnow; answ=input('IDs to exclude (e.g. [1 3], empty keeps all): ');
    if ~isempty(answ), P(unique(answ),:)=[]; end
   end
-  if c.export_overlay, saveas(fig,fullfile(out,sprintf('FOV_%02d.png',f))); end
+  if c.export_overlay, saveas(fig,fullfile(fdir,'Pattern_Detection.png')); end
   close(fig);
  end
  detected{f}=P; %#ok<AGROW>
  n=height(P); U=nan(n,nz,nf); V=U;
- fdir=fullfile(out,sprintf('FOV_%02d',f)); mkdir(fdir);
  stackfile=fullfile(fdir,'Annotated_Stack.tif');
+ if c.export_fit_plots || c.export_centroid_trajectory, mkdir(fullfile(fdir,'Pattern_Diagnostics')); end
  if c.export_annotated_stack
   % Fixed display scaling for all pages; raw data remain unchanged.
   limits=stretchlim(uint16(ref),[0.005 0.995])*65535;
@@ -110,13 +118,13 @@ for f=1:numel(c.x_mm)
    ok=all(rms<=c.max_resid_px);
   end
   if c.export_fit_plots || c.export_centroid_trajectory
-   export_centroid_diagnostics(fdir,P.id(p),c,squeeze(U(p,:,:)),squeeze(V(p,:,:)),m,sd,theta,rms,ok);
+   export_centroid_diagnostics(fullfile(fdir,'Pattern_Diagnostics'),P.id(p),c,squeeze(U(p,:,:)),squeeze(V(p,:,:)),m,sd,theta,rms,ok);
   end
   xy=[c.x_mm(f);0]+c.R*([P.u(p);P.v(p)]-[(W+1)/2;(H+1)/2])*c.pixel_um/1000;
   T=[T;table(f,P.id(p),P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok'})];
  end
  extent=abs(c.R)*[W;H]*c.pixel_um/2000;
- C=[C;table(f,c.x_mm(f)-extent(1),c.x_mm(f)+extent(1),-extent(2),extent(2),n,'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected'})];
+ C=[C;table(f,c.x_mm(f)-extent(1),c.x_mm(f)+extent(1),-extent(2),extent(2),n,c.x_mm(f),'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected','stage_x_mm'})];
 end
 assert(~isempty(T),'No patterns detected; inspect reference images and detection settings');
 valid=T(T.ok,:);

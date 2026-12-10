@@ -14,6 +14,8 @@ c.radius_um=[500 250]; c.types={'A1','A2'};
 c.radius_tol=0.20; c.min_circularity=0.85;
 c.min_frames=8; c.min_z=9; c.max_shift_px=8;
 c.min_contrast=0.02; c.max_resid_px=0.10;
+c.output_root=''; % empty: Results under the selected data folder
+c.run_label=''; % optional sample/experiment identifier
 c.export_csv=true; c.export_excel=true; c.export_overlay=true;
 c.export_annotated_stack=false; % large RGB TIFF, opt in
 c.export_fit_plots=true;

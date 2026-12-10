@@ -6,14 +6,25 @@ for m=c.compare_margins_px(:)'
  methods{end+1}='centroid'; tags{end+1}=sprintf('gray_%gpx',m); margins(end+1)=m;
 end
 assert(~isempty(methods),'No comparison methods');
-out=tempname(folder); mkdir(out); runs=cell(size(methods)); S=table(); P=table(); Z=table(); F=table();
+assert(numel(unique(tags))==numel(tags),'Duplicate comparison method labels');
+out=create_measurement_output(folder,c); mkdir(fullfile(out,'Methods')); mkdir(fullfile(out,'FOVs'));
+fprintf('Comparison output: %s\n',out);
+for f=1:numel(c.x_mm), mkdir(fullfile(out,'FOVs',measurement_fov_name(f,c.x_mm(f)))); end
+runs=cell(size(methods)); S=table(); P=table(); Z=table(); F=table();
 for j=1:numel(methods)
  a=c; a.method=methods{j}; a.centroid_margin_px=[];
  if isfinite(margins(j)), a.centroid_margin_px=margins(j); end
  if j>1, a.fixed_patterns=runs{1}.detected; a.review=false; end
  a.export_excel=false; a.export_csv=false; a.export_fit_plots=false; a.export_centroid_trajectory=false;
  a.export_overlay=(j==1 && c.export_overlay); a.export_annotated_stack=false;
- tic; q=run_measurement(folder,a); elapsed=toc;
+ tic; q=run_measurement(folder,a,fullfile(out,'Methods',tags{j})); elapsed=toc;
+ if j==1 && c.export_overlay
+  for f=1:numel(c.x_mm)
+   name=measurement_fov_name(f,c.x_mm(f));
+   src=fullfile(q.output,'FOVs',name,'Pattern_Detection.png');
+   if isfile(src), copyfile(src,fullfile(out,'FOVs',name,'Pattern_Detection.png')); end
+  end
+ end
  runs{j}=q; label=string(tags{j});
  t=q.patterns; t.method=repmat(label,height(t),1); P=[P;t];
  z=q.zstats; z.method=repmat(label,height(z),1); Z=[Z;z];
@@ -68,7 +79,9 @@ if c.export_fit_plots
    xlabel('Z (mm)'); if axisid==1, ylabel('Delta u (px)'); else, ylabel('Delta v (px)'); end
    legend('show','Interpreter','none','Location','best');
   end
-  saveas(fig,fullfile(out,sprintf('FOV%02d_P%03d_compare.png',keys.fov(i),keys.id(i)))); close(fig);
+  f=keys.fov(i); pdir=fullfile(out,'FOVs',measurement_fov_name(f,c.x_mm(f)),'Pattern_Comparison');
+  if ~isfolder(pdir), mkdir(pdir); end
+  saveas(fig,fullfile(pdir,sprintf('Pattern_%03d_compare.png',keys.id(i)))); close(fig);
  end
 end
 if c.export_annotated_stack, export_comparison_stack(folder,out,c,runs,tags); end

@@ -8,7 +8,8 @@ for f=1:numel(c.x_mm)
  assert(double(H)*W*3*nz*nf<3.8e9,'Comparison TIFF exceeds classic TIFF budget');
  ref=imread(path,(find(c.z_mm==0,1)-1)*nf+1,'Info',info);
  lim=stretchlim(ref,[.005 .995])*65535; if lim(2)<=lim(1), lim=[0;65535]; end
- file=fullfile(out,sprintf('FOV_%02d_Compare.tif',f));
+ fdir=fullfile(out,'FOVs',measurement_fov_name(f,c.x_mm(f))); if ~isfolder(fdir), mkdir(fdir); end
+ file=fullfile(fdir,'Annotated_Comparison.tif');
  for z=1:nz
   for k=1:nf
    I=imread(path,(z-1)*nf+k,'Info',info);
