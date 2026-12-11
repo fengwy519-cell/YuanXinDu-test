@@ -1,6 +1,10 @@
 function P=detect_patterns(I,c)
 % Dark connected components on reference image. Filled holes preserve outer geometry.
-J=mat2gray(I); BW=~imbinarize(J,'adaptive','ForegroundPolarity','dark','Sensitivity',0.5);
+if isfield(c,'input_mode') && strcmp(c.input_mode,'mask')
+ BW=I>=0.5; % reference is foreground vote fraction, not intensity
+else
+ J=mat2gray(I); BW=~imbinarize(J,'adaptive','ForegroundPolarity','dark','Sensitivity',0.5);
+end
 % MATLAB imbinarize returns bright pixels; dark objects are complement.
 BW=imfill(BW,'holes');
 BW=imclearborder(BW,8); % reject patterns connected to the sensor boundary

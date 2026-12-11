@@ -32,3 +32,13 @@ r=run_measurement('D:\\data',c);
 
 ## V0.3.4 结果目录管理
 默认在原始数据目录下的 Results 中创建 yyyyMMdd_HHmmss_算法_视场范围[_样品名]，例如 20261210_172100_compare_X+4.5mm_sample01；多视场使用 6FOV 等数量标记。重名追加 _01、_02，不覆盖已有结果。cfg.output_root 可设自定义输出根路径（建议绝对路径），cfg.run_label 可设样品编号。results.output 为本次总目录。多算法对比仅创建一个总目录，各算法独立结果归入 Methods/centroid、Methods/binary、Methods/outer、Methods/edge、Methods/gray_12px 等。总目录保留 Excel、CSV、MAT；FOVs/FOV_01_X+24.5mm 等按实际相机坐标命名，含识别图、对比图子目录 Pattern_Comparison、可选 Annotated_Comparison.tif。单算法运行的 FOVs 子目录含 Pattern_Detection.png、可选 Annotated_Stack.tif 以及 Pattern_Diagnostics。原有导出选项保持不变；对比模式子算法继续仅保存MAT和汇总图，表格集中在总目录。coverage 新增 stage_x_mm。旧结果不移动、不删除。test_output_layout 为新增路径测试脚本，未在 MATLAB 执行。
+
+## V0.3.5 已二值化 TIFF 实测模式
+```matlab
+addpath('measurement'); cfg=cfg_measurement(); cfg.x_mm=4.5;
+cfg.input_mode='mask'; cfg.mask_polarity='dark';
+cfg.method='compare'; cfg.compare_methods={'binary','outer'}; cfg.compare_margins_px=[];
+cfg.export_annotated_stack=true; cfg.run_label='ImageJ_binary';
+results=run_measurement([],cfg);
+``
+选择二值化后的 X_4.5.tif 所在文件夹。支持1/8/16位双值灰度TIFF；极性按实际存储像素而非LUT，图案为高值时改 bright。参考图由Z=0十帧前景投票生成。两个算法共用填孔、边界排除和连通域匹配；binary计算填孔区域几何质心，outer使用0.5等值线轮廓进行自由半径鲁棒圆拟合，不再使用灰度梯度搜索。默认允许每帧半径为参考半径的0.55–1.45倍，输出 radius_px 和 circle_rms_px；半径可变但同一帧圆形度、边界及中心偏移仍需满足QC。差异表以binary为基准（无centroid时使用首个算法）。标注青=二值质心、黄=外圆拟合。原灰度处理保留。二值化量化和阈值变化可能引入随Z的系统偏差，低残差不代表准确度。新增 test_mask_center，未在MATLAB执行。

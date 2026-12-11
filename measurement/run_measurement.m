@@ -8,6 +8,8 @@ defaults=cfg_measurement();
 for name=fieldnames(defaults)'
  key=name{1}; if ~isfield(c,key), c.(key)=defaults.(key); end
 end
+assert(any(strcmp(c.input_mode,{'gray','mask'})),'Invalid input mode');
+if strcmp(c.input_mode,'mask'), assert(any(strcmp(c.method,{'binary','outer'})),'Mask mode supports binary and outer only'); end
 assert(numel(unique(c.z_mm))==numel(c.z_mm) && any(c.z_mm==0),'Invalid Z positions');
 assert(norm(c.R'*c.R-eye(2),'fro')<1e-8,'R must be orthogonal');
 if strcmp(c.method,'edge')
@@ -28,11 +30,17 @@ for f=1:numel(c.x_mm)
  path=fullfile(folder,sprintf('X_%g.tif',c.x_mm(f))); info=imfinfo(path);
  nz=numel(c.z_mm); nf=c.nframe;
  assert(numel(info)==nz*nf,'Wrong frame count: %s',path);
- assert(all([info.BitDepth]==16),'Expected 16-bit grayscale TIFF');
+ if strcmp(c.input_mode,'mask')
+  assert(all(ismember([info.BitDepth],[1 8 16])),'Expected binary grayscale TIFF');
+ else, assert(all([info.BitDepth]==16),'Expected 16-bit grayscale TIFF'); end
  H=info(1).Height; W=info(1).Width;
  assert(all([info.Height]==H & [info.Width]==W),'Inconsistent dimensions');
  ref=zeros(H,W); iz=find(c.z_mm==0,1);
- for k=(iz-1)*nf+(1:nf), ref=ref+double(imread(path,k,'Info',info))/nf; end
+ for k=(iz-1)*nf+(1:nf)
+  im=imread(path,k,'Info',info);
+  if strcmp(c.input_mode,'mask'), im=read_binary_mask(im,c); end
+  ref=ref+double(im)/nf;
+ end
  if isfield(c,'fixed_patterns') && numel(c.fixed_patterns)>=f
   P=c.fixed_patterns{f};
  else
@@ -42,7 +50,7 @@ for f=1:numel(c.x_mm)
  if ~isempty(c.centroid_margin_px) && strcmp(c.method,'centroid'), P.margin(:)=c.centroid_margin_px; end
  if c.review || c.export_overlay
   fig=figure('Visible','off'); if c.review, set(fig,'Visible','on'); end
-  imshow(ref,[]); hold on;
+  if strcmp(c.input_mode,'mask'), imshow(1-ref,[]); else, imshow(ref,[]); end; hold on;
   for p=1:height(P)
    % Green: full integration aperture; yellow: detected complete disk but aperture too close to edge.
    d=min([P.u(p)-0.5,W+0.5-P.u(p),P.v(p)-0.5,H+0.5-P.v(p)]);
@@ -72,8 +80,12 @@ for f=1:numel(c.x_mm)
  for z=1:nz
   for k=1:nf
    I=imread(path,(z-1)*nf+k,'Info',info);
+   if strcmp(c.input_mode,'mask'), mask=read_binary_mask(I,c); end
    for p=1:n
-    if strcmp(c.method,'binary')
+    radius_px=NaN; circle_rms_px=NaN;
+    if strcmp(c.input_mode,'mask')
+     [uv,ok,why,radius_px,circle_rms_px]=fit_mask_center(mask,P.u(p),P.v(p),P.r(p),c,c.method);
+    elseif strcmp(c.method,'binary')
      [uv,ok,why]=fit_binary_centroid(I,P.u(p),P.v(p),P.r(p),P.margin(p),c);
     elseif strcmp(c.method,'outer')
      [uv,ok,why]=fit_outer_circle(I,P.u(p),P.v(p),P.r(p),c);
@@ -92,10 +104,11 @@ for f=1:numel(c.x_mm)
      catch ME, uv=[NaN NaN]; ok=false; why=ME.identifier; end
     end
     if ok, U(p,z,k)=uv(1); V(p,z,k)=uv(2); end
-    F=[F;table(f,P.id(p),c.z_mm(z),k,uv(1),uv(2),ok,string(why),'VariableNames',{'fov','id','z','frame','u','v','ok','reason'})];
+    F=[F;table(f,P.id(p),c.z_mm(z),k,uv(1),uv(2),ok,string(why),radius_px,circle_rms_px,'VariableNames',{'fov','id','z','frame','u','v','ok','reason','radius_px','circle_rms_px'})];
    end
    if c.export_annotated_stack
-    rgb=render_centroid_overlay(I,P,U(:,z,k),V(:,z,k),limits);
+    if strcmp(c.input_mode,'mask'), rgb=render_centroid_overlay(uint16(~mask)*65535,P,U(:,z,k),V(:,z,k),[0 65535]);
+    else, rgb=render_centroid_overlay(I,P,U(:,z,k),V(:,z,k),limits); end
     if z==1 && k==1, imwrite(rgb,stackfile,'Compression','lzw');
     else, imwrite(rgb,stackfile,'WriteMode','append','Compression','lzw'); end
    end

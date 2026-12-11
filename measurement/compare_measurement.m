@@ -1,6 +1,9 @@
 function results=compare_measurement(folder,c)
 % Run algorithms on identical detection IDs; no automatic winner or fallback.
 d=cfg_measurement(); for key=fieldnames(d)', k=key{1}; if ~isfield(c,k), c.(k)=d.(k); end; end
+if strcmp(c.input_mode,'mask')
+ assert(all(ismember(c.compare_methods,{'binary','outer'})) && isempty(c.compare_margins_px),'Mask comparison requires binary/outer and empty margin sweep');
+end
 methods=c.compare_methods; tags=methods; margins=nan(size(methods));
 for m=c.compare_margins_px(:)'
  methods{end+1}='centroid'; tags{end+1}=sprintf('gray_%gpx',m); margins(end+1)=m;
@@ -41,9 +44,11 @@ for j=1:numel(runs)
  t=innerjoin(common,runs{j}.valid,'Keys',{'fov','id'}); s=calc_relative_theta(t); S.common_relative_xy(j)=s.xy;
 end
 % Per-pattern cross-method differences, with centroid reference where available.
-A=P(P.method=="centroid",{'fov','id','tx','ty','ok'});
+ref_method=string(tags{1}); if any(P.method=="centroid"), ref_method="centroid"; end
+A=P(P.method==ref_method,{'fov','id','tx','ty','ok'});
 A.Properties.VariableNames={'fov','id','tx_ref','ty_ref','ok_ref'};
 D=innerjoin(P,A,'Keys',{'fov','id'});
+D.reference_method=repmat(ref_method,height(D),1);
 D.delta_tx=D.tx-D.tx_ref; D.delta_ty=D.ty-D.ty_ref;
 D.delta_vector=hypot(D.delta_tx,D.delta_ty);
 bad=~D.ok | ~D.ok_ref; D.delta_tx(bad)=NaN; D.delta_ty(bad)=NaN; D.delta_vector(bad)=NaN;
@@ -63,6 +68,7 @@ end
 if c.export_excel
  x=fullfile(out,'algorithm_comparison.xlsx'); writetable(S,x,'Sheet','Summary'); writetable(P,x,'Sheet','Patterns');
  writetable(Z,x,'Sheet','ZStats'); writetable(D,x,'Sheet','Differences');
+ if height(F)<1048576, writetable(F,x,'Sheet','Frames'); end
 end
 if c.export_fit_plots
  keys=unique(P(:,{'fov','id'}),'rows');

@@ -13,7 +13,9 @@ for f=1:numel(c.x_mm)
  for z=1:nz
   for k=1:nf
    I=imread(path,(z-1)*nf+k,'Info',info);
-   g=uint8(255*min(1,max(0,(double(I)-lim(1))/(lim(2)-lim(1))))); rgb=repmat(g,1,1,3);
+   if isfield(c,'input_mode') && strcmp(c.input_mode,'mask'), g=uint8(~read_binary_mask(I,c))*255;
+   else, g=uint8(255*min(1,max(0,(double(I)-lim(1))/(lim(2)-lim(1))))); end
+   rgb=repmat(g,1,1,3);
    for j=1:4
     ix=find(strcmp(tags,names{j}),1); if isempty(ix), continue; end
     T=runs{ix}.frames; T=T(T.fov==f&T.z==c.z_mm(z)&T.frame==k&T.ok,:);

@@ -8,6 +8,11 @@ c.compare_methods={'centroid','binary','outer','edge'};
 c.compare_margins_px=[12 15 18 22]; % fixed apertures; diagnostics, not automatic selection
 c.centroid_margin_px=[]; % empty: original automatically computed margin
 c.binary_fraction=0.5;
+c.input_mode='gray'; % gray | mask (already binarized TIFF)
+c.mask_polarity='dark'; % actual pixel values: dark or bright foreground
+c.mask_radius_ratio=[0.55 1.45]; % per-frame radius relative to focus reference
+c.mask_circle_rms_px=1.0; % pixelated contour residual, initial QC
+c.mask_min_circularity=0.75;
 c.outer_radial_step_px=0.25; c.outer_angles=180;
 c.outer_min_arc_fraction=0.75; c.outer_max_rms_px=0.5;
 c.radius_um=[500 250]; c.types={'A1','A2'};
