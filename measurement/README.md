@@ -54,3 +54,11 @@ addpath('measurement'); c=cfg_cross_fov();
 r=run_cross_fov([],c); winopen(r.output);
 ```
 选择已有多FOV MAT，输出同目录 CrossFOV_outer_时间；先核验 Match_Map.png 和 Edges、Candidates、Matches。0.20mm匹配容差、0.05mm歧义裕量是初始值，依赖平台位置先验，无整数周期搜索或自动配准。每个相邻视场至少2个共同有效匹配作为初始连通性诊断；未确认时去重结果仅候选。明确核验后可设 c.accept_matches=true 再执行。按QC、边界净距和RMS选择代表观测，保留全部原始观测、来源及匹配记录；不对角度偏置做校正。PairZStats 给出重复点逐Z中心差及残差；diff_U 为两次观测完整差值斜率的残差型k=2分量，不是全局半差或完整不确定度。原始及去重结果均报告X/Y/二维半差和最差去重点对。若缺全6FOV，仅为局部结果；不存在完整计量验收。新增 test_cross_fov 合成测试，未在MATLAB执行。
+
+## V0.5 Overlap 相对分布与候选偏置校正
+```matlab
+addpath('measurement'); bc=cfg_fov_bias();
+bias_results=run_fov_bias([],bc); winopen(bias_results.output);
+% 或 run_fov_bias(cross_results,bc)
+``
+直接读V0.4 cross_fov.mat（变量r），不读TIFF、不改QC。使用双方QC合格的同一批匹配点，分别算各自X/Y/二维相对远心度、点对差值的半极差(shape_rel)及去均值残差；单匹配点相对分布为NaN。默认shape_rel_xy<=0.5mrad且至少2点仅作为初始诊断门限。输出逐点留一预测残差（单点不可算），用于检查偏置模型。以FOV3为参考（不存在则取中间编号），等权逐匹配观测联合最小二乘估计二维常量偏置，连通不足不生成全局校正。固定V0.4去重点集比较校正前后，不修改原始数据；绝对偏置不可辨识。单点边仍输出候选偏置但标记低可信度。默认空间匹配未人工确认；核验后bc.matches_confirmed=true。输出bias_correction.xlsx、各CSV、MAT、校正前后曲线、overlap相对分布及逐边去均值曲线。边偏置经验协方差=匹配点差值样本协方差/点数，假设边独立，单点边协方差未知NaN并向经过该边的FOV/最差点对传播；仅为偏置散布诊断，不包含共同系统偏差、点自身误差、共享FOV相关性、极值选择、标定等，不得视作完整不确定度。所有结果均为候选，禁止自动验收。test_fov_bias覆盖已知偏置、单点和断链，未在MATLAB执行。
