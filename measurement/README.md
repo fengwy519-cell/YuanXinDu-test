@@ -46,3 +46,11 @@ results=run_measurement([],cfg);
 ## V0.3.6 5 mrad 工程配置与跨 FOV 数据接口
 默认 spec_mrad=5、target_U_mrad=1.25、max_resid_px=0.25、max_frame_sd_px=0.10、min_z=9、min_frames=8。帧间标准差门限在单 Pattern QC 中执行：参与拟合的各 Z 两方向 SD 均须达标；保留原始帧、Z统计及拟合结果以便复核。max_sd_u/v 输出至 Patterns。此门限和 target_U_mrad 不等于完整不确定度验收。mask_polarity 默认 bright（已确认的 ImageJ 工作流；灰度模式不受影响）。
 新增 sensor_size_px=[2048 2048]（宽高）、crop_y_start_px（原图1-based首行，标量或每FOV数组；未知留空）、same_y_crop_confirmed（仅相同Y裁切时设true）、match_tol_mm=0.20（后续匹配初值）。coverage 新增实际图像宽高和裁切起始行；已知起始行时全局坐标和几何包络恢复至原始传感器中心。未知时暂以裁切图中心为参考，不能声称绝对Y坐标准确。当前默认R单位阵，需实测确认坐标方向。旧MAT保存 detected、frames、zstats、patterns、coverage，可直接重算工程QC并作为跨FOV输入；多算法MAT的runs中保存各方法独立数据。V0.4匹配/一致性/去重规划见 CROSS_FOV_PLAN.md。本次未执行MATLAB验证。
+
+## V0.4 跨 FOV 分析初版
+相机负向移动时图案向左：跨FOV默认 R=diag([-1,1])，Y沿V约定；相同Y裁切以裁切中心为相对原点，未知绝对Y。单视场旧配置不改，跨FOV从原始局部参考中心及逐Z统计重新计算坐标/斜率和5mrad工程QC。单个MAT须含至少两个FOV，支持旧results.mat及comparison.mat（默认选择outer）。无需TIFF。
+```matlab
+addpath('measurement'); c=cfg_cross_fov();
+r=run_cross_fov([],c); winopen(r.output);
+```
+选择已有多FOV MAT，输出同目录 CrossFOV_outer_时间；先核验 Match_Map.png 和 Edges、Candidates、Matches。0.20mm匹配容差、0.05mm歧义裕量是初始值，依赖平台位置先验，无整数周期搜索或自动配准。每个相邻视场至少2个共同有效匹配作为初始连通性诊断；未确认时去重结果仅候选。明确核验后可设 c.accept_matches=true 再执行。按QC、边界净距和RMS选择代表观测，保留全部原始观测、来源及匹配记录；不对角度偏置做校正。PairZStats 给出重复点逐Z中心差及残差；diff_U 为两次观测完整差值斜率的残差型k=2分量，不是全局半差或完整不确定度。原始及去重结果均报告X/Y/二维半差和最差去重点对。若缺全6FOV，仅为局部结果；不存在完整计量验收。新增 test_cross_fov 合成测试，未在MATLAB执行。
