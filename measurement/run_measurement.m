@@ -128,16 +128,28 @@ for f=1:numel(c.x_mm)
    rms=sqrt(mean(E.^2,1)); slope=(c.R*B(2,:)')';
    theta=1000*atan(c.pixel_um/1000*slope);
    ur=sqrt(sum(E.^2,1)/(numel(zz)-2)/sum((zz-mean(zz)).^2))*c.pixel_um;
-   ok=all(rms<=c.max_resid_px);
+   ok=all(rms<=c.max_resid_px) && all(all(sd(good,:)<=c.max_frame_sd_px));
   end
   if c.export_fit_plots || c.export_centroid_trajectory
    export_centroid_diagnostics(fullfile(fdir,'Pattern_Diagnostics'),P.id(p),c,squeeze(U(p,:,:)),squeeze(V(p,:,:)),m,sd,theta,rms,ok);
   end
-  xy=[c.x_mm(f);0]+c.R*([P.u(p);P.v(p)]-[(W+1)/2;(H+1)/2])*c.pixel_um/1000;
-  T=[T;table(f,P.id(p),P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok'})];
+  origin=[(W+1)/2;(H+1)/2];
+  if ~isempty(c.crop_y_start_px)
+   row=c.crop_y_start_px(min(f,numel(c.crop_y_start_px)));
+   origin(2)=(c.sensor_size_px(2)+1)/2-row+1;
+  end
+  xy=[c.x_mm(f);0]+c.R*([P.u(p);P.v(p)]-origin)*c.pixel_um/1000;
+  T=[T;table(f,P.id(p),P.type(p),xy(1),xy(2),theta(1),theta(2),rms(1),rms(2),ur(1),ur(2),nnz(good),ok,max(sd(:,1),[],'omitnan'),max(sd(:,2),[],'omitnan'),'VariableNames',{'fov','id','type','x','y','tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz','ok','max_sd_u','max_sd_v'})];
  end
  extent=abs(c.R)*[W;H]*c.pixel_um/2000;
- C=[C;table(f,c.x_mm(f)-extent(1),c.x_mm(f)+extent(1),-extent(2),extent(2),n,c.x_mm(f),'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected','stage_x_mm'})];
+ offset=[0;0]; row=NaN;
+ if ~isempty(c.crop_y_start_px)
+  assert(isscalar(c.crop_y_start_px)||numel(c.crop_y_start_px)==numel(c.x_mm),'crop_y_start_px must be scalar or one per FOV');
+  row=c.crop_y_start_px(min(f,numel(c.crop_y_start_px)));
+  assert(isfinite(row)&&row==fix(row)&&row>=1&&row+H-1<=c.sensor_size_px(2),'Invalid Y crop');
+  offset=c.R*[0;row-1+(H+1)/2-(c.sensor_size_px(2)+1)/2]*c.pixel_um/1000;
+ end
+ C=[C;table(f,c.x_mm(f)+offset(1)-extent(1),c.x_mm(f)+offset(1)+extent(1),offset(2)-extent(2),offset(2)+extent(2),n,c.x_mm(f),W,H,row,'VariableNames',{'fov','xmin','xmax','ymin','ymax','detected','stage_x_mm','width_px','height_px','crop_y_start_px'})];
 end
 assert(~isempty(T),'No patterns detected; inspect reference images and detection settings');
 valid=T(T.ok,:);

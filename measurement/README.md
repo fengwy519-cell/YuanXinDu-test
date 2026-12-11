@@ -42,3 +42,7 @@ cfg.export_annotated_stack=true; cfg.run_label='ImageJ_binary';
 results=run_measurement([],cfg);
 ``
 选择二值化后的 X_4.5.tif 所在文件夹。支持1/8/16位双值灰度TIFF；极性按实际存储像素而非LUT，图案为高值时改 bright。参考图由Z=0十帧前景投票生成。两个算法共用填孔、边界排除和连通域匹配；binary计算填孔区域几何质心，outer使用0.5等值线轮廓进行自由半径鲁棒圆拟合，不再使用灰度梯度搜索。默认允许每帧半径为参考半径的0.55–1.45倍，输出 radius_px 和 circle_rms_px；半径可变但同一帧圆形度、边界及中心偏移仍需满足QC。差异表以binary为基准（无centroid时使用首个算法）。标注青=二值质心、黄=外圆拟合。原灰度处理保留。二值化量化和阈值变化可能引入随Z的系统偏差，低残差不代表准确度。新增 test_mask_center，未在MATLAB执行。
+
+## V0.3.6 5 mrad 工程配置与跨 FOV 数据接口
+默认 spec_mrad=5、target_U_mrad=1.25、max_resid_px=0.25、max_frame_sd_px=0.10、min_z=9、min_frames=8。帧间标准差门限在单 Pattern QC 中执行：参与拟合的各 Z 两方向 SD 均须达标；保留原始帧、Z统计及拟合结果以便复核。max_sd_u/v 输出至 Patterns。此门限和 target_U_mrad 不等于完整不确定度验收。mask_polarity 默认 bright（已确认的 ImageJ 工作流；灰度模式不受影响）。
+新增 sensor_size_px=[2048 2048]（宽高）、crop_y_start_px（原图1-based首行，标量或每FOV数组；未知留空）、same_y_crop_confirmed（仅相同Y裁切时设true）、match_tol_mm=0.20（后续匹配初值）。coverage 新增实际图像宽高和裁切起始行；已知起始行时全局坐标和几何包络恢复至原始传感器中心。未知时暂以裁切图中心为参考，不能声称绝对Y坐标准确。当前默认R单位阵，需实测确认坐标方向。旧MAT保存 detected、frames、zstats、patterns、coverage，可直接重算工程QC并作为跨FOV输入；多算法MAT的runs中保存各方法独立数据。V0.4匹配/一致性/去重规划见 CROSS_FOV_PLAN.md。本次未执行MATLAB验证。
