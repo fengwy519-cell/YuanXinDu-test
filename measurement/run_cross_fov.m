@@ -11,6 +11,7 @@ if isstruct(source), q=source; root=q.output; else, a=load(source,'results'); q=
 if isfield(q,'runs')
  ix=find(q.summary.method==string(c.method)); assert(numel(ix)==1,'Select exactly one saved method'); q=q.runs{ix};
 else, c.method=q.config.method; end
+if isfield(q,'refine_config'), c.min_frames=max(c.min_frames,q.refine_config.min_frames); end
 assert(isfield(q,'detected')&&isfield(q,'zstats')&&isfield(q,'coverage'),'Missing saved V0.3 tables');
 assert(isequal(size(c.R),[2 2])&&norm(c.R'*c.R-eye(2),'fro')<1e-8&&abs(c.R(1,2))<1e-9&&abs(c.R(2,1))<1e-9,'V0.4 assumes parallel U/V and stage axes');
 assert(c.match_tol_mm>0&&c.match_tol_mm<.5&&c.match_min_margin_mm>=0,'Invalid matching gate');
@@ -44,6 +45,7 @@ for f=1:n
  for k=1:height(P)
   id=P.id(k); z=sortrows(Z(Z.fov==f&Z.id==id,:),'z');
   good=z.n>=c.min_frames&isfinite(z.u)&isfinite(z.v)&isfinite(z.sd_u)&isfinite(z.sd_v);
+  if ismember('fit_used',z.Properties.VariableNames), good=good&z.fit_used; end
   tx=NaN; ty=NaN; ru=NaN; rv=NaN; ux=NaN; uy=NaN; ok=false; reason="too_few_z";
   nn=nnz(good); su=NaN; sv=NaN;
   if nn>0, su=max(z.sd_u(good)); sv=max(z.sd_v(good)); end
@@ -52,8 +54,8 @@ for f=1:n
    theta=1000*atan(p*c.R*B(2,:)'); tx=theta(1); ty=theta(2);
    rr=sqrt(mean(E.^2,1)); ru=rr(1); rv=rr(2);
    EG=E*c.R'; uu=1000*p*sqrt(sum(EG.^2,1)/(nn-2)/sum((zz-mean(zz)).^2)); ux=uu(1); uy=uu(2);
-   ok=all(rr<=c.max_resid_px)&&max(su,sv)<=c.max_frame_sd_px;
-   reason="ok"; if ~ok, reason="rms_or_sd"; end
+   ok=all(rr<=c.max_resid_px)&&max(su,sv)<=c.max_frame_sd_px&&all(2*uu<=c.max_residual_U_mrad);
+   reason="ok"; if ~ok, reason="rms_sd_or_residual_U"; end
   end
   xy=[X(f);0]+c.R*[P.u(k)-(W(f)+1)/2;P.v(k)-yorigin(f)]*p;
   clearance=(min([P.u(k)-.5,W(f)+.5-P.u(k),P.v(k)-.5,H(f)+.5-P.v(k)])-P.r(k))*p;
@@ -68,6 +70,7 @@ for i=1:height(M)
  za=Z(Z.fov==a.fov&Z.id==a.id,:); zb=Z(Z.fov==b.fov&Z.id==b.id,:);
  [zz,ia,ib]=intersect(za.z,zb.z); aa=[za.u(ia),za.v(ia)]; bb=[zb.u(ib),zb.v(ib)];
  good=za.n(ia)>=c.min_frames&zb.n(ib)>=c.min_frames&all(isfinite([aa bb]),2);
+ if ismember('fit_used',Z.Properties.VariableNames), good=good&za.fit_used(ia)&zb.fit_used(ib); end
  zz=zz(good); aa=aa(good,:); bb=bb(good,:); m=numel(zz);
  M.both_ok(i)=a.ok&&b.ok; M.dtx(i)=a.tx-b.tx; M.dty(i)=a.ty-b.ty; M.n_common_z(i)=m;
  if m>=3

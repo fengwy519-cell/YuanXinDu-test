@@ -62,3 +62,11 @@ bias_results=run_fov_bias([],bc); winopen(bias_results.output);
 % 或 run_fov_bias(cross_results,bc)
 ``
 直接读V0.4 cross_fov.mat（变量r），不读TIFF、不改QC。使用双方QC合格的同一批匹配点，分别算各自X/Y/二维相对远心度、点对差值的半极差(shape_rel)及去均值残差；单匹配点相对分布为NaN。默认shape_rel_xy<=0.5mrad且至少2点仅作为初始诊断门限。输出逐点留一预测残差（单点不可算），用于检查偏置模型。以FOV3为参考（不存在则取中间编号），等权逐匹配观测联合最小二乘估计二维常量偏置，连通不足不生成全局校正。固定V0.4去重点集比较校正前后，不修改原始数据；绝对偏置不可辨识。单点边仍输出候选偏置但标记低可信度。默认空间匹配未人工确认；核验后bc.matches_confirmed=true。输出bias_correction.xlsx、各CSV、MAT、校正前后曲线、overlap相对分布及逐边去均值曲线。边偏置经验协方差=匹配点差值样本协方差/点数，假设边独立，单点边协方差未知NaN并向经过该边的FOV/最差点对传播；仅为偏置散布诊断，不包含共同系统偏差、点自身误差、共享FOV相关性、极值选择、标定等，不得视作完整不确定度。所有结果均为候选，禁止自动验收。test_fov_bias覆盖已知偏置、单点和断链，未在MATLAB执行。
+
+## V0.6.1 原图自动二值化、焦点与异常管理
+```matlab
+addpath('measurement'); c=cfg_raw_measurement(); c.x_mm=4.5;
+% 老数据：c.z_mm=-2:.5:2; c.nframe=10;
+results=run_raw_measurement([],c); winopen(results.output);
+``
+默认11个Z（±2.5mm、0.5mm间隔）、30帧；必须与真实页序一致。读取原16位黑pattern亮背景，3×3中值滤波（size=1关闭）、经典迭代intermeans（isodata，非ImageJ Default逐位复现）或Otsu。逐帧阈值和前景比例记录，输出8bit白pattern黑背景TIFF及每Z原图/去噪/二值预览；不缩放、不形态学修补。复用outer/binary定位，单次运行选一个算法。原始灰度图不改。焦点评价在已识别pattern固定ROI上使用归一化梯度能量、每Z帧中位数、内点三点抛物线插值（边界或非明确内峰不自动选择焦窗）。输出焦点表、曲线和分布图。Z=0参考检测仍可能漏掉严重失焦图案；焦点未必等于物理像面，不做插值重采样。最终以可靠局部焦点选最近9个实际采样位置，至少7个有效；无可靠焦点保留全部Z。帧间MAD成对剔除（3.5倍、0.05px绝对下限、最多20%，超量整组标记无效）；跨Z使用留一预测误差识别孤立异常（3.5倍预测标准误、0.10px下限、最大候选须为第二候选1.5倍），最多自动剔除一个内点，端点只标记。最终OLS，保留原均值、前后残差、标记和使用掩码。无独立跨度门限，动态残差U(k=2)<=1mrad、RMS<=.25px、SD<=.10px。残差U不是完整不确定度。旧MAT可用 refine_measurement([],cfg_refine_measurement())，无原图则无焦窗；新MAT可直接接run_cross_fov，尊重fit_used及实际min_frames，默认min_z=7。V0.5流程不变。新增test_refine_measurement，未在MATLAB执行。焦点算法和二值化阈值待实测确认。
