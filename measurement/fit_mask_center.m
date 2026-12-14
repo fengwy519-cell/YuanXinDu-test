@@ -1,5 +1,13 @@
-function [uv,ok,reason,rad,rms]=fit_mask_center(B,u,v,r,c,method)
-% Both methods use exactly the same filled connected external silhouette.
+function [uv,ok,reason,rad,rms,arc]=fit_mask_center(B,u,v,r,c,method)
+% Full-circle legacy fit; only Outer may recover a physical border cut.
+[uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method); arc=NaN;
+if ok, arc=360; return; end
+if strcmp(method,'outer')&&isfield(c,'partial_circle_enable')&&c.partial_circle_enable
+ [a,b,d,e,f,g]=fit_partial_mask_circle(B,u,v,r,c);
+ if b||~strcmp(d,'partial_no_component'), uv=a; ok=b; reason=d; rad=e; rms=f; arc=g; end
+end
+end
+function [uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method)
 uv=[NaN NaN]; ok=false; reason='no_component'; rad=NaN; rms=NaN;
 a=ceil(r*c.mask_radius_ratio(2)+c.max_shift_px+3);
 x=max(1,round(u)-a):min(size(B,2),round(u)+a);

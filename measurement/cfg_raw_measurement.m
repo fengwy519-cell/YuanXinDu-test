@@ -16,4 +16,7 @@ c.live_preview=false; % MATLAB preview once per Z during preprocessing
 c.export_annotated_stack=false;
 c.run_label='Raw';
 c.refine=cfg_refine_measurement();
+c.center_quality=struct('min_frame_fraction',.8,'min_z',7,'min_coverage',.75, ...
+ 'motion_enable',true,'motion_max_px',2,'motion_agreement_px',.15,'motion_min_corr',.80, ...
+ 'partial_validation_limit_px',.05,'partial_validation_min_success',.90);
 end
