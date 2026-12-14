@@ -119,3 +119,6 @@ if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
 % opt=rank_threshold_uncertainty(studies,struct(),out,cfg);
 ``
 目录自动识别全部标准命名X_<坐标>.tif，按X降序，校验页数/位深；不接受不规范名称或重复坐标。交互窗口FOV下拉、当前帧全图固定参考ID（可点击）、局部灰度/二值及外圆和几何中心、扫描附加偏置向量（支持start:step:end）。GUI参考ID固定于进入时的配置；正式扫描按最终配置重新识别参考，ID和数量可能改变；全部Pattern指Z=0参考成功识别的完整图案，未识别/遮挡图案不在统计内。IsoData/Otsu自动互为对照；fixed只扫描固定阈值。滤波与直方图设置统一冻结，不自动联合搜索。统一目录Studies保存各FOV MAT/CSV（无逐点图和Excel），FOV_Manifest和统一uncertainty_ranking.xlsx；最佳配置保留所有X。Recommendation新增最差FOV U90（主排序，覆盖率后）、定位SD P90、跨Z RMS P90；BestFOVs逐FOV，BestPatterns逐点，AllFOVs/AllPatterns审计。Outer圆拟合RMS保留原1px几何QC，输出共同有效帧的圆RMS P90及两算法中心差P90，不重复合成至U_proxy。test_mask_burr提供已知中心毛刺合成诊断，未在MATLAB运行。不同候选支持仍可能不同，独立验证及完整测量不确定度尚待完成。
+
+## V0.6.7.1 GUI语法修复
+修复 threshold_lab.m 第103行被截断的字符向量及重复函数尾部；阈值扫描字符串解析独立为 parse_threshold_offsets.m，支持整数DN向量及start:step:end，不使用eval；修复父函数FOV X坐标与局部ROI x索引重名。更新仓库后 clear functions，原 optimize_threshold_folder 调用不变。附 test_parse_threshold_offsets，未在MATLAB运行。

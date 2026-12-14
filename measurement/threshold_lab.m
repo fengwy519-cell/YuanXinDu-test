@@ -9,7 +9,7 @@ if nargin<1||isempty(file)
 end
 d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(cfg,k{1}), cfg.(k{1})=d.(k{1}); end; end
 original=cfg; originalOffsets=offsets;
-if isfolder(file), [paths,x,cfg]=threshold_folder_files(file,cfg); else, paths={file}; x=cfg.x_mm(1); end
+if isfolder(file), [paths,fovX,cfg]=threshold_folder_files(file,cfg); else, paths={file}; fovX=cfg.x_mm(1); end
 c=cfg; referenceCfg=c; active=1; file=paths{active}; [P,info]=threshold_reference(file,referenceCfg);
 refs=cell(size(paths)); infos=refs; refs{active}=P; infos{active}=info;
 np=height(P); nf=numel(info); page=(find(c.z_mm==0,1)-1)*c.nframe+ceil(c.nframe/2);
@@ -20,7 +20,7 @@ ax1=axes('Parent',f,'Position',[.06 .39 .38 .26]); ax2=axes('Parent',f,'Position
 colormap(f,gray(256));
 labels=arrayfun(@(i)sprintf('ID %d | %s',P.id(i),char(P.type(i))),1:np,'UniformOutput',false);
 mk=@(s,pos)uicontrol(f,'Style','text','String',s,'Units','normalized','Position',pos,'BackgroundColor','w','HorizontalAlignment','left');
-mk('FOV',[.04 .345 .07 .035]); fv=uicontrol(f,'Style','popupmenu','String',arrayfun(@(i)sprintf('FOV %d | X=%+g',i,x(i)),1:numel(paths),'UniformOutput',false),'Units','normalized','Position',[.12 .345 .25 .04],'Callback',@switch_fov);
+mk('FOV',[.04 .345 .07 .035]); fv=uicontrol(f,'Style','popupmenu','String',arrayfun(@(i)sprintf('FOV %d | X=%+g',i,fovX(i)),1:numel(paths),'UniformOutput',false),'Units','normalized','Position',[.12 .345 .25 .04],'Callback',@switch_fov);
 mk('Pattern',[.04 .295 .10 .035]); pick=uicontrol(f,'Style','popupmenu','String',labels,'Units','normalized','Position',[.14 .295 .21 .04],'Callback',@refresh);
 mk('Page',[.38 .295 .07 .035]); pg=uicontrol(f,'Style','slider','Min',1,'Max',max(2,nf),'Value',page,'SliderStep',[1/max(1,nf-1),min(1,10/max(1,nf-1))],'Units','normalized','Position',[.45 .295 .35 .035],'Callback',@refresh);
 pe=uicontrol(f,'Style','edit','String',num2str(page),'Units','normalized','Position',[.81 .295 .10 .04],'Callback',@page_edit);
@@ -77,7 +77,7 @@ if ishandle(f), delete(f); end
    h1=text(ax0,P.u(k0),P.v(k0),sprintf('%d',P.id(k0)),'Color',col,'FontWeight','bold','HorizontalAlignment','center','FontSize',9,'ButtonDownFcn',@select_on_map);
    aa=0:.12:2*pi; h2=plot(ax0,P.u(k0)+P.r(k0)*cos(aa),P.v(k0)+P.r(k0)*sin(aa),col,'LineWidth',1,'ButtonDownFcn',@select_on_map);
   end
-  title(ax0,sprintf('FOV %d | X=%+g mm | fixed reference IDs (click image to select)',active,x(active)));
+  title(ax0,sprintf('FOV %d | X=%+g mm | fixed reference IDs (click image to select)',active,fovX(active)));
   a=ceil(1.65*p.r+c.max_shift_px+5);
   x=max(1,round(p.u)-a):min(size(I,2),round(p.u)+a); y=max(1,round(p.v)-a):min(size(I,1),round(p.v)+a);
   [uo,oko,why,ro,rms]=fit_mask_center(B,p.u,p.v,p.r,c,'outer');
@@ -97,25 +97,11 @@ if ishandle(f), delete(f); end
   drawnow;
  end
  function accept(~,~)
-  txt=regexprep(strtrim(get(se,'String')),'[\[\],;]',' '); vals=sscanf(txt,'%f')';
-  % Accept explicit vectors or a simple start:step:end expression, no eval.
-  if contains(txt,':')
-   tok=regexp(strtrim(txt),'^([+-]?[0-9]+)\s*:\s*([+-]?[0-9]+)\s*:\s*([+-]?[0-9]+)
- end
- function cancel(~,~)
-  chosen=false; uiresume(f);
- end
-end
-,'tokens','once');
-   if isempty(tok), errordlg('Use explicit DN values or start:step:end'); return; end
-   v0=str2double(tok); if v0(2)==0||abs((v0(3)-v0(1))/v0(2))>1000, errordlg('Invalid scan step/range'); return; end
-   vals=v0(1):v0(2):v0(3);
-  else
-   if ~isempty(regexp(txt,'[^0-9+\-\.\s]','once')), errordlg('Invalid scan vector'); return; end
+  try
+   vals=parse_threshold_offsets(get(se,'String'));
+  catch ME
+   errordlg(ME.message,'Invalid threshold scan'); return;
   end
-  vals=unique([0 vals]); if numel(vals)<3||any(~isfinite(vals))||any(abs(vals)>65535), errordlg('Need at least three finite offset values'); return; end
-  dd=diff(vals); h=min(dd); has=false; for k=1:numel(vals), has=has||(any(abs(vals-vals(k)+h)<1e-8)&&any(abs(vals-vals(k)-h)<1e-8)); end
-  if ~has, errordlg('Need symmetric triplet at minimum scan step'); return; end
   offsets=vals; chosen=true; uiresume(f);
  end
  function cancel(~,~)
