@@ -1,4 +1,4 @@
-function q=refine_measurement(source,c,focus)
+function q=refine_measurement(source,c,focus,out_override)
 % Recompute QC from saved frame centroids, without reading image data.
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1||isempty(source), [f,p]=uigetfile('*.mat','Select results.mat or comparison.mat'); if isequal(f,0), q=[]; return; end; source=fullfile(p,f); end
@@ -60,10 +60,17 @@ if ~isempty(q.config.field_bounds_mm)
  b=q.config.field_bounds_mm; q.valid=q.valid(q.valid.x>=b(1)&q.valid.x<=b(2)&q.valid.y>=b(3)&q.valid.y<=b(4),:);
 end
 q.relative=calc_relative_theta(q.valid);
-stem=fullfile(root,['Refined_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1; while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out); q.output=out;
+flat=nargin>=4&&~isempty(out_override);
+if flat
+ out=char(out_override); assert(isfolder(out)&&~isfile(fullfile(out,'results.mat')),'Output must exist and contain no final results.mat');
+ csvdir=fullfile(out,'Tables'); if ~isfolder(csvdir), mkdir(csvdir); end
+else
+ stem=fullfile(root,['Refined_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1; while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out); csvdir=out;
+end
+q.output=out;
 results=q; save(fullfile(out,'results.mat'),'results','-v7.3');
-writetable(T,fullfile(out,'patterns.csv')); writetable(Z,fullfile(out,'zstats.csv')); writetable(F,fullfile(out,'frames.csv'));
-if ~isempty(focus), writetable(focus,fullfile(out,'focus.csv')); end
+writetable(T,fullfile(csvdir,'patterns.csv')); writetable(Z,fullfile(csvdir,'zstats.csv')); writetable(F,fullfile(csvdir,'frames.csv'));
+if ~isempty(focus), writetable(focus,fullfile(csvdir,'focus.csv')); end
 if c.export_excel
  x=fullfile(out,'refined.xlsx'); writetable(T,x,'Sheet','Patterns'); writetable(Z,x,'Sheet','ZStats');
  if height(F)<1048576, writetable(F,x,'Sheet','Frames'); end
@@ -81,7 +88,11 @@ if c.export_plots
    use=a.fit_used; if nnz(use)>=3, b=polyfit(a.z(use),v(use)-origin,1); plot(a.z(use),polyval(b,a.z(use)),'-','DisplayName','Final fit'); end
    ylabel([lab ' (px)']); xlabel('Stage Z (mm)'); legend('Location','best');
   end
-  saveas(fig,fullfile(out,sprintf('FOV%02d_P%03d_Fit.png',T.fov(i),T.id(i)))); close(fig);
+  if flat
+   fd=fullfile(out,'FOVs',measurement_fov_name(T.fov(i),q.config.x_mm(T.fov(i))),'Fits'); if ~isfolder(fd), mkdir(fd); end
+   saveas(fig,fullfile(fd,sprintf('Pattern_%03d_Fit.png',T.id(i))));
+  else, saveas(fig,fullfile(out,sprintf('FOV%02d_P%03d_Fit.png',T.fov(i),T.id(i)))); end
+  close(fig);
  end
 end
 fprintf('Refined: %d/%d valid, output %s\n',height(q.valid),height(T),out);

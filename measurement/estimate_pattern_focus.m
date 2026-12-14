@@ -16,7 +16,8 @@ for f=1:numel(c.x_mm)
     J=double(I(y,x)); vals=sort(J(ap)); N=numel(vals); if N<20, continue; end
     contrast=vals(max(1,ceil(.95*N)))-vals(max(1,ceil(.05*N)));
     if contrast<=0, continue; end
-    J=imgaussfilt(J,.7,'Padding','replicate'); [gx,gy]=gradient(J);
+    % Explicit 5x5 kernel equals the intended sigma=0.7 Gaussian support.
+    J=imfilter(J,fspecial('gaussian',[5 5],.7),'replicate'); [gx,gy]=gradient(J);
     scores(j,z,k)=mean(gx(ap).^2+gy(ap).^2)/contrast^2;
    end
   end
