@@ -91,3 +91,12 @@ winopen(a.output);
 if ~isempty(a.recommended_cfg), cfg=a.recommended_cfg; end
 ``
 不重新读图。按相同阈值算法、中心算法和固定Pattern ID，寻找中心偏置及其±step_dn三个已测未截断阈值；默认step_dn为扫描最小相邻间距，亦可传struct('step_dn',1000)等。对每个Pattern以三方案共同有效帧及共同Z拟合，比较中心阈值与两邻值的最大二维倾角变化，避免以基准自身零差值选参。默认至少80%帧/Z、min_z沿用专项配置、共同有效帧总体比例≥75%、局部倾角变化≤0.10mrad、三阈值中最坏RMS/SD/残差型U沿用refine门限；所有测试Pattern均通过才qualified。排名依次资格、通过率、最坏倾角敏感性、共同覆盖、RMS、SD。不同候选共同支持可能不同，需查覆盖字段；不进行MAD、异常Z及焦窗，不能以低残差证明准确度。输出Ranking和PatternDetails，configured_DN为最终cfg偏置（fixed时为绝对阈值）。无合格方案时recommended_cfg为空，不自动放宽。只评价扫描内的局部区间及所选Pattern/FOV，建议独立视场验证。test_rank_threshold_study未在MATLAB运行。
+
+## V0.6.5 Excel 中文字段说明
+threshold_study.xlsx 自动新增 Summary_CN / ZStats_CN / Variants_CN，ranking.xlsx 自动新增 Ranking_CN / PatternDetails_CN / Criteria_CN（实际运行门限）。原英文数据表字段不改。旧Excel无需重算：
+```matlab
+write_threshold_cn_guide(fullfile(study.output,'threshold_study.xlsx'),'study');
+write_threshold_cn_guide(fullfile(ranking.output,'ranking.xlsx'),'ranking',ranking.options);
+% 或 write_threshold_cn_guide() 弹窗选择标准命名的Excel；排名门限从同目录ranking.mat读取。
+``
+请先关闭Excel文件。无ranking.mat且未提供opt时不生成Criteria_CN，避免将默认值误认为实际门限。中文源码以UTF-8保存，旧MATLAB如出现乱码需确认源码编码。此版本仅新增说明，不改变排名或QC逻辑。未在MATLAB运行验证。

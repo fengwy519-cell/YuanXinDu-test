@@ -99,6 +99,7 @@ save(fullfile(out,'ranking.mat'),'a');
 writetable(S,fullfile(out,'ranking.csv')); writetable(D,fullfile(out,'pattern_details.csv'));
 if c.export_excel
  xl=fullfile(out,'ranking.xlsx'); writetable(S,xl,'Sheet','Ranking'); writetable(D,xl,'Sheet','PatternDetails');
+ write_threshold_cn_guide(xl,'ranking',opt);
 end
 disp(S(:,{'rank','center_method','threshold_method','configured_DN','pass_fraction','worst_local_tilt_mrad','worst_rms_px','qualified'}));
 if isempty(recommended), warning('No candidate passed ranking gates; best_candidate is exploratory only.');

@@ -60,7 +60,7 @@ root=fileparts(file); if isempty(root), root=pwd; end
 name=c; name.x_mm=0; name.method='threshold_study'; name.run_label=''; out=create_measurement_output(root,name);
 r=struct('output',out,'config',c,'reference',P,'variants',V,'baseline_variant',base,'summary',S,'zstats',D,'thresholds',th,'centers',U,'ok',ok,'radius',rad,'circle_rms',rms);
 save(fullfile(out,'threshold_study.mat'),'r','-v7.3'); writetable(S,fullfile(out,'summary.csv')); writetable(D,fullfile(out,'zstats.csv')); writetable(V,fullfile(out,'variants.csv'));
-if c.export_excel, xl=fullfile(out,'threshold_study.xlsx'); writetable(S,xl,'Sheet','Summary'); writetable(D,xl,'Sheet','ZStats'); writetable(V,xl,'Sheet','Variants'); end
+if c.export_excel, xl=fullfile(out,'threshold_study.xlsx'); writetable(S,xl,'Sheet','Summary'); writetable(D,xl,'Sheet','ZStats'); writetable(V,xl,'Sheet','Variants'); write_threshold_cn_guide(xl,'study'); end
 for p=1:np
  fig=figure('Visible','off','Color','w','Position',[100 100 1000 700]);
  for j=1:numel(methods)
