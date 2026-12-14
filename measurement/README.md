@@ -73,3 +73,13 @@ results=run_raw_measurement([],c); winopen(results.output);
 
 ## V0.6.2 Fiji 核验与输出目录整理
 修复 estimate_pattern_focus 对 imgaussfilt 参数的兼容问题，改用 fspecial 5×5 sigma=0.7 核与 imfilter replicate；焦点评价逻辑不变。run_raw_measurement 默认在每个 FOV 子目录保存 Denoised.tif (原16bit)、Binary.tif (8bit, foreground=255)、Recognition.tif (RGB8，二值背景及真实拟合/等效半径、中心、QC颜色)、Pattern_Detection.png、Frame_Index.csv、Focus_Curves.png 和 Fits/。每个 stack 完全保持输入页序，页号=(Z序号-1)*nframe+帧序号。绿色=最终采用，橙色=统计异常帧，蓝色=几何通过但未被最终采用（含Z/Pattern QC），黄色叉=几何失败。中心显示取整，精确坐标见 Tables/frames.csv；binary 圆为等效半径不是原轮廓。原始图像不复制、不修改。根目录直接保存最终 results.mat、refined.xlsx、Focus_Map.png；Tables集中CSV；不再产生嵌套Measurement/Refined目录。_Working只在全部导出成功后清除，失败保留以便排查。可关闭 export_denoised_stack / export_recognition_stack；旧 export_annotated_stack 在raw流程等同启用新识别stack；live_preview=true 每Z中间帧显示MATLAB原图/去噪/二值预览（非Fiji实时流）。经典TIFF大小超限时提前报错。Fiji中 Plugins > Macros > Run... 选择 measurement/fiji_review.ijm，选FOV目录，或手动打开三个stack后 Analyze > Tools > Synchronize Windows，选择对应窗口，启用Sync z-Slices；不需要MATLAB-Java集成。Fiji负责交互核验，MATLAB计算不变。独立 refine_measurement 旧入口保持不变。未在MATLAB/Fiji运行验证。
+
+## V0.6.3 二值化与中心定位专项
+默认关闭中值滤波（denoise_median_size=1），Denoised.tif默认不输出；若开启3×3滤波且希望保存，需要同时设export_denoised_stack=true。自动阈值支持isodata/otsu，新增fixed（原始16bit DN）及threshold_offset_dn（自动阈值加性DN偏置，固定模式忽略）。IsoData默认256级直方图，支持1024/4096/65536作为对照，Otsu仍使用graythresh。阈值记录含基础和实际DN。不自动选择最优阈值。
+```matlab
+cfg=cfg_raw_measurement(); cfg.x_mm=4.5; cfg.z_mm=-2:.5:2; cfg.nframe=10;
+cfg=threshold_lab([],cfg); % 选择单个原始TIFF，拖动/编辑阈值，Use settings返回配置
+r=threshold_study([],cfg,[],[-2000 -1000 -500 0 500 1000 2000]); % 单FOV，所有固定参考Pattern；可传ID数组
+results=run_raw_measurement([],cfg);
+``
+交互窗口始终在整帧上计算阈值，局部ROI只是显示；固定参考ID与生产Z=0投票一致。绿十字/圆=outer，红十字=binary。可切换帧、Pattern、阈值法、DN偏置/固定值、IsoData直方图、去噪。标准MATLAB slider在回调时刷新（非连续视频）。研究模块固定基准Pattern和基准阈值，逐帧对比两种中心估计；默认扫描相对当前配置的DN偏置，并对比另一种自动方法。比较同一算法不同阈值时，delta_theta_common基于与基准共同有效帧、相同Z的OLS，至少80%共同帧及cfg.refine.min_z；独立结果也保留。研究不执行MAD、Z剔除和焦窗选择，避免混淆阈值敏感性与QC。不能以最小RMS或中心稳定性证明准确度，建议选多个代表FOV及独立验证。输出threshold_study.xlsx、逐Pattern曲线、MAT及CSV；未在MATLAB执行验证。

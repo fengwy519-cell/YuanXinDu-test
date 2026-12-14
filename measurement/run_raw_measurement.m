@@ -4,6 +4,7 @@ here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1||isempty(folder), folder=uigetdir; if isequal(folder,0), q=[]; return; end; end
 if nargin<2, c=cfg_raw_measurement(); end
 d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
+if c.denoise_median_size==1, c.export_denoised_stack=false; end
 assert(any(strcmp(c.method,{'outer','binary'})),'Choose outer or binary (single method)');
 assert(c.nframe>=2&&numel(unique(c.z_mm))==numel(c.z_mm)&&any(c.z_mm==0),'Invalid Z/frame configuration');
 % Validate all inputs and TIFF size budgets before starting.
@@ -25,10 +26,10 @@ for f=1:numel(c.x_mm)
  fd=fullfile(out,'FOVs',measurement_fov_name(f,c.x_mm(f))); mkdir(fd);
  den=fullfile(fd,'Denoised.tif'); 
  for j=1:numel(info)
-  I=imread(src,j,'Info',info); [B,t,J]=binarize_raw_frame(I,c); z=ceil(j/c.nframe); k=mod(j-1,c.nframe)+1;
+  I=imread(src,j,'Info',info); [B,t,J,t0]=binarize_raw_frame(I,c); z=ceil(j/c.nframe); k=mod(j-1,c.nframe)+1;
   append_page(dst,uint8(B).*255,j);
   if c.export_denoised_stack, append_page(den,J,j); end
-  thresholds=[thresholds;table(f,j,c.z_mm(z),k,t,mean(B(:)),'VariableNames',{'fov','page','z','frame','threshold_DN','foreground_fraction'})];
+  thresholds=[thresholds;table(f,j,c.z_mm(z),k,t0,t,mean(B(:)),'VariableNames',{'fov','page','z','frame','auto_or_fixed_base_DN','threshold_DN','foreground_fraction'})];
   if k==ceil(c.nframe/2)
    make_png=c.export_preprocess_preview&&c.z_mm(z)==0;
    if c.live_preview||make_png
@@ -38,7 +39,7 @@ for f=1:numel(c.x_mm)
     else, fig=figure('Visible','off','Color','w','Position',[100 100 1200 420]); end
     lim=stretchlim(I,[.005 .995])*65535; if lim(2)<=lim(1), lim=[0;65535]; end
     subplot(1,3,1); imshow(I,lim'); title('Raw');
-    subplot(1,3,2); imshow(J,lim'); title('Denoised');
+    subplot(1,3,2); imshow(J,lim'); if c.denoise_median_size==1, title('No denoising'); else, title('Denoised'); end
     subplot(1,3,3); imshow(~B); title(sprintf('FOV %d | Z %+.2f | page %d',f,c.z_mm(z),j));
     if make_png, saveas(fig,fullfile(fd,'Preprocess_Reference.png')); end
     if c.live_preview, drawnow; else, close(fig); end

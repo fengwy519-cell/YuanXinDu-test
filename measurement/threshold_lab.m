@@ -1,0 +1,77 @@
+function cfg=threshold_lab(file,cfg)
+% Interactive threshold tuning, fixed reference IDs. Use settings returns
+% the chosen cfg; closing/cancel leaves input cfg unchanged.
+if nargin<2, cfg=cfg_raw_measurement(); end
+if nargin<1||isempty(file)
+ [f,p]=uigetfile('*.tif','Select one raw 16-bit FOV stack');
+ if isequal(f,0), return; end; file=fullfile(p,f);
+end
+d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(cfg,k{1}), cfg.(k{1})=d.(k{1}); end; end
+original=cfg; c=cfg; [P,info]=threshold_reference(file,c);
+np=height(P); nf=numel(info); page=(find(c.z_mm==0,1)-1)*c.nframe+ceil(c.nframe/2);
+methods={'isodata','otsu','fixed'}; bins=[256 1024 4096 65536];
+f=figure('Name','Threshold / center laboratory','NumberTitle','off','Color','w','Position',[80 70 1150 720],'CloseRequestFcn',@cancel);
+ax1=axes('Parent',f,'Position',[.06 .38 .38 .52]); ax2=axes('Parent',f,'Position',[.54 .38 .38 .52]);
+colormap(f,gray(256));
+labels=arrayfun(@(i)sprintf('ID %d | %s',P.id(i),char(P.type(i))),1:np,'UniformOutput',false);
+mk=@(s,pos)uicontrol(f,'Style','text','String',s,'Units','normalized','Position',pos,'BackgroundColor','w','HorizontalAlignment','left');
+mk('Pattern',[.04 .31 .10 .035]); pick=uicontrol(f,'Style','popupmenu','String',labels,'Units','normalized','Position',[.14 .31 .21 .045],'Callback',@refresh);
+mk('Page',[.38 .31 .07 .035]); pg=uicontrol(f,'Style','slider','Min',1,'Max',max(2,nf),'Value',page,'SliderStep',[1/max(1,nf-1),min(1,10/max(1,nf-1))],'Units','normalized','Position',[.45 .31 .35 .035],'Callback',@refresh);
+pe=uicontrol(f,'Style','edit','String',num2str(page),'Units','normalized','Position',[.81 .31 .10 .04],'Callback',@page_edit);
+mk('Method',[.04 .245 .10 .035]); met=uicontrol(f,'Style','popupmenu','String',methods,'Value',find(strcmpi(c.threshold_method,methods),1),'Units','normalized','Position',[.14 .245 .17 .045],'Callback',@refresh);
+mk('IsoData bins',[.34 .245 .12 .035]); bi=uicontrol(f,'Style','popupmenu','String',{'256','1024','4096','65536'},'Value',find(bins==c.threshold_hist_bins,1),'Units','normalized','Position',[.46 .245 .13 .045],'Callback',@refresh);
+mk('Median size',[.64 .245 .12 .035]); de=uicontrol(f,'Style','popupmenu','String',{'1 (off)','3','5'},'Value',1+double(c.denoise_median_size>=3)+double(c.denoise_median_size>=5),'Units','normalized','Position',[.77 .245 .14 .045],'Callback',@refresh);
+mk('Offset / fixed DN',[.04 .18 .19 .035]); sl=uicontrol(f,'Style','slider','Min',-65535,'Max',65535,'Value',0,'Units','normalized','Position',[.23 .18 .55 .035],'Callback',@slider_changed);
+ed=uicontrol(f,'Style','edit','String','0','Units','normalized','Position',[.80 .18 .12 .04],'Callback',@offset_edit);
+st=mk('',[.04 .065 .92 .10]); st.FontName='FixedWidth'; st.FontSize=10;
+uicontrol(f,'Style','pushbutton','String','Use settings','Units','normalized','Position',[.69 .01 .13 .05],'Callback',@accept);
+uicontrol(f,'Style','pushbutton','String','Cancel','Units','normalized','Position',[.83 .01 .10 .05],'Callback',@cancel);
+lastmode=0; chosen=false; refresh([],[]); uiwait(f);
+if chosen, cfg=c; else, cfg=original; end
+if ishandle(f), delete(f); end
+ function page_edit(~,~)
+  v=str2double(get(pe,'String')); if isfinite(v), set(pg,'Value',min(nf,max(1,round(v)))); end; refresh([],[]);
+ end
+ function slider_changed(~,~)
+  v=round(get(sl,'Value')); set(ed,'String',num2str(v)); refresh([],[]);
+ end
+ function offset_edit(~,~)
+  v=str2double(get(ed,'String'));
+  if isfinite(v), set(sl,'Value',min(get(sl,'Max'),max(get(sl,'Min'),round(v)))); end
+  refresh([],[]);
+ end
+ function refresh(~,~)
+  page=min(nf,max(1,round(get(pg,'Value')))); set(pg,'Value',page); set(pe,'String',num2str(page));
+  mode=get(met,'Value'); c.threshold_method=methods{mode}; c.threshold_hist_bins=bins(get(bi,'Value')); c.denoise_median_size=2*get(de,'Value')-1;
+  if mode~=lastmode
+   if mode==3, lo=0; hi=65535; v=c.threshold_fixed_dn;
+   else, lo=-65535; hi=65535; v=c.threshold_offset_dn; end
+   set(sl,'Min',lo,'Max',hi,'Value',min(hi,max(lo,v)),'SliderStep',[min(1,50/(hi-lo)) min(1,500/(hi-lo))]); lastmode=mode;
+  end
+  v=round(get(sl,'Value')); set(ed,'String',num2str(v)); if mode==3, c.threshold_fixed_dn=v; else, c.threshold_offset_dn=v; end
+  I=imread(file,page,'Info',info); [B,t,J,t0]=binarize_raw_frame(I,c);
+  p=P(get(pick,'Value'),:); a=ceil(1.65*p.r+c.max_shift_px+5);
+  x=max(1,round(p.u)-a):min(size(I,2),round(p.u)+a); y=max(1,round(p.v)-a):min(size(I,1),round(p.v)+a);
+  [uo,oko,why,ro,rms]=fit_mask_center(B,p.u,p.v,p.r,c,'outer');
+  [ub,okb,whyb,rb]=fit_mask_center(B,p.u,p.v,p.r,c,'binary');
+  cla(ax1); imagesc(ax1,x,y,J(y,x)); axis(ax1,'image'); set(ax1,'YDir','reverse'); title(ax1,sprintf('Gray | median %d',c.denoise_median_size));
+  cla(ax2); imagesc(ax2,x,y,~B(y,x),[0 1]); axis(ax2,'image'); set(ax2,'YDir','reverse'); hold(ax2,'on');
+  a0=linspace(0,2*pi,200);
+  for ax=[ax1 ax2]
+   hold(ax,'on');
+   if oko, plot(ax,uo(1)+ro*cos(a0),uo(2)+ro*sin(a0),'g-'); plot(ax,uo(1),uo(2),'g+','MarkerSize',12,'LineWidth',1.5); end
+   if okb, plot(ax,ub(1),ub(2),'r+','MarkerSize',10,'LineWidth',1.5); end
+   xlim(ax,[x(1)-.5 x(end)+.5]); ylim(ax,[y(1)-.5 y(end)+.5]);
+  end
+  title(ax2,sprintf('Mask | T = %.1f DN',t));
+  iz=ceil(page/c.nframe); k=mod(page-1,c.nframe)+1;
+  set(st,'String',sprintf('Z=%+.3f mm | frame %d | page %d | baseline threshold %.1f DN\nOuter: [%10.4f %10.4f] r=%.3f RMS=%.4f | %s\nBinary: [%10.4f %10.4f] r=%.3f | %s | delta=%.4f px',c.z_mm(iz),k,page,t0,uo(1),uo(2),ro,rms,why,ub(1),ub(2),rb,whyb,norm(uo-ub)));
+  drawnow;
+ end
+ function accept(~,~)
+  chosen=true; uiresume(f);
+ end
+ function cancel(~,~)
+  chosen=false; uiresume(f);
+ end
+end

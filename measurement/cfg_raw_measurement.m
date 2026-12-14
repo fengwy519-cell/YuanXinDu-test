@@ -4,10 +4,13 @@ c=cfg_measurement();
 c.z_mm=-2.5:.5:2.5; c.nframe=30; c.min_frames=24; c.min_z=7;
 c.method='outer'; c.input_mode='mask'; c.mask_polarity='bright';
 c.R=diag([-1 1]); c.same_y_crop_confirmed=true;
-c.denoise_median_size=3; % 1 disables median filtering
-c.threshold_method='isodata'; % classic iterative intermeans, or otsu
+c.denoise_median_size=1; % off by default; 3 enables 3x3 median
+c.threshold_method='isodata'; % isodata | otsu | fixed
+c.threshold_offset_dn=0; % additive offset to automatic threshold (native 16-bit DN)
+c.threshold_fixed_dn=32768; % used only in fixed mode
+c.threshold_hist_bins=256; % IsoData histogram resolution (256 preserves earlier behavior)
 c.export_preprocess_preview=true; % one reference preview and focus plots per FOV
-c.export_denoised_stack=true; % native uint16, all pages
+c.export_denoised_stack=false; % native uint16, all pages
 c.export_recognition_stack=true; % RGB8 mask + actual center/radius + QC
 c.live_preview=false; % MATLAB preview once per Z during preprocessing
 c.export_annotated_stack=false;
