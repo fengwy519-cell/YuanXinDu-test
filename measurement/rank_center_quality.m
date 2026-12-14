@@ -9,7 +9,7 @@ R=cell(size(source));
 for s=1:numel(source)
  if isstruct(source{s}), R{s}=source{s}; else, b=load(source{s},'r'); R{s}=b.r; end
 end
-if nargin<2||isempty(c), c=R{1}.config; c.x_mm=cellfun(@(r)r.config.x_mm(1),R); end
+if ~exist('c','var')||isempty(c), c=R{1}.config; c.x_mm=cellfun(@(r)r.config.x_mm(1),R); end
 if nargin<3||isempty(out), name=c; name.method='outer_quality'; out=create_measurement_output(R{1}.output,name); end
 assert(isfolder(out),'Missing output directory');
 o=c.center_quality; V=R{1}.variants; h=min(diff(sort(unique(V.delta_DN))));
@@ -33,7 +33,11 @@ for j=1:height(V)
  C=[C;table(id,V.threshold_method(j),dn,h,'VariableNames',{'candidate','threshold_method','configured_DN','step_DN'})];
 end
 assert(~isempty(C),'No unclipped symmetric threshold triplet');
-nc=height(C); ns=numel(R); D=table(); fullMasks=cell(ns,nc); allMasks=fullMasks;
+nc=height(C); ns=numel(R); D=table(); fullMasks=cell(ns,nc); allMasks=fullMasks; M=table();
+for s=1:ns
+ r=R{s}; nz=numel(r.config.z_mm); n=sum(r.motion_ok,2); nf=r.config.nframe;
+ M=[M;table(repmat(s,nz,1),repmat(r.config.x_mm(1),nz,1),r.config.z_mm(:),n,n/nf,'VariableNames',{'fov','x_mm','z','motion_valid_frames','motion_valid_fraction'})];
+end
 % First screen by all available complete/partial frames, independent of motion.
 for s=1:ns
  r=R{s}; np=height(r.reference); nz=numel(r.config.z_mm); nf=r.config.nframe;
@@ -123,12 +127,12 @@ if best.eligible&&isfinite(best.CQI90_px)
 end
 overview=C(:,{'rank','threshold_method','configured_DN','available_fraction','compared_fraction','worst_FOV_CQI90_px','CQI90_px','CQImax_px','repeat_SD90_px','threshold_D90_px','eligible','candidate'});
 bp=D(D.candidate==best.candidate,:); bf=F(F.candidate==best.candidate,:);
-a=struct('output',out,'options',o,'overview',overview,'ranking',C,'pattern_details',D,'fov_details',F,'best_candidate',best,'recommended_cfg',recommended,'partial_validation',validation,'partial_summary',validationSummary);
+a=struct('output',out,'options',o,'overview',overview,'ranking',C,'pattern_details',D,'fov_details',F,'best_candidate',best,'recommended_cfg',recommended,'partial_validation',validation,'partial_summary',validationSummary,'motion_quality',M);
 save(fullfile(out,'center_quality.mat'),'a','-v7.3');
-writetable(overview,fullfile(out,'recommendation.csv')); writetable(bp,fullfile(out,'best_patterns.csv'));
+writetable(overview,fullfile(out,'recommendation.csv')); writetable(bp,fullfile(out,'best_patterns.csv')); writetable(M,fullfile(out,'motion_quality.csv'));
 if c.export_excel
  xl=fullfile(out,'center_quality.xlsx');
- writetable(overview,xl,'Sheet','Recommendation'); writetable(bf,xl,'Sheet','BestFOVs'); writetable(bp,xl,'Sheet','BestPatterns'); writetable(C,xl,'Sheet','AllCandidates'); writetable(D,xl,'Sheet','AllPatterns');
+ writetable(overview,xl,'Sheet','Recommendation'); writetable(bf,xl,'Sheet','BestFOVs'); writetable(bp,xl,'Sheet','BestPatterns'); writetable(C,xl,'Sheet','AllCandidates'); writetable(D,xl,'Sheet','AllPatterns'); writetable(M,xl,'Sheet','MotionQuality');
  if ~isempty(validation), writetable(validation,xl,'Sheet','PartialTests'); writetable(validationSummary,xl,'Sheet','PartialSummary'); end
  guide={ ...
  'available_fraction','满足数据覆盖约束的Pattern比例（含部分圆，尚待验证）'; ...

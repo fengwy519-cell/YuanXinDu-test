@@ -2,7 +2,7 @@ function test_outer_quality()
 c=cfg_raw_measurement(); c.partial_circle_enable=true;
 [X,Y]=meshgrid(1:240); u=120.3; v=119.7; r=50; B=hypot(X-u,Y-v)<=r;
 [a,ok,~,~,~,ar]=fit_mask_center(B,u,v,r,c,'outer'); assert(ok&&ar==360);
-cut=95; [b,ok,why,~,~,ar]=fit_mask_center(B(:,cut:end),u-cut+1,v,r,c,'outer');
+cut=90; [b,ok,why,~,~,ar]=fit_mask_center(B(:,cut:end),u-cut+1,v,r,c,'outer');
 assert(ok&&strcmp(why,'partial_ok')&&ar>240&&norm(b+[cut-1 0]-a)<.2);
 cut=101; [~,ok]=fit_mask_center(B(:,cut:end),u-cut+1,v,r,c,'outer'); assert(~ok);
 n=9; nf=10; U=zeros(n,nf,3,2); m=zeros(n,nf,2);

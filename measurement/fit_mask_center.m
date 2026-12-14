@@ -1,11 +1,17 @@
 function [uv,ok,reason,rad,rms,arc]=fit_mask_center(B,u,v,r,c,method)
-% Full-circle legacy fit; only Outer may recover a physical border cut.
-[uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method); arc=NaN;
-if ok, arc=360; return; end
-if strcmp(method,'outer')&&isfield(c,'partial_circle_enable')&&c.partial_circle_enable
- [a,b,d,e,f,g]=fit_partial_mask_circle(B,u,v,r,c);
- if b||~strcmp(d,'partial_no_component'), uv=a; ok=b; reason=d; rad=e; rms=f; arc=g; end
+% For Outer, inspect possible physical clipping first, so an inner ring
+% cannot silently replace the clipped outer ring. Legacy other methods unchanged.
+arc=NaN;
+d=min([u-.5,size(B,2)+.5-u,v-.5,size(B,1)+.5-v]);
+if strcmp(method,'outer')&&isfield(c,'partial_circle_enable')&&d<=r*c.mask_radius_ratio(2)+c.max_shift_px+3
+ [uv,ok,reason,rad,rms,arc]=fit_partial_mask_circle(B,u,v,r,c);
+ if ~strcmp(reason,'partial_no_component')
+  if ~c.partial_circle_enable, ok=false; reason='partial_disabled'; end
+  return;
+ end
 end
+[uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method);
+if ok, arc=360; end
 end
 function [uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method)
 uv=[NaN NaN]; ok=false; reason='no_component'; rad=NaN; rms=NaN;
