@@ -122,3 +122,13 @@ if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
 
 ## V0.6.7.1 GUI语法修复
 修复 threshold_lab.m 第103行被截断的字符向量及重复函数尾部；阈值扫描字符串解析独立为 parse_threshold_offsets.m，支持整数DN向量及start:step:end，不使用eval；修复父函数FOV X坐标与局部ROI x索引重名。更新仓库后 clear functions，原 optimize_threshold_folder 调用不变。附 test_parse_threshold_offsets，未在MATLAB运行。
+
+## V0.6.8 Outer-only 图像域优化
+```matlab
+cfg=cfg_raw_measurement(); cfg.z_mm=-2:.5:2; cfg.nframe=10; % 按实际采集修改
+opt=optimize_threshold_folder([],cfg);
+if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
+% 正式远心度：results=run_raw_measurement([],cfg);
+% 已完成新扫描后可用 rank_center_quality([]) 选择 study_manifest.mat 重新评价。
+``
+新版入口只运行Outer；旧单FOV threshold_study/rank_threshold_uncertainty保留历史兼容，不要用于新版优化。全FOV全参考Pattern、IsoData/Otsu互为对照（fixed仅扫描fixed），默认关闭去噪，GUI固定扫描范围。独立灰度同Z平移估计：高通加窗互相关，两半图像亚像素峰值须一致；失败帧不纳入比较，非严格纯算法误差。共同完整圆支持跨所有通过初筛的候选固定，默认各Pattern每Z80%帧、至少7Z、总体75%共同帧；若共同支持不足不给推荐。CQI=sqrt(SD_corrected^2+D90^2/3)，D90为同帧±h中心差最大值的P90；不计算跨Z斜率或mrad。按最差FOV CQI90、全局CQI90、CQImax排序，保存原始/补偿SD、阈值敏感性和圆RMS。只输出两张综合图。部分圆仅Outer尝试实际图像边界，剔除边界截线，鲁棒自由半径拟合，有效圆弧严格>240°、RMS及条件数QC；正式启用须通过实测完整圆模拟裁切验证（冻结原全图阈值、245/270/300度四方向，每角度至少20样本、90%成功、P90偏差<=0.05px），失败则禁用；若完整圆覆盖不足则不推荐。现有正式测量frames增加arc_deg；旧接口仍支持历史算法。完整圆基准不是真值，运动补偿及阈值矩形假设待验证。未在MATLAB执行测试。

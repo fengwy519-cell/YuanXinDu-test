@@ -41,7 +41,10 @@ rms=sqrt(mean(e.^2)); rad=p(3); uv=[u v]+p(1:2)';
 % Count 5-degree bins with genuine near-circle inliers, not chord or burr.
 s=max(.15,1.4826*median(abs(e-median(e)))); in=abs(e)<=max(.6,2.5*s);
 ang=mod(atan2(D(in,2),D(in,1)),2*pi); bins=min(72,1+floor(ang/(2*pi)*72));
-arc=5*numel(unique(bins)); A=[-D(in,:)./max(d(in),eps),-ones(nnz(in),1)];
+if numel(ang)<3, reason='partial_arc'; return; end
+ang=sort(ang); gap=diff([ang;ang(1)+2*pi]);
+% Conservative angular span of sampled connected arcs: do not count gaps >7.5 deg.
+arc=sum(gap(gap<=7.5*pi/180))*180/pi; A=[-D(in,:)./max(d(in),eps),-ones(nnz(in),1)];
 if ~all(isfinite(p))||norm(p(1:2))>c.max_shift_px||rad<r*c.mask_radius_ratio(1)||rad>r*c.mask_radius_ratio(2)
  reason='partial_geometry'; return;
 end
