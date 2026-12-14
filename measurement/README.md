@@ -134,3 +134,12 @@ if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
 新版入口只运行Outer；旧单FOV threshold_study/rank_threshold_uncertainty保留历史兼容，不要用于新版优化。全FOV全参考Pattern、IsoData/Otsu互为对照（fixed仅扫描fixed），默认关闭去噪，GUI固定扫描范围。独立灰度同Z平移估计：高通加窗互相关，两半图像亚像素峰值须一致；失败帧不纳入比较，非严格纯算法误差。共同完整圆支持跨所有通过初筛的候选固定，默认各Pattern每Z80%帧、至少7Z、总体75%共同帧；若共同支持不足不给推荐。CQI=sqrt(SD_corrected^2+D90^2/3)，D90为同帧±h中心差最大值的P90；不计算跨Z斜率或mrad。按最差FOV CQI90、全局CQI90、CQImax排序，保存原始/补偿SD、阈值敏感性和圆RMS。只输出两张综合图。部分圆仅Outer尝试实际图像边界，剔除边界截线，鲁棒自由半径拟合，有效圆弧严格>240°、RMS及条件数QC；正式启用须通过实测完整圆模拟裁切验证（冻结原全图阈值、245/270/300度四方向，每角度至少20样本、90%成功、P90偏差<=0.05px），失败则禁用；若完整圆覆盖不足则不推荐。现有正式测量frames增加arc_deg；旧接口仍支持历史算法。完整圆基准不是真值，运动补偿及阈值矩形假设待验证。未在MATLAB执行测试。
 
 V0.6.8 补充：Outer 在可能触及物理边缘时先检查裁切外轮廓，避免误识别为完整内圆；部分圆未启用或几何条件不满足时拒绝。MotionQuality 记录各FOV/Z灰度配准有效帧比例。当前公共完整圆支持不足时不给自动推荐，不静默删去困难Pattern；可缩小扫描范围或检查配准失败。正式测量仍重新识别参考Pattern，若更换数据需重新验证。
+
+## V0.6.8.1 共同完整圆覆盖及部分圆独立验证
+旧 study_manifest.mat 可直接重排：
+```matlab
+clear functions; rehash; addpath('measurement');
+opt=rank_center_quality([]); % 选择原优化目录 study_manifest.mat
+winopen(opt.output);
+``
+不重新扫描阈值/识别全部原图；新建原结果目录 ReRank_...，不覆盖。新增中心质量默认门限：全局共同可比较Pattern比例95%，每FOV90%，初筛仍全部Pattern、每Z80%帧、至少7Z、总体75%帧。旧cfg自动补齐。共同完整圆公共帧集合不变，合格候选按最差FOV CQI90、全局CQI90、CQImax排序。ComparisonExclusions/BestPatterns/AllPatterns记录裁切、共同帧、配准和有效Z等损失原因；图2显示真实共同覆盖率。图1将圆RMS移出CQI成分图，只在文字区展示QC。部分圆验证不决定算法推荐；通过才开启，失败或缺原始图像时禁用，推荐保留。默认仍自动读取少量原图做模拟裁切；若仅想重排不读任何原图，可在载入manifest的c.center_quality.validate_partial=false后调用 rank_center_quality(m.studies,m.c)。FormalCoveragePreview保存选定阈值和部分圆开关下的预估覆盖，不是正式测量验收。旧的原始图像路径需要仍可访问才能进行裁切验证。未在MATLAB执行测试。
