@@ -100,3 +100,12 @@ write_threshold_cn_guide(fullfile(ranking.output,'ranking.xlsx'),'ranking',ranki
 % 或 write_threshold_cn_guide() 弹窗选择标准命名的Excel；排名门限从同目录ranking.mat读取。
 ``
 请先关闭Excel文件。无ranking.mat且未提供opt时不生成Criteria_CN，避免将默认值误认为实际门限。中文源码以UTF-8保存，旧MATLAB如出现乱码需确认源码编码。此版本仅新增说明，不改变排名或QC逻辑。未在MATLAB运行验证。
+
+## V0.6.6 不确定度导向的自动选参（推荐新入口）
+```matlab
+a=rank_threshold_uncertainty(study); % 或 [] 选择历史 threshold_study.mat
+winopen(a.output);
+if ~isempty(a.recommended_cfg), cfg=a.recommended_cfg; end
+% 多FOV：a=rank_threshold_uncertainty({study1,study2,study3});
+``
+仅用既有逐帧中心，不重新读图。三阈值同帧同Z；默认每Z至少80%帧、至少7个Z、总体共同帧75%、全部测试Pattern可计算才推荐。跨候选共同支持可能不同，不以降低覆盖换低不确定度；优先可计算比例，再U90、最大值、中位数及覆盖。逐轴：帧均值方差按OLS斜率权重传播；残差方差扣除预期帧均值噪声残差贡献（负截0），再传播额外残差；阈值扰动最大单方向角差/sqrt(3)为矩形假设下的情景分量，三项平方和开根号。U_proxy=2*sqrt(u_x^2+u_y^2)，仅为算法比较代理，非完整扩展不确定度或二维95%覆盖区。帧/Z独立、局部阈值边界、额外残差模型均待验证；无绝对真值、平台误差或跨FOV相关性。保留旧rank_threshold_study作诊断，新入口不再分别以RMS/SD/阈值敏感性硬筛选。Recommendation简表，BestPatterns仅第一候选逐点分量，AllCandidates/AllPatterns审计数据；目标默认cfg.target_U_mrad仅显示比例不作资格门限。多FOV须同一阈值扫描配置，推荐cfg继承第一份数据的采集设置，正式测量前修改x_mm/z_mm/nframe。研究未做MAD、异常Z或焦窗。旧MAT若只测试少数Pattern只能覆盖这些，正式优化建议ids=[]。未在MATLAB运行test_threshold_uncertainty。
