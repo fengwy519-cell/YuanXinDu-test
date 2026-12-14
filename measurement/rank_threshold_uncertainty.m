@@ -1,4 +1,4 @@
-function a=rank_threshold_uncertainty(source,opt)
+function a=rank_threshold_uncertainty(source,opt,out_override,acquisition_cfg)
 % V0.6.6: streamlined uncertainty-based ranking; saved studies only.
 % source: study struct, MAT path, or cell array of studies/paths (multi-FOV).
 here=fileparts(mfilename('fullpath')); addpath(here);
@@ -35,7 +35,7 @@ for s=1:numel(R)
 end
 assert(numel(unique(roots))==numel(roots),'Duplicate study output paths');
 N=sum(cellfun(@(r)height(r.reference),R)); assert(N>0,'No reference patterns');
-D=table(); S=table(); candidate=0; methods=["outer","binary"];
+D=table(); S=table(); FOV=table(); candidate=0; methods=["outer","binary"];
 for j=1:height(V)
  lo=find(V.threshold_method==V.threshold_method(j)&abs(V.delta_DN-(V.delta_DN(j)-h))<1e-8);
  hi=find(V.threshold_method==V.threshold_method(j)&abs(V.delta_DN-(V.delta_DN(j)+h))<1e-8);
@@ -53,8 +53,17 @@ for j=1:height(V)
    for p=1:height(P)
     Q=reshape(r.centers(p,:,:,vv,m,:),nz,nf,3,2); good=reshape(r.ok(p,:,:,vv,m),nz,nf,3);
     q=estimate_threshold_uncertainty(z,Q,good,cfg,o);
-    D=[D;table(candidate,s,P.id(p),string(P.type(p)),q.valid,q.reason,q.n_z,q.coverage,q.center_sd_px(1),q.center_sd_px(2),q.center_u_px(1),q.center_u_px(2),q.u_repeat(1),q.u_repeat(2),q.u_fit(1),q.u_fit(2),q.u_extra(1),q.u_extra(2),q.u_threshold(1),q.u_threshold(2),q.u_total(1),q.u_total(2),q.U_proxy,q.theta(1),q.theta(2),q.max_delta_mrad,q.fit_rms_px(1),q.fit_rms_px(2), ...
-     'VariableNames',{'candidate','study_id','id','type','valid','reason','common_z','coverage','sd_u_px','sd_v_px','u_mean_u_px','u_mean_v_px','u_repeat_x','u_repeat_y','u_fit_x','u_fit_y','u_extra_x','u_extra_y','u_threshold_x','u_threshold_y','u_total_x','u_total_y','U_proxy_mrad','tx','ty','max_delta_mrad','rms_u_px','rms_v_px'})];
+    % Circle RMS: matched central-threshold pages only, qualifying Z only.
+    circle90=NaN; centerDelta90=NaN;
+    support=all(good,3); support=support & (sum(support,2)>=o.min_frames);
+    if q.valid
+     if m==1, er=reshape(r.circle_rms(p,:,:,j,m),nz,nf); circle90=pct90(er(support)); end
+     ua=reshape(r.centers(p,:,:,j,1,:),nz,nf,2); ub=reshape(r.centers(p,:,:,j,2,:),nz,nf,2);
+     paired=support&reshape(r.ok(p,:,:,j,1),nz,nf)&reshape(r.ok(p,:,:,j,2),nz,nf);
+     ds=hypot(ua(:,:,1)-ub(:,:,1),ua(:,:,2)-ub(:,:,2)); centerDelta90=pct90(ds(paired));
+    end
+    D=[D;table(candidate,s,P.id(p),string(P.type(p)),q.valid,q.reason,q.n_z,q.coverage,q.center_sd_px(1),q.center_sd_px(2),q.center_u_px(1),q.center_u_px(2),q.u_repeat(1),q.u_repeat(2),q.u_fit(1),q.u_fit(2),q.u_extra(1),q.u_extra(2),q.u_threshold(1),q.u_threshold(2),q.u_total(1),q.u_total(2),q.U_proxy,q.theta(1),q.theta(2),q.max_delta_mrad,q.fit_rms_px(1),q.fit_rms_px(2),max(q.center_sd_px),max(q.fit_rms_px),circle90,centerDelta90, ...
+     'VariableNames',{'candidate','study_id','id','type','valid','reason','common_z','coverage','sd_u_px','sd_v_px','u_mean_u_px','u_mean_v_px','u_repeat_x','u_repeat_y','u_fit_x','u_fit_y','u_extra_x','u_extra_y','u_threshold_x','u_threshold_y','u_total_x','u_total_y','U_proxy_mrad','tx','ty','max_delta_mrad','rms_u_px','rms_v_px','repeat_SD_px','fit_RMS_px','circle_RMS90_px','outer_binary_delta90_px'})];
    end
   end
   t=D(D.candidate==candidate,:); v=t.valid&isfinite(t.U_proxy_mrad); n=nnz(v);
@@ -65,34 +74,51 @@ for j=1:height(V)
    p90=u(max(1,ceil(.9*n))); worst=u(end);
   end
   frac=n/N; eligible=frac>=opt.min_pattern_fraction;
+  % FOV-level summaries prevent a densely populated central FOV hiding edges.
+  for ss=1:numel(R)
+   f=t(t.study_id==ss,:); g=f.valid&isfinite(f.U_proxy_mrad); ng=nnz(g); ff=ng/height(f);
+   u90=pct90(f.U_proxy_mrad(g)); uMax=max([f.U_proxy_mrad(g);-Inf]); if ng==0, u90=Inf; uMax=Inf; end
+   FOV=[FOV;table(candidate,ss,R{ss}.config.x_mm(1),height(f),ng,ff,u90,uMax,pct90(f.repeat_SD_px(g)),pct90(f.fit_RMS_px(g)),pct90(f.circle_RMS90_px(g)), ...
+    'VariableNames',{'candidate','study_id','x_mm','n_patterns','n_valid','valid_fraction','U90_mrad','Umax_mrad','repeat_SD90_px','fit_RMS90_px','circle_RMS90_px'})];
+  end
+  f=FOV(FOV.candidate==candidate,:); worstFov=max(f.U90_mrad); eligible=eligible&&all(f.valid_fraction>=opt.min_pattern_fraction);
+  sd90=pct90(t.repeat_SD_px(v)); rms90=pct90(t.fit_RMS_px(v)); circ90=pct90(t.circle_RMS90_px(v));
   hit=nnz(v&t.U_proxy_mrad<=opt.target_U_proxy_mrad)/N;
   if V.threshold_method(j)=="fixed", dn=c.threshold_fixed_dn+V.delta_DN(j); else, dn=c.threshold_offset_dn+V.delta_DN(j); end
-  S=[S;table(candidate,methods(m),V.threshold_method(j),dn,h,n,N,frac,p90,worst,p50,hit,eligible,min(t.coverage), ...
-   'VariableNames',{'candidate','center_method','threshold_method','configured_DN','step_DN','n_valid','n_patterns','valid_fraction','U90_mrad','Umax_mrad','Umedian_mrad','target_fraction','eligible','min_coverage'})];
+  S=[S;table(candidate,methods(m),V.threshold_method(j),dn,h,n,N,frac,p90,worst,p50,hit,eligible,min(t.coverage),worstFov,sd90,rms90,circ90, ...
+   'VariableNames',{'candidate','center_method','threshold_method','configured_DN','step_DN','n_valid','n_patterns','valid_fraction','U90_mrad','Umax_mrad','Umedian_mrad','target_fraction','eligible','min_coverage','worst_FOV_U90_mrad','repeat_SD90_px','fit_RMS90_px','circle_RMS90_px'})];
  end
 end
 assert(~isempty(S),'No valid symmetric threshold triplet; adjust step_dn or scan range');
 % Never reward a candidate for dropping hard patterns: coverage first.
 % For equal coverage rank by U90 then maximum, median and frame coverage.
-[~,ix]=sortrows([-double(S.eligible),-S.valid_fraction,S.U90_mrad,S.Umax_mrad,S.Umedian_mrad,-S.min_coverage],[1 2 3 4 5 6]);
+[~,ix]=sortrows([-double(S.eligible),-S.valid_fraction,S.worst_FOV_U90_mrad,S.U90_mrad,S.Umax_mrad,S.Umedian_mrad,-S.min_coverage],[1 2 3 4 5 6 7]);
 S=S(ix,:); S.rank=(1:height(S))'; S=S(:,[width(S),1:width(S)-1]); best=S(1,:);
 recommended=[];
 if best.eligible&&isfinite(best.U90_mrad)
- recommended=c; recommended.method=char(best.center_method); recommended.threshold_method=char(best.threshold_method);
+ if nargin>=4&&~isempty(acquisition_cfg), recommended=acquisition_cfg; else, recommended=c; end
+ recommended.method=char(best.center_method); recommended.threshold_method=char(best.threshold_method);
  if best.threshold_method=="fixed", recommended.threshold_fixed_dn=best.configured_DN; else, recommended.threshold_offset_dn=best.configured_DN; end
 end
-stem=fullfile(roots{1},['Uncertainty_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1; while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out);
+if nargin>=3&&~isempty(out_override), out=char(out_override); assert(isfolder(out)&&~isfile(fullfile(out,'uncertainty_ranking.mat')),'Output exists with results');
+else, stem=fullfile(roots{1},['Uncertainty_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1; while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out); end
 % Compact first sheet, detailed audit trail separate.
-overview=S(:,{'rank','center_method','threshold_method','configured_DN','valid_fraction','U90_mrad','Umax_mrad','target_fraction','eligible','candidate'});
-bestDetails=D(D.candidate==best.candidate,:);
+overview=S(:,{'rank','center_method','threshold_method','configured_DN','valid_fraction','worst_FOV_U90_mrad','U90_mrad','Umax_mrad','repeat_SD90_px','fit_RMS90_px','eligible','candidate'});
+bestDetails=D(D.candidate==best.candidate,:); bestFOV=FOV(FOV.candidate==best.candidate,:);
 sources=table((1:numel(R))',string(roots(:)),cellfun(@(r)height(r.reference),R(:)),'VariableNames',{'study_id','source_output','n_patterns'});
-a=struct('output',out,'options',opt,'overview',overview,'ranking',S,'pattern_details',D,'best_candidate',best,'recommended_cfg',recommended,'sources',sources);
+a=struct('output',out,'options',opt,'overview',overview,'ranking',S,'pattern_details',D,'fov_details',FOV,'best_fov',bestFOV,'best_candidate',best,'recommended_cfg',recommended,'sources',sources);
 save(fullfile(out,'uncertainty_ranking.mat'),'a','-v7.3');
 writetable(overview,fullfile(out,'recommendation.csv')); writetable(D,fullfile(out,'pattern_details.csv'));
-if c.export_excel
+doExcel=c.export_excel; if nargin>=4&&~isempty(acquisition_cfg), doExcel=acquisition_cfg.export_excel; end
+if doExcel
  xl=fullfile(out,'uncertainty_ranking.xlsx'); writetable(overview,xl,'Sheet','Recommendation');
- writetable(bestDetails,xl,'Sheet','BestPatterns'); writetable(S,xl,'Sheet','AllCandidates'); writetable(D,xl,'Sheet','AllPatterns'); writetable(sources,xl,'Sheet','Sources');
+ writetable(bestFOV,xl,'Sheet','BestFOVs'); writetable(bestDetails,xl,'Sheet','BestPatterns'); writetable(FOV,xl,'Sheet','AllFOVs'); writetable(S,xl,'Sheet','AllCandidates'); writetable(D,xl,'Sheet','AllPatterns'); writetable(sources,xl,'Sheet','Sources');
  guide={ ...
+ 'worst_FOV_U90_mrad','最差视场P90','各FOV的U90取最大，主排名指标，防止中心FOV点数多掩盖边缘。'; ...
+ 'repeat_SD90_px','定位重复性P90','各Pattern中心阈值U/V重复性SD均方根的较大者，再取最近秩P90。'; ...
+ 'fit_RMS90_px','跨Z残差P90','各Pattern中心阈值U/V跨Z RMS的较大者，再取最近秩P90。'; ...
+ 'circle_RMS90_px','外圆质量P90','Outer共同有效Z/帧中心阈值单帧圆残差P90；汇总再跨Pattern取P90；Binary为NaN。'; ...
+ 'outer_binary_delta90_px','两算法中心差P90','共同有效Z内同帧Outer/Binary中心距离P90，仅诊断，不作为真值误差。'; ...
  'valid_fraction','可计算Pattern比例','固定测试集合中满足共同帧、共同Z和覆盖条件的比例。'; ...
  'U90_mrad','90%分位评价值','可计算Pattern的U_proxy最近秩90%分位；少于10个时等于最大值。'; ...
  'Umax_mrad','最差Pattern评价值','可计算Pattern的最大U_proxy。'; ...
@@ -117,4 +143,8 @@ disp(overview(1:min(10,height(overview)),:));
 if isempty(recommended), warning('No candidate has required pattern coverage; no automatic recommendation.');
 else, fprintf('Recommended %s / %s / DN %.0f; U90 %.4f mrad, Umax %.4f mrad\n',char(best.center_method),char(best.threshold_method),best.configured_DN,best.U90_mrad,best.Umax_mrad); end
 fprintf('Uncertainty ranking output: %s\n',out);
+end
+
+function v=pct90(x)
+x=sort(x(isfinite(x))); if isempty(x), v=NaN; else, v=x(max(1,ceil(.9*numel(x)))); end
 end

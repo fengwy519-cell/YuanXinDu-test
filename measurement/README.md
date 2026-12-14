@@ -109,3 +109,13 @@ if ~isempty(a.recommended_cfg), cfg=a.recommended_cfg; end
 % 多FOV：a=rank_threshold_uncertainty({study1,study2,study3});
 ``
 仅用既有逐帧中心，不重新读图。三阈值同帧同Z；默认每Z至少80%帧、至少7个Z、总体共同帧75%、全部测试Pattern可计算才推荐。跨候选共同支持可能不同，不以降低覆盖换低不确定度；优先可计算比例，再U90、最大值、中位数及覆盖。逐轴：帧均值方差按OLS斜率权重传播；残差方差扣除预期帧均值噪声残差贡献（负截0），再传播额外残差；阈值扰动最大单方向角差/sqrt(3)为矩形假设下的情景分量，三项平方和开根号。U_proxy=2*sqrt(u_x^2+u_y^2)，仅为算法比较代理，非完整扩展不确定度或二维95%覆盖区。帧/Z独立、局部阈值边界、额外残差模型均待验证；无绝对真值、平台误差或跨FOV相关性。保留旧rank_threshold_study作诊断，新入口不再分别以RMS/SD/阈值敏感性硬筛选。Recommendation简表，BestPatterns仅第一候选逐点分量，AllCandidates/AllPatterns审计数据；目标默认cfg.target_U_mrad仅显示比例不作资格门限。多FOV须同一阈值扫描配置，推荐cfg继承第一份数据的采集设置，正式测量前修改x_mm/z_mm/nframe。研究未做MAD、异常Z或焦窗。旧MAT若只测试少数Pattern只能覆盖这些，正式优化建议ids=[]。未在MATLAB运行test_threshold_uncertainty。
+
+## V0.6.7 全FOV自动优化
+```matlab
+cfg=cfg_raw_measurement(); % 设置真实z_mm、nframe
+opt=optimize_threshold_folder([],cfg); % 选原图目录，交互调试后自动全FOV全参考Pattern扫描并排名
+if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
+% 无GUI批处理：[studies,cfg,out]=threshold_study_folder([],cfg,-2000:500:2000);
+% opt=rank_threshold_uncertainty(studies,struct(),out,cfg);
+``
+目录自动识别全部标准命名X_<坐标>.tif，按X降序，校验页数/位深；不接受不规范名称或重复坐标。交互窗口FOV下拉、当前帧全图固定参考ID（可点击）、局部灰度/二值及外圆和几何中心、扫描附加偏置向量（支持start:step:end）。GUI参考ID固定于进入时的配置；正式扫描按最终配置重新识别参考，ID和数量可能改变；全部Pattern指Z=0参考成功识别的完整图案，未识别/遮挡图案不在统计内。IsoData/Otsu自动互为对照；fixed只扫描固定阈值。滤波与直方图设置统一冻结，不自动联合搜索。统一目录Studies保存各FOV MAT/CSV（无逐点图和Excel），FOV_Manifest和统一uncertainty_ranking.xlsx；最佳配置保留所有X。Recommendation新增最差FOV U90（主排序，覆盖率后）、定位SD P90、跨Z RMS P90；BestFOVs逐FOV，BestPatterns逐点，AllFOVs/AllPatterns审计。Outer圆拟合RMS保留原1px几何QC，输出共同有效帧的圆RMS P90及两算法中心差P90，不重复合成至U_proxy。test_mask_burr提供已知中心毛刺合成诊断，未在MATLAB运行。不同候选支持仍可能不同，独立验证及完整测量不确定度尚待完成。

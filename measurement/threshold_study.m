@@ -1,4 +1,4 @@
-function r=threshold_study(file,c,ids,offsets)
+function r=threshold_study(file,c,ids,offsets,out_override)
 % Sweep on one raw FOV stack, fixed reference IDs, both center estimators.
 % No automatic threshold selection; compare slopes on paired common support.
 if nargin<2||isempty(c), c=cfg_raw_measurement(); end
@@ -57,10 +57,15 @@ for p=1:np
  end
 end
 root=fileparts(file); if isempty(root), root=pwd; end
-name=c; name.x_mm=0; name.method='threshold_study'; name.run_label=''; out=create_measurement_output(root,name);
-r=struct('output',out,'config',c,'reference',P,'variants',V,'baseline_variant',base,'summary',S,'zstats',D,'thresholds',th,'centers',U,'ok',ok,'radius',rad,'circle_rms',rms);
+if nargin>=5&&~isempty(out_override)
+ out=char(out_override); assert(~isfolder(out),'Study output already exists'); mkdir(out);
+else
+ name=c; name.method='threshold_study'; name.run_label=''; out=create_measurement_output(root,name);
+end
+r=struct('output',out,'source_file',file,'config',c,'reference',P,'variants',V,'baseline_variant',base,'summary',S,'zstats',D,'thresholds',th,'centers',U,'ok',ok,'radius',rad,'circle_rms',rms);
 save(fullfile(out,'threshold_study.mat'),'r','-v7.3'); writetable(S,fullfile(out,'summary.csv')); writetable(D,fullfile(out,'zstats.csv')); writetable(V,fullfile(out,'variants.csv'));
 if c.export_excel, xl=fullfile(out,'threshold_study.xlsx'); writetable(S,xl,'Sheet','Summary'); writetable(D,xl,'Sheet','ZStats'); writetable(V,xl,'Sheet','Variants'); write_threshold_cn_guide(xl,'study'); end
+if nargin<5||isempty(out_override)
 for p=1:np
  fig=figure('Visible','off','Color','w','Position',[100 100 1000 700]);
  for j=1:numel(methods)
@@ -75,6 +80,7 @@ for p=1:np
  labs={'Valid frame fraction','Max paired center shift (px)','Paired X tilt change (mrad)','Paired Y tilt change (mrad)'};
  for j=1:4, subplot(2,2,j); grid on; xlabel('Threshold offset relative to configured base (DN)'); ylabel(labs{j}); legend('Location','best'); end
  saveas(fig,fullfile(out,sprintf('Pattern_%03d.png',P.id(p)))); close(fig);
+end
 end
 fprintf('Threshold study output: %s\n',out);
 end
