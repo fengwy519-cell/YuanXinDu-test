@@ -1,5 +1,5 @@
 function q=center_comparison_diagnostics(own,full,common,motion,need,minz,mincov)
-% Masks: candidate triplet valid, candidate full-circle, shared full-circle,
+% Masks: candidate setting valid, candidate full-circle, shared full-circle,
 % and valid grayscale motion. Report losses separately; no slope fitting.
 assert(isequal(size(own),size(full),size(common),size(motion)),'Mask size mismatch');
 a=logical(own); b=a&full; c=b&common; d=c&motion;

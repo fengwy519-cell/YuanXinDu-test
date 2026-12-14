@@ -143,3 +143,6 @@ opt=rank_center_quality([]); % 选择原优化目录 study_manifest.mat
 winopen(opt.output);
 ``
 不重新扫描阈值/识别全部原图；新建原结果目录 ReRank_...，不覆盖。新增中心质量默认门限：全局共同可比较Pattern比例95%，每FOV90%，初筛仍全部Pattern、每Z80%帧、至少7Z、总体75%帧。旧cfg自动补齐。共同完整圆公共帧集合不变，合格候选按最差FOV CQI90、全局CQI90、CQImax排序。ComparisonExclusions/BestPatterns/AllPatterns记录裁切、共同帧、配准和有效Z等损失原因；图2显示真实共同覆盖率。图1将圆RMS移出CQI成分图，只在文字区展示QC。部分圆验证不决定算法推荐；通过才开启，失败或缺原始图像时禁用，推荐保留。默认仍自动读取少量原图做模拟裁切；若仅想重排不读任何原图，可在载入manifest的c.center_quality.validate_partial=false后调用 rank_center_quality(m.studies,m.c)。FormalCoveragePreview保存选定阈值和部分圆开关下的预估覆盖，不是正式测量验收。旧的原始图像路径需要仍可访问才能进行裁切验证。未在MATLAB执行测试。
+
+## V0.6.9 独立SD与Circle RMS评价
+取消新版优化的CQI及正负阈值扰动三元组，每个扫描点独立评价，包括扫描端点。保持原固定公共完整圆帧、公平比较和95%/90%覆盖门限，初筛仍要求全部Pattern。中心定位重复性为同Z补偿后二维SD的跨有效Z均方根；外圆径向RMS取同一有效Z/帧的P90；再跨Pattern P90。优先最小化最差FOV SD90，再最小化最差FOV RMS90、全局SD90、全局RMS90；不加权，另标记两项最差FOV指标的Pareto非支配候选，方便人工权衡。RMS不是圆心绝对误差。两张报告：SD/RMS扫描及Pareto对比、FOV及Pattern双指标分布。原有study_manifest.mat直接rank_center_quality([])重排，旧MAT数据无需重扫；部分圆验证独立保留。legacy center_quality_metrics.m及旧CQI测试仅供历史复现，不再调用。扫描仍包含0偏置参考，不要求对称间隔。新增test_center_repeatability_metrics，未在MATLAB执行。

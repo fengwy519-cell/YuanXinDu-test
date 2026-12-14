@@ -1,6 +1,6 @@
 function vals=parse_threshold_offsets(txt)
 % Parse explicit integer DN offsets or start:step:end without eval.
-% Always include zero; require a symmetric triplet for default ranking.
+% Always include zero as reference. No symmetric triplet required.
 txt=strtrim(char(txt));
 if isempty(txt), error('Enter threshold offsets.'); end
 if any(txt==':')
@@ -26,12 +26,7 @@ else
  vals=str2double(parts);
 end
 vals=unique([0 vals(:)']);
-if numel(vals)<3||numel(vals)>1001||any(~isfinite(vals))||any(abs(vals)>65535)
- error('Use 3 to 1001 distinct offsets within +/-65535 DN.');
+if numel(vals)<1||numel(vals)>1001||any(~isfinite(vals))||any(abs(vals)>65535)
+ error('Use 1 to 1001 distinct offsets within +/-65535 DN.');
 end
-h=min(diff(vals)); has=false;
-for k=1:numel(vals)
- if any(vals==vals(k)-h)&&any(vals==vals(k)+h), has=true; break; end
-end
-if ~has, error('Scan must include a symmetric triplet at the minimum step.'); end
 end
