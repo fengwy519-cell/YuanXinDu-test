@@ -83,3 +83,11 @@ r=threshold_study([],cfg,[],[-2000 -1000 -500 0 500 1000 2000]); % 单FOV，所�
 results=run_raw_measurement([],cfg);
 ``
 交互窗口始终在整帧上计算阈值，局部ROI只是显示；固定参考ID与生产Z=0投票一致。绿十字/圆=outer，红十字=binary。可切换帧、Pattern、阈值法、DN偏置/固定值、IsoData直方图、去噪。标准MATLAB slider在回调时刷新（非连续视频）。研究模块固定基准Pattern和基准阈值，逐帧对比两种中心估计；默认扫描相对当前配置的DN偏置，并对比另一种自动方法。比较同一算法不同阈值时，delta_theta_common基于与基准共同有效帧、相同Z的OLS，至少80%共同帧及cfg.refine.min_z；独立结果也保留。研究不执行MAD、Z剔除和焦窗选择，避免混淆阈值敏感性与QC。不能以最小RMS或中心稳定性证明准确度，建议选多个代表FOV及独立验证。输出threshold_study.xlsx、逐Pattern曲线、MAT及CSV；未在MATLAB执行验证。
+
+## V0.6.4 阈值稳定区间自动排名
+```matlab
+a=rank_threshold_study(study); % 或 rank_threshold_study([]) 选旧 threshold_study.mat
+winopen(a.output);
+if ~isempty(a.recommended_cfg), cfg=a.recommended_cfg; end
+``
+不重新读图。按相同阈值算法、中心算法和固定Pattern ID，寻找中心偏置及其±step_dn三个已测未截断阈值；默认step_dn为扫描最小相邻间距，亦可传struct('step_dn',1000)等。对每个Pattern以三方案共同有效帧及共同Z拟合，比较中心阈值与两邻值的最大二维倾角变化，避免以基准自身零差值选参。默认至少80%帧/Z、min_z沿用专项配置、共同有效帧总体比例≥75%、局部倾角变化≤0.10mrad、三阈值中最坏RMS/SD/残差型U沿用refine门限；所有测试Pattern均通过才qualified。排名依次资格、通过率、最坏倾角敏感性、共同覆盖、RMS、SD。不同候选共同支持可能不同，需查覆盖字段；不进行MAD、异常Z及焦窗，不能以低残差证明准确度。输出Ranking和PatternDetails，configured_DN为最终cfg偏置（fixed时为绝对阈值）。无合格方案时recommended_cfg为空，不自动放宽。只评价扫描内的局部区间及所选Pattern/FOV，建议独立视场验证。test_rank_threshold_study未在MATLAB运行。
