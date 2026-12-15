@@ -24,6 +24,17 @@ assert(all(isfinite(r.pair_zstats.delta_x_px))&&all(r.pairs.n_common_z==8));
 assert(abs(r.edges.bias_x-2)<1e-4&&r.edges.usable);
 opt.confirmed=true; r=run_field_fusion(q,opt);
 assert(r.summary.ready&&height(r.fused)==4&&abs(r.summary.relative_xy_mrad-.65)<1e-4);
+assert(r.report.summary.U_cond_k2_mrad<1e-8&&height(r.report.worst)==2);
+assert(max(abs(sum(r.report.L,2)-1))<1e-10);
+assert(isfile(fullfile(r.output,'Measurement.csv')));
+% A local non-linear disturbance changes the uncertainty, not the symmetric slope.
+ii=q.zstats.fov==1&q.zstats.id==3;
+q.zstats.u(ii)=q.zstats.u(ii)+.01*q.zstats.z(ii).^2;
+r=run_field_fusion(q,opt); a=r.report.summary;
+assert(a.u_fixed_mrad>0&&abs(a.u_cond_mrad/a.u_fixed_mrad-1)<.1);
+assert(abs(a.corrected_rel_xy-.65)<1e-4);
+opt.bias.reference_fov=1; r=run_field_fusion(q,opt);
+assert(abs(r.report.summary.u_cond_mrad-a.u_cond_mrad)<1e-9);
 opt.bias.min_pairs_per_edge=3; r=run_field_fusion(q,opt);
 assert(~r.summary.ready&&isempty(r.fused)&&~r.edges.usable);
 opt.cross.match_tol_mm=.01; opt.cross.match_min_margin_mm=.005;

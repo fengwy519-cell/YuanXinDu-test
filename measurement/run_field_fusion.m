@@ -1,5 +1,5 @@
 function r=run_field_fusion(source,c)
-% V0.8.2. Reuse frozen V0.7.3 measurements. No image processing.
+% V0.8.4. Reuse frozen V0.7.3 measurements. No image processing.
 r=[];
 if nargin<1||isempty(source)
  [file,root]=uigetfile('results.mat','Select SingleFOV results.mat');
@@ -63,8 +63,11 @@ if S.ready
 else
  V=V([],:);
 end
-r=struct('version','0.8.2','output',out,'config',c,'summary',S,'edges',E,'pairs',M, ...
+r=struct('version','0.8.4','output',out,'config',c,'summary',S,'edges',E,'pairs',M, ...
  'pair_zstats',x.pair_zstats,'bias',b.bias,'candidate',b.dedup,'fused',V,'worst_pairs',b.worst_pairs,'bias_output',b.output);
+if S.connected&&height(b.dedup)>=2
+ r.report=field_report(q,x,b,S,c);
+end
 save(fullfile(out,'fusion.mat'),'r');
 writetable(S,fullfile(out,'FusionSummary.csv'));
 writetable(E,fullfile(out,'Overlap.csv')); writetable(M,fullfile(out,'PairAudit.csv'));
