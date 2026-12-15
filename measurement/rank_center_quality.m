@@ -1,5 +1,5 @@
 function a=rank_center_quality(source,c,out)
-% V0.6.9 Outer-only, independent repeatability SD and circle RMS ranking.
+% V0.6.9.1: ranking on common support, field quality on selected setting only.
 manifest_root='';
 if nargin<1||isempty(source)
  [f,p]=uigetfile('study_manifest.mat','Select Outer study manifest'); if isequal(f,0), a=[]; return; end
@@ -27,7 +27,8 @@ assert(isfolder(out),'Missing output directory');
 % Merge newly introduced options into historical saved configurations.
 def=cfg_raw_measurement(); o=c.center_quality;
 for k=fieldnames(def.center_quality)', if ~isfield(o,k{1}), o.(k{1})=def.center_quality.(k{1}); end; end
-c.center_quality=o; V=R{1}.variants;
+c.center_quality=o; if ~isfield(c,'partial_min_arc_deg'), c.partial_min_arc_deg=def.partial_min_arc_deg; end
+V=R{1}.variants;
 assert(o.min_frame_fraction>0&&o.min_frame_fraction<=1&&o.min_coverage>0&&o.min_coverage<=1&&o.min_z>=2,'Invalid quality settings');
 assert(o.min_compared_fraction>0&&o.min_compared_fraction<=1&&o.min_fov_compared_fraction>0&&o.min_fov_compared_fraction<=1,'Invalid comparison fraction');
 assert(~isempty(V),'No threshold candidates');
@@ -173,15 +174,26 @@ if best.eligible&&isfinite(best.worst_FOV_SD90_px)
  end
  if any(~formalCoverage.nominal_available), warning('Algorithm recommended, but some patterns need formal coverage review with partial setting as selected.'); end
 end
+% Evaluate selected candidate independently AFTER the recommendation and partial switch.
+% When no recommendation exists, show the leading candidate in exploratory mode,
+% with partial disabled. This must never feed back into ranking.
+selectedPartial=false; selectedStatus="exploratory";
+if ~isempty(recommended)
+ selectedPartial=recommended.partial_circle_enable; selectedStatus="recommended";
+end
+[sp,sf,ss]=evaluate_selected_field_quality(R,best.candidate,c,selectedPartial);
+sx=sp(~sp.valid,:);
 overview=C(:,{'rank','threshold_method','configured_DN','available_fraction','compared_fraction','min_FOV_compared_fraction','worst_FOV_SD90_px','repeat_SD90_px','worst_FOV_RMS90_px','circle_RMS90_px','pareto','eligible','candidate'});
 bp=D(D.candidate==best.candidate,:); bf=F(F.candidate==best.candidate,:); exclusions=bp(~bp.compared,:);
-a=struct('output',out,'options',o,'overview',overview,'ranking',C,'pattern_details',D,'fov_details',F,'best_candidate',best,'recommended_cfg',recommended,'partial_validation',validation,'partial_summary',validationSummary,'partial_status',partialStatus,'partial_message',partialMessage,'formal_coverage',formalCoverage,'comparison_exclusions',exclusions,'motion_quality',M);
+a=struct('output',out,'options',o,'overview',overview,'ranking',C,'pattern_details',D,'fov_details',F,'best_candidate',best,'recommended_cfg',recommended,'partial_validation',validation,'partial_summary',validationSummary,'partial_status',partialStatus,'partial_message',partialMessage,'formal_coverage',formalCoverage,'comparison_exclusions',exclusions,'motion_quality',M,'selected_patterns',sp,'selected_fovs',sf,'selected_summary',ss,'selected_exclusions',sx,'selected_status',selectedStatus);
 save(fullfile(out,'center_quality.mat'),'a','-v7.3');
 writetable(overview,fullfile(out,'recommendation.csv')); writetable(bp,fullfile(out,'best_patterns.csv')); writetable(M,fullfile(out,'motion_quality.csv')); writetable(exclusions,fullfile(out,'comparison_exclusions.csv'));
+writetable(sp,fullfile(out,'selected_patterns.csv')); writetable(sf,fullfile(out,'selected_fovs.csv')); writetable(ss,fullfile(out,'selected_summary.csv')); writetable(sx,fullfile(out,'selected_exclusions.csv'));
 if ~isempty(formalCoverage), writetable(formalCoverage,fullfile(out,'formal_coverage_preview.csv')); end
 if c.export_excel
  xl=fullfile(out,'center_quality.xlsx');
  writetable(overview,xl,'Sheet','Recommendation'); writetable(bf,xl,'Sheet','BestFOVs'); writetable(bp,xl,'Sheet','BestPatterns'); writetable(C,xl,'Sheet','AllCandidates'); writetable(D,xl,'Sheet','AllPatterns'); writetable(M,xl,'Sheet','MotionQuality'); writetable(exclusions,xl,'Sheet','ComparisonExclusions');
+ writetable(sp,xl,'Sheet','SelectedPatterns'); writetable(sf,xl,'Sheet','SelectedFOVs'); writetable(ss,xl,'Sheet','SelectedSummary'); writetable(sx,xl,'Sheet','SelectedExclusions');
  if ~isempty(formalCoverage), writetable(formalCoverage,xl,'Sheet','FormalCoveragePreview'); end
  stat=table(partialStatus,partialMessage,'VariableNames',{'status','message'}); writetable(stat,xl,'Sheet','PartialStatus');
  settings=table(o.min_compared_fraction,o.min_fov_compared_fraction,o.min_frame_fraction,o.min_z,o.min_coverage,'VariableNames',{'min_compared_fraction','min_fov_compared_fraction','min_frame_fraction','min_z','min_coverage'}); writetable(settings,xl,'Sheet','Settings');
@@ -204,7 +216,15 @@ if c.export_excel
  'lost_common_frames','本候选完整圆与公共完整圆交集损失帧数'; ...
  'lost_motion_frames','公共完整圆因配准无效损失帧数'; ...
  'nominal_available','选定中心阈值、选定部分圆开关下的预估数据覆盖；非正式测量合格性'; ...
- 'partial_gain','当前阈值识别成功的部分圆帧占全部帧的比例'};
+ 'partial_gain','当前阈值识别成功的部分圆帧占全部帧的比例'; ...
+ 'BestPatterns / BestFOVs','排名第一候选在共同完整圆数据集上的统计，仅用于公平排名'; ...
+ 'SelectedPatterns / SelectedFOVs','排名第一候选自身有效数据的独立统计；部分圆仅验证通过后纳入'; ...
+ 'geometry_coverage','当前参数和部分圆开关下几何识别有效帧数除以总帧数'; ...
+ 'metric_coverage','几何有效且运动补偿有效帧数除以总帧数'; ...
+ 'used_coverage','满足每Z最少有效帧数的Z组内有效帧数除以总帧数'; ...
+ 'valid','当前参数自身达到每Z帧数、有效Z数量及总体覆盖门限，且SD/RMS可计算；非正式远心度验收'; ...
+ 'reason / reasons','当前参数自身不足原因：recognition_insufficient识别不足、partial_disabled部分圆未启用、motion_invalid配准失败、too_few_z有效Z不足、low_frame_coverage覆盖不足、invalid_metric计算无效'; ...
+ 'used_partial_frames','用于统计的有效Z组中实际纳入的部分圆帧数；FOV及总表仅汇总valid Pattern'};
  writetable(cell2table(guide,'VariableNames',{'Field','Definition_CN'}),xl,'Sheet','Guide_CN');
 end
 plot_algorithm_selection(a,R);

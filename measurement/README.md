@@ -146,3 +146,6 @@ winopen(opt.output);
 
 ## V0.6.9 独立SD与Circle RMS评价
 取消新版优化的CQI及正负阈值扰动三元组，每个扫描点独立评价，包括扫描端点。保持原固定公共完整圆帧、公平比较和95%/90%覆盖门限，初筛仍要求全部Pattern。中心定位重复性为同Z补偿后二维SD的跨有效Z均方根；外圆径向RMS取同一有效Z/帧的P90；再跨Pattern P90。优先最小化最差FOV SD90，再最小化最差FOV RMS90、全局SD90、全局RMS90；不加权，另标记两项最差FOV指标的Pareto非支配候选，方便人工权衡。RMS不是圆心绝对误差。两张报告：SD/RMS扫描及Pareto对比、FOV及Pattern双指标分布。原有study_manifest.mat直接rank_center_quality([])重排，旧MAT数据无需重扫；部分圆验证独立保留。legacy center_quality_metrics.m及旧CQI测试仅供历史复现，不再调用。扫描仍包含0偏置参考，不要求对称间隔。新增test_center_repeatability_metrics，未在MATLAB执行。
+
+## V0.6.9.1 推荐参数独立全视场质量评价
+排名及图1不变，仍使用全部合格候选的共同有效完整圆数据。图2 Field_Quality 改为选中参数自身有效帧重新统计SD及Circle RMS，完全不依赖其他阈值。仅纳入部分圆验证通过且弧覆盖严格大于240°的部分圆；保持每Z 80%帧、至少7Z、总体75%帧、运动补偿QC。图2黑色x表示当前参数自身有效数据不足或指标计算无效，而非共同数据集不足。无正式推荐时明确标记EXPLORATORY，并禁用部分圆。MAT新增selected_patterns/selected_fovs/selected_summary/selected_exclusions/selected_status；Excel新增SelectedPatterns、SelectedFOVs、SelectedSummary、SelectedExclusions，旧BestPatterns/BestFOVs及ComparisonExclusions仍为排名统计口径。旧manifest可直接重新排名，不重扫原图（部分圆验证仍可能读取少量原图）；新增test_selected_field_quality，尚未在MATLAB执行。

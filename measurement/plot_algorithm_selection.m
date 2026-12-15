@@ -23,20 +23,24 @@ subplot(2,2,4); axis off; status='EXPLORATORY - no recommendation'; if ~isempty(
 text(.02,.94,{status,sprintf('Outer / %s / DN %.0f',char(best.threshold_method),best.configured_DN),sprintf('Worst FOV SD90 %.4f px | RMS90 %.4f px',best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px),sprintf('Global SD90 %.4f px | RMS90 %.4f px',best.repeat_SD90_px,best.circle_RMS90_px),sprintf('Raw SD90 %.4f px',best.raw_SD90_px),sprintf('Available %.1f%% | compared %.1f%%',100*best.available_fraction,100*best.compared_fraction),sprintf('Min FOV compared %.1f%%',100*best.min_FOV_compared_fraction),['Partial validation: ' char(a.partial_status)]},'FontSize',12,'VerticalAlignment','top','Interpreter','none');
 saveas(fig,fullfile(a.output,'01_Algorithm_Selection.png')); close(fig);
 fig=figure('Visible','off','Color','w','Position',[50 50 1250 850]);
-t=F(F.candidate==best.candidate,:); p=D(D.candidate==best.candidate,:);
-subplot(3,2,1); bar(t.repeat_SD90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('FOV X (mm)'); ylabel('SD90 (px)'); grid on; title('Field repeatability');
-subplot(3,2,2); bar(t.circle_RMS90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('FOV X (mm)'); ylabel('RMS90 (px)'); grid on; title('Field circle geometry');
+t=a.selected_fovs; p=a.selected_patterns;
+subplot(3,2,1); bar(t.repeat_SD90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('FOV X (mm)'); ylabel('SD90 (px)'); grid on; title('Selected setting: field SD90');
+for k=1:height(t), if isfinite(t.repeat_SD90_px(k)), text(k,t.repeat_SD90_px(k),sprintf('%d/%d',t.n_valid(k),t.n_patterns(k)),'HorizontalAlignment','center','VerticalAlignment','bottom'); end; end
+subplot(3,2,2); bar(t.circle_RMS90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('FOV X (mm)'); ylabel('RMS90 (px)'); grid on; title('Selected setting: field RMS90');
 for panel=1:2
  ax=subplot(3,1,panel+1); hold on; gap=30; off=0; ticks=[]; labels={};
  if panel==1, key='repeat_SD_px'; ttl='Pattern repeatability SD (px)'; else, key='circle_RMS90_px'; ttl='Pattern circle RMS90 (px)'; end
  for s=1:numel(R)
   q=p(p.fov==s,:); h=R{s}.image_size(1); w=R{s}.image_size(2); values=q.(key);
-  rectangle('Position',[off+.5 .5 w h],'EdgeColor',[.5 .5 .5]); g=q.compared&isfinite(values);
+  rectangle('Position',[off+.5 .5 w h],'EdgeColor',[.5 .5 .5]); g=q.valid&isfinite(values);
   scatter(q.u_ref(g)+off,q.v_ref(g),40,values(g),'filled');
   scatter(q.u_ref(~g)+off,q.v_ref(~g),40,'kx');
   ticks(end+1)=off+w/2; labels{end+1}=sprintf('%+g',q.x_mm(1)); off=off+w+gap;
  end
- axis equal; set(ax,'YDir','reverse','XTick',ticks,'XTickLabel',labels); xlabel('FOV X (mm), adjacent panels not stitched'); ylabel('V (px)'); colorbar; title([ttl ' (x = not comparable)']);
+ axis equal; set(ax,'YDir','reverse','XTick',ticks,'XTickLabel',labels); xlabel('FOV X (mm), adjacent panels not stitched'); ylabel('V (px)'); colorbar; title([ttl ' (x = insufficient valid data)']);
 end
+ss=a.selected_summary;
+status=upper(char(a.selected_status));
+sgtitle(sprintf('%s | Outer / %s / DN %.0f | valid %d/%d | partial enabled %d',status,char(best.threshold_method),best.configured_DN,ss.n_valid,ss.n_patterns,ss.partial_enabled),'Interpreter','none');
 saveas(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
 end
