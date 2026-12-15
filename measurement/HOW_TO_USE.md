@@ -1,0 +1,197 @@
+# 相机法全视场相对远心度测量使用指南
+
+V0.9.0 文档版 · 适用于 V0.8.5 实测代码 · 2026-12-15
+
+目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
+
+## 1　先判断从哪一步开始
+
+|手上已有的资料|从这里开始|选择什么|
+|---|---|---|
+|新实验 TIFF|第 2 节|只含本轮扫描的文件夹|
+|完整寻优结果|第 4 节|center_quality.mat，保留 Studies|
+|旧扫描需要按完整圆规则重排|第 7 节|study_manifest.mat|
+|单场解算完成，准备融合或重算不确定度|第 5 节|SingleFOV_*/results.mat|
+|只补重合图|第 7 节|fusion.mat|
+
+正式入口依次是 `optimize_threshold_folder → run_single_fov → run_field_fusion`。最后一个入口先预览，确认同名点后再运行一次。旧版 run_measurement、run_raw_measurement、run_cross_fov 和 run_fov_bias 无需手动串联。根目录仿真文档的相机参数不适用于这条实测流程。
+
+## 2　准备新实验
+
+### 2.1 环境与输入
+
+使用有桌面界面的 MATLAB 和 Image Processing Toolbox。阈值预览需要图形界面。先在命令窗口确认路径，尤其注意电脑上同时存有冻结版和主分支的情况。
+
+```matlab
+addpath(fullfile(pwd,'measurement'))
+ver
+which optimize_threshold_folder -all
+which run_single_fov -all
+which run_field_fusion -all
+```
+
+每个 X 位置一个多页、单通道、原始 16 bit 灰度 TIFF，亮背景、暗圆图案。保留原始灰度。每个 Z 的连续帧放在一起，再按实际扫描顺序切换 Z。各场使用相同的 Z 序列与帧数。Z 坐标单位 mm，互不重复且必须恰有一个 0。当前默认门限要求至少 7 个有效 Z。
+
+文件名由 `sprintf('X_%g.tif',x)` 生成，例如 `X_24.5.tif`、`X_-5.5.tif`。不要添加多余零、正号或其他后缀。只扫描所选目录本层，按 X 从大到小编号，自动覆盖 cfg.x_mm。重复实验分目录存放。错误扩展名可能被跳过，必须核对发现的文件清单。
+
+### 2.2 配置与预检
+
+以下是已用的 90 页样例。换实验先改 Z、帧数、像元尺寸、轴向和预期 X 位置。程序默认值实际是 330 页。
+
+|采集方案|cfg.z_mm|cfg.nframe|每个文件页数|
+|---|---|---:|---:|
+|既有六场实验|−2 到 +2，步长 0.5|10|90|
+|软件默认|−2.5 到 +2.5，步长 0.5|30|330|
+
+```matlab
+cfg = cfg_raw_measurement();
+cfg.z_mm = -2:0.5:2;
+cfg.nframe = 10;
+cfg.pixel_um = 6.5;
+cfg.R = diag([-1 1]);
+expectedX = [24.5 14.5 4.5 -5.5 -15.5 -24.5]; % 按实际计划修改
+folder = uigetdir(pwd,'选择本轮原始 TIFF 文件夹');
+assert(~isequal(folder,0),'已取消');
+[paths,x,cfg] = threshold_folder_files(folder,cfg);
+disp(table(x(:),paths(:),'VariableNames',{'X_mm','File'}))
+assert(isequal(x(:),sort(expectedX(:),'descend')),'文件与计划视场不一致');
+iz = find(cfg.z_mm==0);
+assert(isscalar(iz) && numel(unique(cfg.z_mm))==numel(cfg.z_mm));
+disp((iz-1)*cfg.nframe+(1:cfg.nframe)) % Z=0 对应页码
+```
+
+90 页样例的零位应为第 41–50 页。若反向扫描，写成 `cfg.z_mm = 2:-0.5:-2`。页数正确仍可能顺序错误，请与采集记录核对。不同场若采用往返交替扫描，先在副本中统一各场 Z 块顺序。
+
+- 示例假定 U 反向对应 X，V 同向对应 Y。跨场模块要求轴平行，不能直接输入任意旋转矩阵。改变光路或相机安装后应重新核实。
+- 默认参考半径 `cfg.radius_um=[500 250]` 对应 A1、A2。更换标板或倍率后核对图像上的半径与像元尺寸，当前空间换算默认绝对倍率为 1。
+- 保留完整 X 宽度。示例为 2048×2048 传感器裁成 2048×800。Y 原点设置见第 5 节。
+- 默认输出到原图目录下的 Results。需要另存时在寻优前指定 `cfg.output_root` 为可写绝对路径。
+
+## 3　统一提取各场圆心并选择参数
+
+```matlab
+a = optimize_threshold_folder(folder,cfg,-2000:500:2000);
+assert(~isempty(a),'寻优已取消');
+disp(a.output)
+disp(a.best_candidate)
+assert(~isempty(a.recommended_cfg),'无合格推荐，请先检查覆盖率');
+qualityFile = fullfile(a.output,'center_quality.mat');
+```
+
+1. 在 FOV、Pattern 和页码控件中抽查两端场、中间场、近焦和大离焦页。确认拟合圆跟踪同一完整外圈，无邻圈串入。编号来自基准参数下 Z=0 的多帧投票，预览时固定。接受后正式扫描按接受的基准重新识别。
+2. Method 选 isodata 或 otsu 时同时比较两种自动法。fixed 单独扫描。Median size 为 1 时关闭滤波。Scan delta DN 填 `-2000:500:2000` 或整数向量，扫描量叠加到当前偏置或固定阈值，自动包含零。自动法偏置基准为 0 时，上例有 18 组候选。
+3. 点击 Use settings 启动全目录计算。Cancel 或关闭窗口会取消。若基准下一个参考圆都没有，先改 cfg.threshold_method、cfg.threshold_offset_dn 或半径设置后再打开。
+4. 对照 FOV_Manifest.csv 和 02_Field_Quality.png 检查边缘覆盖。01_Algorithm_Selection.png 用公共有效数据公平比较。center_quality.xlsx 中 Recommendation 看推荐，SelectedFOVs、SelectedPatterns 看推荐方案自身表现，SelectedExclusions、ComparisonExclusions、MotionQuality 查失败原因，Guide_CN 查字段。
+
+默认初筛每 Z 至少 80% 帧、至少 7 个有效 Z、总覆盖率至少 75%，每个参考图案均需可用。公共比较要求全局至少 95%、每场至少 90% 的图案可比较。优先最差场重复性 SD90，再看其圆拟合 RMS90 及全局指标。无推荐时不要把排名第一直接当作正式参数。保留 study_manifest.mat 和 Studies 下所有 outer_study.mat，后续直接提取最优方案逐帧圆心。
+
+## 4　单视场解算
+
+```matlab
+sc = cfg_single_fov();
+% sc.export_plots = true; % 需要逐图案拟合图时打开
+q = run_single_fov(qualityFile,sc); % 独立启动时将 qualityFile 换成 []
+disp(q.single_fov)
+disp(q.output)
+resultFile = fullfile(q.output,'results.mat');
+```
+
+程序用同场同 Z 多图案估计共同运动，局部异常按 MAD 筛选，原始坐标参与均值和 OLS。跨 Z 留一预测只自动剔除满足条件的孤立内点。此入口没有清晰度曲线，使用全部有效 Z。角度按像元尺寸和轴向由中心位移斜率换算。
+
+|核对位置|需要判断的内容|
+|---|---|
+|Summary.csv、Summary.png|逐场 detected 与 qualified，两个方向有无突然跳变，边缘点是否缺失|
+|common_frames、common_z_count、review_patterns|共同运动及保留异常的数量。结合 Tables/zstats.csv 中 z_flag、fit_used、残差定位|
+|Tables/frames.csv、patterns.csv|按 fov 和 id 查原始坐标、局部异常、保留帧和 qc_reason|
+|U_pair_residual_k2_mrad|同场固定点对残差分量。有效 Z 不同、方向未定义或点数不足时会为空|
+
+默认单轴最大帧 SD 0.10 px、拟合 RMS 0.25 px、残差型扩展分量 1 mrad。检查异常后再融合。单个 FOV 到此结束；多场的 q.relative 留空，不能取六个场内半差的最大值替代全场结果。
+
+## 5　跨场融合，先检查再确认
+
+至少需要两个不同 X 位置。独立启动时先恢复 resultFile，整轮只选择一次文件，避免确认时换错批次。
+
+```matlab
+% 已在第4节得到 resultFile 时跳过以下三行
+[name,root] = uigetfile('results.mat','选择 SingleFOV 目录内的 results.mat');
+assert(~isequal(name,0),'已取消');
+resultFile = fullfile(root,name);
+```
+
+```matlab
+fc = cfg_field_fusion();
+fc.confirmed = false;
+fc.cross.sensor_size_px = [2048 2048]; % 原始传感器宽、高
+% 若已确认 Fiji 从 Y=480 (零基) 裁切，且要恢复原传感器行坐标
+% fc.cross.crop_y_start_px = 481;
+preview = run_field_fusion(resultFile,fc);
+disp(preview.edges)
+disp(preview.output)
+```
+
+默认假定各场裁切起点和高度相同，未指定原始行时以裁切中心为相对 Y 零点。不同起点应按 FOV 顺序提供一基起始行向量。变更原点后不要将绝对 Y 与以前的相对 Y 直接比较。R、field_bounds_mm 从单场结果继承，直接修改 fc.cross 中这两项不会生效。
+
+### 5.1 人工复核清单
+
+|先看什么|核对标准|
+|---|---|
+|Match_Map.png、PairAudit.csv|按编号检查同类型、同物理位置，尤其防止周期错配。默认互为最近邻，容差 0.20 mm，歧义裕量 0.05 mm|
+|Overlap_Z.png|同一接缝各对共同 Z 的去均值位移差是否相近。曲线弯曲或同步跳变时检查平台及原始轨迹|
+|Overlap_Consistency.png 和同名 CSV|A/B 对照补偿后 X/Y，C 看单对剩余差与留一误差，D 看接缝分布半差。0.5 mrad 红线只用于分布半差，留一误差用于诊断|
+|Overlap.csv|逐接缝确认 n_fit 至少 2、shape_rel_xy 至多 0.5 mrad、max_support_shift_mrad 至多 0.5 mrad、usable 为真。最后一项数值比较共同 Z 和各自有效 Z 算出的角度差|
+|Angle_Comparison.png|比较固定代表点集补偿前后的 X/Y 分布。接缝消失本身不足以证明补偿准确|
+
+默认以 FOV3 为零偏置参考，缺少时取中间编号。按前场减后场取同名点平均角度差，求解相对偏置后从观测中减去。重复点优先保留边界余量大、拟合残差小的观测。匹配身份、裁切或门限改变时重新预览。
+
+### 5.2 确认同一批匹配
+
+仅在人工核对无误后执行。新一轮输出另建目录，后续读取 r.output。
+
+```matlab
+fc.confirmed = true;
+r = run_field_fusion(resultFile,fc);
+disp(r.output)
+disp(r.summary)
+if isfield(r,'report'), disp(r.report.summary); end
+```
+
+|status|操作|
+|---|---|
+|disconnected|查缺失视场、裁切坐标、空间匹配及共同有效 Z，无法跨断链给出全场值|
+|check_edges|核对接缝数量、形状差、采样变化及重复分组冲突。人工确认无法绕过此项|
+|review|预览时正常。已确认仍未就绪时核对匹配链、覆盖和代表点数|
+|confirmed_candidate|ready 为真，可读取融合结果。另核对覆盖及测量不确定度预算|
+
+## 6　取结果与汇报
+
+先查 FusionSummary.csv。连通且去重后至少两点才生成报告。仅在 ready 为真时使用 relative_xy_mrad。未确认时 corrected_rel_xy 只供预览。可用同次输出的下列文件汇报和追溯。
+
+|文件|主要用途|
+|---|---|
+|Measurement.csv|测量点数、中心坐标包络、平均倾角、X/Y半差、二维主结果及条件不确定度|
+|FieldResult.png|去均值 X/Y 分布、矢量图及红框最差点对。误差棒是去均值后的单点分量|
+|WorstPair.csv、FieldPoints.csv|核对两个控制点的 fov、id、位置与校正角度，在单场 Tables 里回查|
+|Sensitivity.csv|删除单个配对对偏置估计的贡献后，全场主结果的变化|
+|fusion.mat|保存 r，含已生成的 r.report 及模拟半差样本。偏置明细目录见 r.bias_output|
+
+**计算口径**　二维主结果为所有校正角度矢量两两距离最大值的一半。X、Y 的极值可能来自不同点对，不能直接将两个分量半差合成。测量范围是实际采样点中心包络，不代表包络内每个位置都已验证。
+
+**不确定度**　程序按各点实际有效 Z 及拟合残差传播扰动，同场同 Z 共享随机乘子。每轮传播偏置并重选最差点对，默认 5000 轮，种子 519。u_cond_mrad 为模拟标准差，U_cond_k2_mrad 为其两倍。u_fixed_mrad 仅作固定点对对照。same_pair_fraction 表示最差点对保持比例。max_omit_shift_mrad 是删一敏感性，勿再与条件分量平方相加。
+
+**报告示例**　既有六场实验在 64 个独立位置测得二维相对远心度 1.1463 mrad，条件扩展不确定度 0.5951 mrad（k=2）。此例仅用于识别字段。complete_budget=false 时尚需评价标定、重复装夹、跨 Z 相关运动和未识别系统偏差。ready 只表示融合条件通过。
+
+## 7　断点续算和常见问题
+
+|变化或症状|处理|
+|---|---|
+|只需重新评价已有完整圆候选，或旧版部分圆数据需重排|运行 `a=rank_center_quality();`，选 study_manifest.mat。旧弧段记录会被过滤。再执行 `qualityFile=fullfile(a.output,'center_quality.mat');` 和第 4 节|
+|扫描范围外的新阈值、去噪、参考识别、像元尺寸、Z顺序或页分组改变|回第 2 节重新核对并扫描原始 TIFF|
+|只改单场统计筛选|保留原有寻优输出，按第 4 节重算并重新融合|
+|只改匹配门限、偏置参考场或模拟轮数|从同一 results.mat 进入第 5 节。修改 fc.cross、fc.bias.reference_fov 或 fc.draws|
+|只补一致性图|运行 `pairs=plot_overlap_consistency();`，选择 fusion.mat。V0.8.4 需同目录同批 cross_fov.mat|
+|找不到 outer_study.mat|检查 center_quality.mat 中 a.study_paths 和清单。旧路径可能是绝对路径，优先恢复原目录。已有 results.mat 可直接融合|
+|跨场角度突变且单场残差小|检查重叠同名点及逐 Z 差值。线性横移可进入斜率而几乎不产生残差，建议反序复测|
+
+### 实际目录与归档
+
+默认是原图目录下 Results → 时间戳_outer_optimization_范围 → SingleFOV_* → CrossFOV_outer_* → BiasCorrection_*。重排时会另建 ReRank_*。每次确认都要记录当前 r.output，避免误用上轮预览。建议保存原始采集记录、完整本轮结果目录、配置和代码提交号。可选合成回归入口为 `test_single_fov`、`test_field_fusion`，不使用本轮实验图像。
