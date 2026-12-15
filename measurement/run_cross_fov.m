@@ -82,6 +82,9 @@ for i=1:height(M)
   cc=corrcoef(EA(:,1),EB(:,1)); M.resid_corr_x(i)=cc(1,2);
   cc=corrcoef(EA(:,2),EB(:,2)); M.resid_corr_y(i)=cc(1,2);
   j=find(zz==0,1); if isempty(j), origin=[NaN NaN]; else, origin=diff(j,:); end
+  if isfield(c,'center_pair_displacements')&&c.center_pair_displacements
+   origin=mean(diff,1);
+  end
   dif=diff-origin;
   Q=[Q;table(repmat(i,m,1),zz,dif(:,1),dif(:,2),R(:,1),R(:,2),'VariableNames',{'match_id','z','delta_x_px','delta_y_px','residual_x_px','residual_y_px'})];
  end

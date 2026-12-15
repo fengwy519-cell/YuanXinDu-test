@@ -1,0 +1,5 @@
+function c=cfg_field_fusion()
+c.cross=cfg_cross_fov(); c.bias=cfg_fov_bias();
+c.confirmed=false; c.plots=true;
+c.max_support_shift_mrad=.50; % exploratory, not a product tolerance
+end

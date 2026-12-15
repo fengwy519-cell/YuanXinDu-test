@@ -154,3 +154,17 @@ disp(q.single_fov)
 rel_xy_mrad 为单 FOV 合格点的二维最大矢量差的一半，id_a、id_b 为对应点对。两点使用相同 Z 时，将成对残差差值投影到角度差方向，以实际 Z 离差平方和计算斜率标准误，乘像元尺寸、半差系数 1/2 和覆盖因子 2。采用小角度近似。Z 集不同、方向未定义或点数不足时 U_pair_residual_k2_mrad 留为 NaN。单点帧重复性标准不确定度与残差分量分列，不相加。共同 Z、保留异常点以及覆盖不足需复核。
 
 多 FOV 的 q.relative 留空值，q.relative_unmerged 仅供诊断。固定点对残差分量未覆盖极值选择、跨场偏置和标定误差，不用于全视场验收。测试入口 test_single_fov。
+
+
+## V0.8.0–V0.8.2 跨视场分析
+
+```matlab
+addpath('measurement')
+c = cfg_field_fusion();
+r = run_field_fusion([],c);   % 选择 V0.7.3 的 results.mat
+winopen(r.output)
+```
+
+首轮看 Match_Map.png、Overlap_Z.png、Angle_Comparison.png 以及 Overlap.csv。按 PairAudit.csv 的配对编号核对空间位置和类型。相邻场按 X 从大到小排列，角度差定义为 A 减 B。逐 Z 图显示共同采样点的位移差减去该对均值。原始点对角度差与共同 Z 重拟合角度差的二维距离为 support_shift_mrad。仅两侧合格且共同 Z 数达到冻结 min_z 的点对参与偏置估计。review_z 为单场复核提醒。
+
+默认每接缝至少2对、形状半差及最大采样差异各不超过0.5 mrad，均为初始诊断门限。核实匹配后可设 c.confirmed=true 并对同一文件重跑。检查 FusionSummary.csv 的 status。disconnected 表示断链，check_edges 表示接缝或分组有问题，review 表示待复核，confirmed_candidate 表示可供下一步分析。只有 ready 为真才填充 r.fused 和 relative_xy_mrad。校正前后均保留相同代表点，优先选择边界余量大的观测。候选角度仍以参考场为零偏置，不能据此判定全视场验收。详细记录见 fusion.mat。测试入口 test_field_fusion。
