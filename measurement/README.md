@@ -188,3 +188,12 @@ winopen(r.output)
 3. 对每个图案令 d=z-mean(z)，w=d/sum(d.^2)，h=1/n+d.^2/sum(d.^2)。每个Z对斜率扰动的贡献为 w 乘二维OLS残差除以 sqrt(1-h)，采用HC2杠杆修正，随后做角度变换的一阶传播。相同场和Z的所有图案及两轴共用一个标准正态乘子，不同场或Z独立。每次扰动通过同一 L 重估场间偏置，重新搜索最大点对。默认5000次，随机种子519。u_cond_mrad 为模拟半差样本标准差，U_cond_k2_mrad 为其两倍，不保证95%覆盖。
 4. same_pair_fraction 为原点对仍为最大点对的比例，draw_mean_shift_mrad 为模拟均值减原结果，不自动修正。max_omit_shift_mrad 逐次删去一个接缝配对对偏置的贡献并重算最大半差，保持代表点不变，单对接缝无法删一。该量和旧版 U_bias_scatter 仅作诊断，不再叠加。
 5. complete_budget=false。单次扫描的残差模型以匹配、筛选和去重点固定为条件，不覆盖标定、重复装夹、未识别线性偏差、跨Z相关性、运动模型失配和漏采场点。建议以独立重复扫描验证。运行 test_field_fusion 检查合成算例。
+
+## V0.8.5 重合 Pattern 一致性图
+
+正常运行 run_field_fusion 时保留 c.plots=true。已有结果可直接补图。
+```matlab
+addpath('measurement')
+pairs = plot_overlap_consistency(); % 选择 fusion.mat
+```
+V0.8.4 须保留同一次运行的同目录 cross_fov.mat。新版 fusion.mat 自带完整观测。输出 Overlap_Consistency.png 和同名 CSV。A、B 对照每对图案的校正角度，C 对照补偿后二维差和留一预测误差，D 对照接缝分布半差与最大留一误差。阴影区分接缝，黑叉仅定位未参与估计的配对。红线仅适用于分布半差。断链时全局校正角度缺失，单对接缝无法留一。表中 sufficient 表示该对进入估计，接缝和整体状态分别见 Overlap.csv 和 FusionSummary.csv。
