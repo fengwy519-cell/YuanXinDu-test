@@ -17,6 +17,7 @@ if isfield(r,'overlap_observations')
  T=r.overlap_observations;
 else
  path=fullfile(out,'cross_fov.mat');
+ if ~isfile(path), path=fullfile(out,'Matching','cross_fov.mat'); end
  assert(isfile(path),'V0.8.4 requires cross_fov.mat next to fusion.mat');
  old=load(path,'r'); T=old.r.observations;
  assert(isequaln(old.r.matches.dtx,P.dtx)&&isequaln(old.r.matches.dty,P.dty),'Different measurement runs');

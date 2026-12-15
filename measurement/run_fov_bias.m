@@ -1,4 +1,4 @@
-function r=run_fov_bias(source,c)
+function r=run_fov_bias(source,c,stage_dir)
 % V0.5 postprocessing: use existing cross_fov.mat, no TIFF or centroid refit.
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(source)
@@ -100,8 +100,13 @@ shape_ok=all(E.status=="shape_consistent_candidate"); low=~shape_ok||~connected|
 if ismember('group_conflict',T.Properties.VariableNames), low=low||any(T.group_conflict); end
 S=table(ref,connected,c.matches_confirmed,shape_ok,low,height(P),raw.x,raw.y,raw.xy,corr.x,corr.y,corr.xy, ...
  'VariableNames',{'reference_fov','connected','matches_confirmed','all_edges_shape_consistent','low_confidence','dedup_count','raw_rel_x','raw_rel_y','raw_rel_xy','corrected_rel_x','corrected_rel_y','corrected_rel_xy'});
+if nargin>=3&&~isempty(stage_dir)
+ out=stage_dir; assert(~isfolder(out)&&~isfile(out),'Output already exists');
+ [ok,msg]=mkdir(out); assert(ok,'%s',msg);
+else
 stem=fullfile(root,['BiasCorrection_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1;
 while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out);
+end
 r=struct('output',out,'config',c,'summary',S,'edges',E,'bias',F,'matches',M,'observations',T,'dedup',P,'worst_pairs',W,'relative_raw',raw,'relative_corrected',corr,'edge_covariance',C,'bias_edge_map',H);
 save(fullfile(out,'bias_correction.mat'),'r');
 tables={S,E,F,M,T,P,W}; names={'Summary','Overlap','FOV_Bias','Matches','Observations','Deduplicated','WorstPairs'};

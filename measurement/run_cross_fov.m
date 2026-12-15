@@ -1,4 +1,4 @@
-function r=run_cross_fov(source,c)
+function r=run_cross_fov(source,c,stage_dir)
 % Refit and match saved V0.3 results, no TIFF reads or automatic bias correction.
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(source)
@@ -119,8 +119,13 @@ coverage_connected=all(E.overlap_x_mm>0); match_connected=all(E.valid_pairs>=c.m
 reviewed=c.accept_matches&&match_connected&&~any(T.group_conflict);
 S=table(string(c.method),height(V),height(D),height(M),coverage_connected,match_connected,reviewed,y_absolute,s0.x,s0.y,s0.xy,s1.x,s1.y,s1.xy,'VariableNames',{'method','raw_valid','unique_valid','matched_pairs','x_coverage_connected','match_chain_connected','matches_reviewed','absolute_y','raw_relative_x','raw_relative_y','raw_relative_xy','dedup_relative_x','dedup_relative_y','dedup_relative_xy'});
 if ~isfolder(root), mkdir(root); end
+if nargin>=3&&~isempty(stage_dir)
+ out=stage_dir; assert(~isfolder(out)&&~isfile(out),'Output already exists');
+ [ok,msg]=mkdir(out); assert(ok,'%s',msg);
+else
 stem=fullfile(root,['CrossFOV_' char(c.method) '_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; j=1;
 while isfolder(out), out=sprintf('%s_%02d',stem,j); j=j+1; end; mkdir(out);
+end
 r=struct('output',out,'config',c,'summary',S,'observations',T,'matches',M,'overlap_candidates',L,'edges',E,'coverage',G,'pair_zstats',Q,'raw_valid',V,'dedup',D,'relative_raw',s0,'relative_dedup',s1);
 save(fullfile(out,'cross_fov.mat'),'r');
 writetable(S,fullfile(out,'summary.csv')); writetable(T,fullfile(out,'observations.csv')); writetable(M,fullfile(out,'matches.csv')); writetable(E,fullfile(out,'edges.csv')); writetable(L,fullfile(out,'overlap_candidates.csv')); writetable(D,fullfile(out,'deduplicated.csv')); writetable(G,fullfile(out,'coverage.csv'));

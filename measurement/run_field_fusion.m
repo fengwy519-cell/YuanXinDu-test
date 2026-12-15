@@ -19,7 +19,11 @@ for k={'min_frames','min_z','max_frame_sd_px','max_resid_px','max_residual_U_mra
 end
 a.export_excel=false; a.export_plots=false; a.accept_matches=c.confirmed;
 a.center_pair_displacements=true;
-x=run_cross_fov(q,a); T=x.observations; out=x.output;
+project=measurement_project_root(q.output);
+label='Preview'; if c.confirmed, label='Confirm'; end
+out=measurement_run_dir(project,'03_FieldFusion',label);
+x=run_cross_fov(q,a,fullfile(out,'Matching')); T=x.observations;
+x.output=out;
 % Refitting must not silently change the frozen population or angles.
 [found,ix]=ismember([T.fov T.id],[q.patterns.fov q.patterns.id],'rows');
 assert(all(found)&&height(T)==height(q.patterns),'Pattern IDs changed');
@@ -43,7 +47,7 @@ M.sufficient=M.both_ok&M.n_common_z>=a.min_z&isfinite(M.support_shift_mrad);
 % Keep original single-field angles for subtraction. Shared-Z fits audit sensitivity.
 x.matches=M; x.matches.both_ok=M.sufficient;
 bc=c.bias; bc.matches_confirmed=c.confirmed; bc.export_plots=false; bc.export_excel=false;
-b=run_fov_bias(x,bc); E=b.edges;
+b=run_fov_bias(x,bc,fullfile(out,'Bias')); E=b.edges;
 E.max_support_shift_mrad=nan(height(E),1); E.review_pairs=zeros(height(E),1);
 for j=1:height(E)
  k=M.edge==E.edge(j)&M.sufficient;
@@ -69,10 +73,18 @@ if S.connected&&height(b.dedup)>=2
  r.report=field_report(q,x,b,S,c);
 end
 r.overlap_observations=b.observations;
+r.final_output=''; r.layout_version='0.9.2';
+r.source_dir=q.output; r.matching_output=fullfile(out,'Matching');
+r.acquisition=q.config; r.single_config=q.refine_config;
 save(fullfile(out,'fusion.mat'),'r');
 writetable(S,fullfile(out,'FusionSummary.csv'));
 writetable(E,fullfile(out,'Overlap.csv')); writetable(M,fullfile(out,'PairAudit.csv'));
 if c.plots, plot_field_fusion(x,b,E); plot_overlap_consistency(r); end
+if S.ready
+ r.final_output=publish_field_results(project,r);
+ save(fullfile(out,'fusion.mat'),'r');
+ fprintf('Report: %s\n',r.final_output);
+end
 disp(S); disp(E(:,{'fov_a','fov_b','n_fit','bias_x','bias_y','step_mrad','shape_rel_xy','usable'}));
 fprintf('Fusion output: %s\n',out);
 end

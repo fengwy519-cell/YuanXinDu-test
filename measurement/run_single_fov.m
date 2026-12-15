@@ -18,6 +18,7 @@ else
  assert(isfile(path),'Missing study manifest. Re-run rank_center_quality.');
  b=load(path,'studies'); paths=b.studies;
 end
+paths=resolve_outer_studies(paths,root);
 assert(numel(paths)==numel(cfg.x_mm)&&numel(unique(cfg.x_mm))==numel(paths),'Check FOV count and positions');
 assert(cfg.pixel_um>0&&norm(cfg.R'*cfg.R-eye(2),'fro')<1e-8,'Invalid scale or axes');
 z=cfg.z_mm(:); nz=numel(z); nf=cfg.nframe;
@@ -57,6 +58,6 @@ for f=1:numel(paths)
 end
 q.config=cfg; q.frames=F; q.patterns=T; q.coverage=C; q.detected=D;
 q.output=root; q.study_paths=paths; q.selection_file=file; q.single_fov_version='0.7.3';
-out=tempname(root); [~,tag]=fileparts(out); out=fullfile(root,['SingleFOV_' tag]); mkdir(out);
+out=measurement_run_dir(measurement_project_root(root),'02_SingleFOV','Run');
 results=refine_measurement(q,c,[],out);
 end

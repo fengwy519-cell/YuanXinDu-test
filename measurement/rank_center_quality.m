@@ -8,7 +8,8 @@ end
 if ischar(source)||isstring(source)
  [p,n]=fileparts(char(source));
  if strcmp(n,'study_manifest')
-  m=load(char(source)); source=m.studies; manifest_root=p;
+  m=load(char(source)); if isempty(p), p=pwd; end
+  source=resolve_outer_studies(m.studies,p); manifest_root=p;
   if ~exist('c','var')||isempty(c), c=m.c; end
  end
 end

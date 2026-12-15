@@ -1,6 +1,6 @@
 # 相机法全视场相对远心度测量使用指南
 
-V0.9.1.1 中文图表版 · 计算基线 V0.8.5 · 2026-12-15
+V0.9.2 分阶段归档版 · 计算基线 V0.8.5 · 2026-12-15
 
 目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
 
@@ -13,7 +13,7 @@ V0.9.1.1 中文图表版 · 计算基线 V0.8.5 · 2026-12-15
 |新实验 TIFF|第 2 节|只含本轮扫描的文件夹|
 |完整寻优结果|第 4 节|center_quality.mat，保留 Studies|
 |旧扫描需要按完整圆规则重排|第 7 节|study_manifest.mat|
-|单场解算完成，准备融合或重算不确定度|第 5 节|SingleFOV_*/results.mat|
+|单场解算完成，准备融合或重算不确定度|第 5 节|02_SingleFOV/Run_*/results.mat|
 |只补重合图|第 7 节|fusion.mat|
 
 正式入口依次是 `optimize_threshold_folder → run_single_fov → run_field_fusion`。最后一个入口先预览，确认同名点后再运行一次。旧版 run_measurement、run_raw_measurement、run_cross_fov 和 run_fov_bias 无需手动串联。根目录仿真文档的相机参数不适用于这条实测流程。
@@ -115,7 +115,7 @@ resultFile = fullfile(q.output,'results.mat');
 
 ```matlab
 % 已在第4节得到 resultFile 时跳过以下三行
-[name,root] = uigetfile('results.mat','选择 SingleFOV 目录内的 results.mat');
+[name,root] = uigetfile('results.mat','选择本轮 Run 目录内的 results.mat');
 assert(~isequal(name,0),'已取消');
 resultFile = fullfile(root,name);
 ```
@@ -153,6 +153,7 @@ disp(preview.output)
 fc.confirmed = true;
 r = run_field_fusion(resultFile,fc);
 disp(r.output)
+disp(r.final_output)
 disp(r.summary)
 if isfield(r,'report'), disp(r.report.summary); end
 ```
@@ -191,12 +192,24 @@ if isfield(r,'report'), disp(r.report.summary); end
 |只改单场统计筛选|保留原有寻优输出，按第 4 节重算并重新融合|
 |只改匹配门限、偏置参考场或模拟轮数|从同一 results.mat 进入第 5 节。修改 fc.cross、fc.bias.reference_fov 或 fc.draws|
 |只补一致性图|运行 `pairs=plot_overlap_consistency();`，选择 fusion.mat。V0.8.4 需同目录同批 cross_fov.mat|
-|找不到 outer_study.mat|检查 center_quality.mat 中 a.study_paths 和清单。旧路径可能是绝对路径，优先恢复原目录。已有 results.mat 可直接融合|
+|找不到 outer_study.mat|检查 center_quality.mat 中 a.study_paths 和清单。保留清单同级的 Studies/FOV子目录/outer_study.mat，程序按本地路径重定位。已有 results.mat 可直接融合|
 |跨场角度突变且单场残差小|检查重叠同名点及逐 Z 差值。线性横移可进入斜率而几乎不产生残差，建议反序复测|
 
 ### 实际目录与归档
 
-默认是原图目录下 Results → 时间戳_outer_optimization_范围 → SingleFOV_* → CrossFOV_outer_* → BiasCorrection_*。重排时会另建 ReRank_*。每次确认都要记录当前 r.output，避免误用上轮预览。建议保存原始采集记录、完整本轮结果目录、配置和代码提交号。可选合成回归入口为 `test_single_fov`、`test_field_fusion`，不使用本轮实验图像。
+每次原图寻优在 Results 或 cfg.output_root 下新建一个实验目录。顺序为时间戳_outer_optimization_范围。一次扫描对应一个项目，重排和下游重算在项目内分开保存。
+
+|项目子目录|内容|
+|---|---|
+|01_ImageOptimization|center_quality.mat、study_manifest.mat、Studies、排名表与寻优图，重排另建 ReRank_*|
+|02_SingleFOV/Run_时间戳|results.mat、Summary.csv、Summary.png、Tables，以及可选的各图案拟合图|
+|03_FieldFusion/Preview_时间戳|首次匹配和融合预览，包括 Matching 与 Bias 明细子目录|
+|03_FieldFusion/Confirm_时间戳|请求确认后的计算记录。看 ready 判断是否通过，目录名只表示请求|
+|04_FinalResults/Confirm_同一时间戳|仅 ready 为真时生成的汇报快照。01_测量结果汇总.xlsx 包含测量结果、最大角度差点对、各点倾角、重叠区域一致性和视场偏置。默认另存四张编号中文报告图，fc.plots=false 时只生成工作簿|
+
+r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快照时为空。Matching 下有 cross_fov.mat 和原始空间匹配明细，Bias 下有 bias_correction.mat 和偏置明细。以计算目录顶层的 FusionSummary.csv、Overlap.csv、Measurement.csv 为准。fusion.mat 中保留采集、单场和融合配置，source_dir 记录单场来源。补绘单张图不会刷新汇报快照。
+
+迁移时整体复制实验目录，保留内部相对结构，使用新路径重新选择 MAT 文件。绝对路径字段仅代表生成时的位置。标准 Studies 路径按本地清单目录重建，若本地清单存在但缺少相应文件则停止，防止回读原电脑另一轮数据。已有 results.mat 可以单独迁移，选文件进入融合，避免直接传入仍含旧 output 的结构体。旧版独立输入按所在目录就近建立后续阶段，保留旧数据。测试入口为 test_measurement_layout、test_single_fov、test_field_fusion。
 
 ## 8　中文图表和字体
 

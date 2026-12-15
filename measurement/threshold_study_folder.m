@@ -5,7 +5,8 @@ if nargin<1||isempty(folder), folder=uigetdir; if isequal(folder,0), studies={};
 if nargin<3||isempty(offsets), offsets=-2000:500:2000; end
 c=strip_retired_circle_options(c); d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
 c.method='outer'; [paths,x,c]=threshold_folder_files(folder,c);
-name=c; name.method='outer_optimization'; name.run_label=''; out=create_measurement_output(folder,name);
+name=c; name.method='outer_optimization'; name.run_label=''; project=create_measurement_output(folder,name);
+out=fullfile(project,'01_ImageOptimization'); mkdir(out);
 studyroot=fullfile(out,'Studies'); mkdir(studyroot); studies=cell(size(paths));
 for i=1:numel(paths)
  a=c; a.x_mm=x(i); fd=fullfile(studyroot,measurement_fov_name(i,x(i)));
