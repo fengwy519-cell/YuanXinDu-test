@@ -57,6 +57,7 @@ plot(S.fov,S.rel_xy_mrad,'ko','MarkerFaceColor','k');
 ok=isfinite(S.U_pair_residual_k2_mrad);
 if any(ok), errorbar(S.fov(ok),S.rel_xy_mrad(ok),S.U_pair_residual_k2_mrad(ok),'k.'); end
 xticks(S.fov); xlabel('视场编号'); ylabel('二维相对远心度 (mrad)');
-title('各视场内的二维相对远心度与固定点对残差分量 (k=2)');
+title('各视场相对远心度及其测量不确定度');
+if any(ok), legend('相对远心度','最大角度差点对的残差型扩展不确定度 (k=2)','Location','best'); end
 export_measurement_png(fig,fullfile(q.output,'Summary.png'));
 end

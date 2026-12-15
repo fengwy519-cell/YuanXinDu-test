@@ -69,6 +69,7 @@ for j=1:ne
  end
 end
 R=S(:,{'status','ready','dedup_count','raw_rel_xy','corrected_rel_x','corrected_rel_y','corrected_rel_xy','relative_xy_mrad'});
+R.excluded_pairs=S.excluded_pairs; R.excluded_points=S.excluded_points;
 R.x_min_mm=min(P.x); R.x_max_mm=max(P.x); R.y_min_mm=min(P.y); R.y_max_mm=max(P.y);
 R.mean_x_mrad=mean(P.tx); R.mean_y_mrad=mean(P.ty);
 R.fov_a=P.fov(pair(1)); R.id_a=P.id(pair(1)); R.fov_b=P.fov(pair(2)); R.id_b=P.id(pair(2));
@@ -100,3 +101,4 @@ else
 end
 export_measurement_png(f,fullfile(out,'FieldResult.png'));
 end
+

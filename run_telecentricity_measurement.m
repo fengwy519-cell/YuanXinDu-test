@@ -1,12 +1,12 @@
 function session=run_telecentricity_measurement()
-% V0.9.3 Desktop entry. Existing numerical functions remain independently usable.
+% V0.9.3.1 Desktop entry. Existing numerical functions remain independently usable.
 addpath(fullfile(fileparts(mfilename('fullpath')),'measurement'));
 session=struct('quality_file','','results_file','','preview_dir','','fusion_dir','','final_dir','');
 items={'1  新实验：从原始 TIFF 到全视场结果','2  仅运行图像参数寻优', ...
  '3  从 center_quality.mat 开始单视场解算','4  从 results.mat 开始跨视场融合', ...
  '5  从 study_manifest.mat 重新排名','6  从 fusion.mat 补绘重合图案一致性图', ...
  '7  查看本次测量配置与结果'};
-[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.3','PromptString','选择起点', ...
+[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.3.1','PromptString','选择起点', ...
  'ListString',items,'SelectionMode','single','ListSize',[465 195],'OKString','开始','CancelString','取消');
 if ~ok, return; end
 if mode==7
@@ -62,9 +62,21 @@ else
  q=data.results; q.output=fileparts(session.results_file);
  if numel(q.config.x_mm)<2, warndlg('融合至少需要两个视场。'); return; end
 end
-fc=setup_fusion(q); if isempty(fc), return; end
+fc=cfg_field_fusion();
+assert(numel(unique(q.coverage.width_px))==1,'各场图像宽度须一致。');
+fc.cross.sensor_size_px(1)=q.coverage.width_px(1);
+if ~isfield(q.config,'crop_y_start_px')||isempty(q.config.crop_y_start_px)
+ fc.cross.sensor_size_px(2)=max(q.coverage.height_px);
+end
 preview=run_field_fusion(q,fc);
 session.preview_dir=preview.output; show_dir(preview.output);
+if ~fusion_review_allowed(preview)
+ session.initial_preview_dir=preview.output;
+ fc=review_failed_pair(preview,fc);
+ if isempty(fc), return; end
+ preview=run_field_fusion(q,fc);
+ session.preview_dir=preview.output; show_dir(preview.output);
+end
 if ~fusion_review_allowed(preview)
  warndlg('本轮未满足融合条件。请检查 Overlap.csv、Match_Map.png 和有效观测数量。','跨视场复核'); return
 end
@@ -72,6 +84,10 @@ msg=sprintf(['请先查看 Match_Map.png 和 Overlap_Consistency.png。\n' ...
  '%d 个视场，%d 对图案参与偏置估计，去重后 %d 点。\n' ...
  '请确认所有配对对应同一物理图案。未确认时仅保留预览。'], ...
  numel(q.config.x_mm),sum(preview.edges.n_fit),height(preview.candidate));
+if any(preview.pairs.excluded)
+ msg=[msg sprintf('\n已排除配对 %d 的偏置贡献，另排除物理点 %d 个。', ...
+  preview.pairs.match_id(preview.pairs.excluded),preview.summary.excluded_points)];
+end
 if ~proceed(msg,'确认配对并生成汇报包'), return; end
 fc.confirmed=true;
 r=run_field_fusion(q,fc);
@@ -130,29 +146,32 @@ while true
 end
 end
 
-function fc=setup_fusion(q)
-fc=[]; base=cfg_field_fusion();
-values={num2str(base.cross.sensor_size_px),'',num2str(base.draws)};
-if isfield(q.config,'crop_y_start_px'), values{2}=num2str(q.config.crop_y_start_px(:)'); end
-while true
- values=inputdlg({'原传感器宽、高 (px)，以空格分隔', ...
-  'Y 裁切首行（从 1 计，留空表示各场同裁切、以裁切中心为原点）', ...
-  '不确定度模拟次数（至少 100）'},'跨视场参数',[1 70],values);
- if isempty(values), return; end
- wh=str2double(regexp(strtrim(values{1}),'\s+','split'));
- rows=[]; if ~isempty(strtrim(values{2})), rows=str2double(regexp(strtrim(values{2}),'\s+','split')); end
- draws=str2double(values{3}); v=[wh rows draws];
- good=isreal(v)&&all(isfinite(v))&&all(v>0&v==fix(v))&&numel(wh)==2&&draws>=100;
- good=good&&all(q.coverage.width_px==wh(1))&&all(q.coverage.height_px<=wh(2));
- if isempty(rows)
-  good=good&&numel(unique(q.coverage.height_px))==1;
- else
-  good=good&&(isscalar(rows)||numel(rows)==height(q.coverage))&&all(rows(:)+q.coverage.height_px-1<=wh(2));
- end
- if good, break; end
- uiwait(errordlg('请核对尺寸、裁切范围和模拟次数。各场首行可按 X 降序逐一填写。','参数无效','modal'));
+function fc=review_failed_pair(r,fc)
+M=r.pairs;
+ix=find(M.original_support & ismember(M.edge,r.edges.edge(~r.edges.usable)) & ...
+ M.omit_n>=max(fc.bias.min_pairs_per_edge,fc.cross.min_matches_per_edge));
+if isempty(ix)||~r.summary.connected||any(r.overlap_observations.group_conflict)
+ warndlg('无法通过排除单对恢复有效连接，请检查空间配对、采集覆盖与有效 Z。'); fc=[]; return
 end
-fc=base; fc.cross.sensor_size_px=wh; fc.cross.crop_y_start_px=rows; fc.draws=draws;
+labels=cell(numel(ix),1);
+for j=1:numel(ix)
+ i=ix(j);
+ labels{j}=sprintf('配对 %d    F%d-P%d / F%d-P%d    排除后剩 %d 对    半极差 %.3f mrad', ...
+  M.match_id(i),M.fov_a(i),M.id_a(i),M.fov_b(i),M.id_b(i),M.omit_n(i),M.omit_shape_mrad(i));
+end
+[p,ok]=listdlg('Name','重叠区域异常复核','PromptString', ...
+ {'请核对 PairAudit.csv、Overlap_Z.png 和单场拟合。','下列为试算，不能仅因排除后通过而删点。取消可保留原预览退出。'}, ...
+ 'ListString',labels,'SelectionMode','single','ListSize',[600 180],'OKString','选择复核对象','CancelString','保留原结果');
+if ~ok, fc=[]; return; end
+i=ix(p);
+a='仅排除偏置估计'; b='同时排除物理测量点';
+choice=questdlg(sprintf('配对 %d：仅排除偏置估计仍保留去重代表点。两侧测量均不可信时才排除整个物理点。',M.match_id(i)), ...
+ '排除范围',a,b,'取消','取消');
+if ~strcmp(choice,a)&&~strcmp(choice,b), fc=[]; return; end
+why=inputdlg('记录独立复核依据（如定位失败、轮廓缺损或轨迹异常）','配对排除记录',[1 65]);
+if isempty(why)||isempty(strtrim(why{1})), fc=[]; return; end
+fc.exclude_key=[M.fov_a(i) M.id_a(i) M.fov_b(i) M.id_b(i)];
+fc.exclude_reason=strtrim(why{1}); fc.exclude_point=strcmp(choice,b);
 end
 
 function inspect_run(file)

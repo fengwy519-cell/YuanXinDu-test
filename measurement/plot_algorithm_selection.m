@@ -14,10 +14,10 @@ for panel=1:2
  grid on; xlabel('阈值偏置 / 固定阈值 (DN)'); if panel==1, ylabel('SD90 (px)'); else, ylabel('RMS90 (px)'); end; title(ttl); legend('Location','best');
 end
 subplot(2,2,3); hold on; g=C.eligible; f=C.pareto;
-scatter(C.worst_FOV_SD90_px(~g),C.worst_FOV_RMS90_px(~g),24,[.6 .6 .6],'x','DisplayName','不满足筛选条件');
-scatter(C.worst_FOV_SD90_px(g),C.worst_FOV_RMS90_px(g),32,[.2 .45 .75],'filled','DisplayName','满足筛选条件');
-scatter(C.worst_FOV_SD90_px(f),C.worst_FOV_RMS90_px(f),55,[.2 .65 .4],'o','LineWidth',1.5,'DisplayName','双指标非支配方案');
-if best.eligible, plot(best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px,'kp','MarkerSize',13,'DisplayName','推荐方案'); end
+scatter(C.worst_FOV_SD90_px(~g),C.worst_FOV_RMS90_px(~g),24,[.6 .6 .6],'x','DisplayName','未通过质量筛选');
+scatter(C.worst_FOV_SD90_px(g),C.worst_FOV_RMS90_px(g),32,[.2 .45 .75],'filled','DisplayName','有效候选方案');
+scatter(C.worst_FOV_SD90_px(f),C.worst_FOV_RMS90_px(f),55,[.2 .65 .4],'o','LineWidth',1.5,'DisplayName','双指标优选方案（Pareto 前沿）');
+if best.eligible, plot(best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px,'kp','MarkerSize',13,'DisplayName','最终推荐方案'); end
 xlabel('最差视场 SD90 (px)'); ylabel('最差视场 RMS90 (px)'); grid on; title('定位重复性与外圆拟合质量'); legend('Location','best');
 subplot(2,2,4); axis off; status='首位候选方案（未满足筛选条件）';
 if ~isempty(a.recommended_cfg), status='推荐方案（优先最小化定位SD）'; end
@@ -58,4 +58,5 @@ sgtitle(sprintf('标定图案定位质量（%s，%s %.0f DN，有效图案 %d/%d
 
 export_measurement_png(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
 end
+
 

@@ -1,6 +1,6 @@
 # 相机法全视场相对远心度测量使用指南
 
-V0.9.3 统一入口版 · 计算基线 V0.8.5 · 2026-12-15
+V0.9.3.1 统一入口版 · 计算基线 V0.8.5 · 2026-12-15
 
 目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
 
@@ -30,7 +30,7 @@ session = run_telecentricity_measurement();
 |---|---|
 |01|核对 FOV_Manifest.csv、02_Field_Quality.png 与推荐方案，无推荐时检查排除原因|
 |02|核对 Summary.csv 和 Summary.png。基准为 80 次有效观测，含重叠点。检查 Tables 中异常记录|
-|03 预览|原传感器 2048 2048，复现此前相对 Y 原点时裁切首行留空，模拟 5000 次。核对 Match_Map.png 与 Overlap_Consistency.png。基准配对数依次为 2、4、4、2、4|
+|03 预览|桌面入口读取图像宽高，默认同一裁切、相对 Y 原点，模拟 5000 次。核对 Match_Map.png 与 Overlap_Consistency.png。基准配对数依次为 2、4、4、2、4|
 |03 确认|仅在确认同名图案后继续。程序沿用已载入数据和参数，另建 Confirm 目录。断链或弱接缝不能通过此入口强制放行|
 |04|核对 5 个工作表、4 张中文 PNG、64 个独立点、控制点 F2-P1 与 F6-P5。相同输入和设置下参考值为 1.1463 mrad，条件 U(k=2) 为 0.5951 mrad。数值变化时先查推荐参数、有效 Z、配对及种子|
 
@@ -195,6 +195,14 @@ if isfield(r,'report'), disp(r.report.summary); end
 |review|预览时正常。已确认仍未就绪时核对匹配链、覆盖和代表点数|
 |confirmed_candidate|ready 为真，可读取融合结果。另核对覆盖及测量不确定度预算|
 
+### 5.3 异常配对复核
+
+桌面入口不再询问原传感器尺寸、Y 起点及模拟次数。默认各场等高且相同裁切，已有首行元数据仍沿用。特殊裁切使用第 5 节分步接口。5000 次为 cfg_field_fusion 默认值。
+
+若融合未通过，菜单 4 选择本轮 results.mat 即可重试。原 Preview 目录下 PairAudit.csv 给出每一对单独退出偏置估计后的剩余数量 omit_n、半极差 omit_shape_mrad 及该局部检查结果 omit_gate_ok。试算不能证明某个点有错。用 fov_a、id_a、fov_b、id_b 对照空间匹配图、逐 Z 曲线和单场 Tables。编号随数据变化，禁止跨轮照搬。若为空间错配，应纠正配对后再处理。
+
+每轮最多人工排除一对，默认取消。仅排除偏置贡献时仍保留原去重代表点，须复核该代表点可靠。两侧均有独立异常证据时才同时排除物理点，复核覆盖范围。填入依据后重新生成预览，原门限不变。若仍失败，停止并复核或复测。新预览顶层 PairAudit.csv 的 original_support、excluded、exclude_point、reason 记录决策，sufficient 表示最终参与偏置估计。Matching 保留原始配对。通过后工作簿增加配对排除记录页，条件不确定度以本轮筛选结果固定为前提。
+
 ## 6　取结果与汇报
 
 先查 FusionSummary.csv。连通且去重后至少两点才生成报告。仅在 ready 为真时使用 relative_xy_mrad。未确认时 corrected_rel_xy 只供预览。可用同次输出的下列文件汇报和追溯。
@@ -248,3 +256,4 @@ r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快�
 - 汇报优先选 FieldResult.png、Overlap_Consistency.png、Match_Map.png。红框对应二维最大差点对，误差棒是各点的分量，标题中 U 才是全场条件扩展分量。
 - 排查时用 Summary.png 分开查看未补偿 X、Y 和各场半差，再用 Overlap_Z.png 查看各图案运动轨迹。可选逐图案拟合图仅在 sc.export_plots=true 时生成。
 - 旧图不会自动刷新。重新运行相应阶段生成中文图；单独补一致性图会更新原目录的同名 PNG 和 CSV。
+

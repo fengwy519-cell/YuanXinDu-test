@@ -14,6 +14,9 @@ try
  writetable(r.report.points,book,'Sheet','各点倾角');
  writetable(r.edges,book,'Sheet','重叠区域一致性');
  writetable(r.bias,book,'Sheet','视场偏置');
+ if any(r.pairs.excluded)
+  writetable(r.pairs(r.pairs.excluded,:),book,'Sheet','配对排除记录');
+ end
  if r.config.plots
   files={'FieldResult.png','Match_Map.png','Overlap_Consistency.png','Angle_Comparison.png'};
   labels={'02_全视场相对远心度.png','03_重合图案空间分布.png','04_重合区域倾角一致性.png','05_场间偏置补偿对比.png'};

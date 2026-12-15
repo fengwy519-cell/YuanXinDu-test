@@ -45,18 +45,22 @@ end
 M.support_shift_mrad=hypot(M.shared_tx-M.dtx,M.shared_ty-M.dty);
 M.sufficient=M.both_ok&M.n_common_z>=a.min_z&isfinite(M.support_shift_mrad);
 % Keep original single-field angles for subtraction. Shared-Z fits audit sensitivity.
+[M,x.dedup]=review_overlap_pairs(M,x.dedup,T,c);
 x.matches=M; x.matches.both_ok=M.sufficient;
 bc=c.bias; bc.matches_confirmed=c.confirmed; bc.export_plots=false; bc.export_excel=false;
 b=run_fov_bias(x,bc,fullfile(out,'Bias')); E=b.edges;
-E.max_support_shift_mrad=nan(height(E),1); E.review_pairs=zeros(height(E),1);
+E.max_support_shift_mrad=nan(height(E),1); E.review_pairs=zeros(height(E),1); E.excluded_pairs=zeros(height(E),1);
 for j=1:height(E)
  k=M.edge==E.edge(j)&M.sufficient;
  if any(k), E.max_support_shift_mrad(j)=max(M.support_shift_mrad(k)); end
+ E.excluded_pairs(j)=nnz(M.edge==E.edge(j)&M.excluded);
+ E.valid_pairs(j)=nnz(k);
  E.review_pairs(j)=nnz(k&M.review_z);
 end
 E.step_mrad=hypot(E.bias_x,E.bias_y);
-E.usable=E.status=="shape_consistent_candidate"&E.max_support_shift_mrad<=c.max_support_shift_mrad;
+E.usable=E.status=="shape_consistent_candidate"&E.max_support_shift_mrad<=c.max_support_shift_mrad&E.n_fit>=a.min_matches_per_edge;
 S=b.summary; S.ready=~S.low_confidence&&all(E.usable)&&x.summary.matches_reviewed&&x.summary.x_coverage_connected&&height(b.dedup)>=2;
+S.excluded_pairs=nnz(M.excluded); S.excluded_points=nnz(M.exclude_point);
 S.low_confidence=~S.ready; S.status="review";
 if ~S.connected, S.status="disconnected";
 elseif ~all(E.usable)||any(T.group_conflict), S.status="check_edges";
@@ -88,3 +92,4 @@ end
 disp(S); disp(E(:,{'fov_a','fov_b','n_fit','bias_x','bias_y','step_mrad','shape_rel_xy','usable'}));
 fprintf('Fusion output: %s\n',out);
 end
+
