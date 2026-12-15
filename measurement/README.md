@@ -149,3 +149,6 @@ winopen(opt.output);
 
 ## V0.6.9.1 推荐参数独立全视场质量评价
 排名及图1不变，仍使用全部合格候选的共同有效完整圆数据。图2 Field_Quality 改为选中参数自身有效帧重新统计SD及Circle RMS，完全不依赖其他阈值。仅纳入部分圆验证通过且弧覆盖严格大于240°的部分圆；保持每Z 80%帧、至少7Z、总体75%帧、运动补偿QC。图2黑色x表示当前参数自身有效数据不足或指标计算无效，而非共同数据集不足。无正式推荐时明确标记EXPLORATORY，并禁用部分圆。MAT新增selected_patterns/selected_fovs/selected_summary/selected_exclusions/selected_status；Excel新增SelectedPatterns、SelectedFOVs、SelectedSummary、SelectedExclusions，旧BestPatterns/BestFOVs及ComparisonExclusions仍为排名统计口径。旧manifest可直接重新排名，不重扫原图（部分圆验证仍可能读取少量原图）；新增test_selected_field_quality，尚未在MATLAB执行。
+
+## V0.6.9.2 中文结果图
+两张优化结果图标题、坐标轴、图例、推荐参数、覆盖率及部分圆状态改用中文，优先使用系统已安装的中文字体。图1明确为共同完整圆数据排名统计，显示初筛有效Pattern数、共同可比较Pattern数、单视场最低可比较率、补偿前SD90及部分圆偏差P90门限；图2为选定参数自身有效数据。保留原MAT/CSV/Excel字段名以兼容脚本，Guide_CN补充释义。算法、排序和默认门限不变。旧结果可直接用 rank_center_quality([]) 重排；如需试用0.10 px门限，载入manifest后显式设置 m.c.center_quality.partial_validation_limit_px=.10，再调用 rank_center_quality(m.studies,m.c)。仍需原图执行部分圆验证。未在MATLAB实际验证字体渲染。
