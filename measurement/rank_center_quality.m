@@ -142,6 +142,7 @@ sx=sp(~sp.valid,:);
 overview=C(:,{'rank','threshold_method','configured_DN','available_fraction','compared_fraction','min_FOV_compared_fraction','worst_FOV_SD90_px','repeat_SD90_px','worst_FOV_RMS90_px','circle_RMS90_px','pareto','eligible','candidate'});
 bp=D(D.candidate==best.candidate,:); bf=F(F.candidate==best.candidate,:); exclusions=bp(~bp.compared,:);
 a=struct('output',out,'options',o,'overview',overview,'ranking',C,'pattern_details',D,'fov_details',F,'best_candidate',best,'recommended_cfg',recommended,'comparison_exclusions',exclusions,'motion_quality',M,'selected_patterns',sp,'selected_fovs',sf,'selected_summary',ss,'selected_exclusions',sx,'selected_status',selectedStatus);
+if ~any(cellfun(@isstruct,source)), a.study_paths=source; end
 save(fullfile(out,'center_quality.mat'),'a','-v7.3');
 writetable(overview,fullfile(out,'recommendation.csv')); writetable(bp,fullfile(out,'best_patterns.csv')); writetable(M,fullfile(out,'motion_quality.csv')); writetable(exclusions,fullfile(out,'comparison_exclusions.csv'));
 writetable(sp,fullfile(out,'selected_patterns.csv')); writetable(sf,fullfile(out,'selected_fovs.csv')); writetable(ss,fullfile(out,'selected_summary.csv')); writetable(sx,fullfile(out,'selected_exclusions.csv'));

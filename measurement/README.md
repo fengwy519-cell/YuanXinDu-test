@@ -132,3 +132,25 @@ winopen(opt.output);
 ```
 新扫描入口optimize_threshold_folder([],cfg)。固定每FOV的Z=0投票参考ID；逐帧整图IsoData/Otsu+DN偏置（fixed单独扫描）；默认无去噪，IsoData默认256级。完整圆填孔、连通域几何筛选、0.5等值线、自由圆心/半径鲁棒拟合，72角度区间均权，MAD尺度Huber型权重；RMS为最终未加权径向残差。每帧QC：参考半径比0.55–1.45、中心偏移<=8px、圆形度>=0.75、RMS<=1px；参考识别另有半径20%及圆形度0.85门限。
 同Z灰度配准独立估计整体平移，不改原图。各Pattern对每个有效Z计算二维样本SD，再跨有效Z均方根；Raw SD在相同帧集合不扣整体位移。Circle RMS90为同一有效Z组和帧的径向RMS P90；跨Pattern再取P90（nearest rank ceil(0.9N)）。初筛每Z有效帧>=80%、有效Z>=7、总体有效帧>=75%，全部参考Pattern通过。共同完整圆且运动有效帧用于初筛合格候选公平比较，全局可比较率>=95%、单FOV>=90%。依次按最差FOV SD90、最差FOV RMS90、全局SD90、全局RMS90排序，覆盖率末级排序。Pareto为独立两指标，无CQI、阈值扰动及跨Z拟合。图1为公共数据排名；图2为选中参数自身有效帧统计，x表示数据不足。BestPatterns/BestFOVs为公共排名，SelectedPatterns/SelectedFOVs/SelectedSummary/SelectedExclusions为选中参数独立统计。Guide_CN包含字段释义。未在MATLAB执行验证。
+
+## V0.7.0–V0.7.3 单视场远心度解算
+
+在仓库根目录运行，选择 V0.6.10 完整圆重排或新扫描生成的 center_quality.mat。旧版部分圆排名请先运行 rank_center_quality() 选择 study_manifest.mat。保留各 FOV 的 outer_study.mat 原路径。
+
+```matlab
+addpath('measurement')
+c = cfg_single_fov();
+q = run_single_fov([],c);
+disp(q.single_fov)
+% 多 FOV 时，后续独立检查匹配
+% cross = run_cross_fov(q,cfg_cross_fov());
+```
+
+- V0.7.0 根据推荐方法和实际 DN 提取自身有效帧，保留完整圆约束。无推荐方案则停止。无清晰度曲线时使用全部有效 Z，不重新读取 TIFF。
+- V0.7.1 同一 FOV、同一 Z 内，先减各图案自身时间中位数，再对可用图案取逐帧位移中位数。至少3个图案参与，整帧异常还需60%同向支持。局部 MAD 在扣除公共位移后判断，支持不足的帧使用原始坐标。共同运动只标记，拟合一直使用原始坐标。默认有效帧至少80%，局部异常超过20%则该组无效。
+- V0.7.2 留一预测只允许自动排除单个突出内点，端点、多候选、达到共同判据的 Z 保留复核。共同 Z 判据为至少3个有效图案且至少60%在同一 Z 标记突出异常。逐 Z 均值等权 OLS，默认至少7个有效 Z。
+- V0.7.3 默认门限为单轴帧 SD 0.10 px、拟合 RMS 0.25 px、残差型 U 1 mrad。汇报使用 Summary.csv 和 Summary.png，逐帧掩码、残差、坐标与配置见 Tables 和 results.mat。调整参数请从 center_quality.mat 重算。
+
+rel_xy_mrad 为单 FOV 合格点的二维最大矢量差的一半，id_a、id_b 为对应点对。两点使用相同 Z 时，将成对残差差值投影到角度差方向，以实际 Z 离差平方和计算斜率标准误，乘像元尺寸、半差系数 1/2 和覆盖因子 2。采用小角度近似。Z 集不同、方向未定义或点数不足时 U_pair_residual_k2_mrad 留为 NaN。单点帧重复性标准不确定度与残差分量分列，不相加。共同 Z、保留异常点以及覆盖不足需复核。
+
+多 FOV 的 q.relative 留空值，q.relative_unmerged 仅供诊断。固定点对残差分量未覆盖极值选择、跨场偏置和标定误差，不用于全视场验收。测试入口 test_single_fov。

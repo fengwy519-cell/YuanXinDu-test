@@ -6,6 +6,9 @@ if nargin<2, c=cfg_refine_measurement(); end
 d=cfg_refine_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
 if isstruct(source), q=source; root=q.output; else, a=load(source,'results'); q=a.results; root=fileparts(char(source)); end
 if isfield(q,'runs'), ix=find(q.summary.method==string(c.method)); assert(numel(ix)==1,'Select one method'); q=q.runs{ix}; end
+if isfield(q,'single_fov_version')&&isfield(q,'single_fov')
+ error('Re-run run_single_fov on center_quality.mat to recompute joint flags.');
+end
 if nargin<3||isempty(focus), if isfield(q,'focus'), focus=q.focus; else, focus=table(); end; end
 if isempty(c.min_frames), c.min_frames=ceil(.8*q.config.nframe); end
 assert(c.min_z>=3 && c.min_frames>=2 && c.focus_window_n>=c.min_z,'Invalid QC settings');
@@ -21,7 +24,13 @@ for i=1:height(T)
   ix=find(F.fov==fi&F.id==id&F.z==z(j)); uv=[F.u(ix),F.v(ix)];
   geom=F.ok(ix)&all(isfinite(uv),2); nraw(j)=nnz(geom);
   if any(geom), mr(j,:)=mean(uv(geom,:),1); sr(j,:)=std(uv(geom,:),0,1); end
-  [keep,flag,usable]=refine_frame_group(uv,geom,c);
+  if isfield(q,'single_fov_version')
+   flag=F.local_flag(ix); keep=geom&~flag;
+   if nnz(flag)>floor(c.max_frame_reject_fraction*numel(ix)), keep(:)=false; end
+   usable=nnz(keep)>=c.min_frames;
+  else
+   [keep,flag,usable]=refine_frame_group(uv,geom,c);
+  end
   F.stat_keep(ix)=keep; F.stat_flag(ix)=flag; n(j)=nnz(keep); nreject(j)=nnz(flag);
   if usable, m(j,:)=mean(uv(keep,:),1); sd(j,:)=std(uv(keep,:),0,1); status(j)="ok";
   elseif nnz(flag)>floor(c.max_frame_reject_fraction*numel(ix)), status(j)="excess_frame_outliers";
@@ -38,7 +47,14 @@ for i=1:height(T)
   end
  end
  eligible=eligible&window;
- r=refine_z_fit(z,m,eligible,c,q.config.pixel_um,q.config.R); use=r.used; nfit=nnz(use);
+ r=refine_z_fit(z,m,eligible,c,q.config.pixel_um,q.config.R);
+ if isfield(q,'single_fov_version')&&any(r.flag)
+  protected=unique(F.z(F.fov==fi&F.common_z));
+  if any(ismember(z(r.flag),protected))||nnz(r.score>1)>1
+   r.used=eligible; r.after=r.before;
+  end
+ end
+ use=r.used; nfit=nnz(use);
  T.tx_before_z(i)=r.before.theta(1); T.ty_before_z(i)=r.before.theta(2);
  T.rms_u_before_z(i)=r.before.rms(1); T.rms_v_before_z(i)=r.before.rms(2);
  T.tx(i)=r.after.theta(1); T.ty(i)=r.after.theta(2); T.rms_u(i)=r.after.rms(1); T.rms_v(i)=r.after.rms(2);
@@ -68,6 +84,9 @@ else
  stem=fullfile(root,['Refined_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1; while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out); csvdir=out;
 end
 q.output=out;
+if isfield(q,'single_fov_version')
+ q=single_fov_summary(q,c); T=q.patterns;
+end
 results=q; save(fullfile(out,'results.mat'),'results','-v7.3');
 writetable(T,fullfile(csvdir,'patterns.csv')); writetable(Z,fullfile(csvdir,'zstats.csv')); writetable(F,fullfile(csvdir,'frames.csv'));
 if ~isempty(focus), writetable(focus,fullfile(csvdir,'focus.csv')); end
