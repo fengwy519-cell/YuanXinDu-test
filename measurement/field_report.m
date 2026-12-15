@@ -87,10 +87,16 @@ for j=1:2
  if j==1, v=P.rel_tx; err=P.u_rel_x_mrad; label='X'; else, v=P.rel_ty; err=P.u_rel_y_mrad; label='Y'; end
  errorbar(P.x,v,2*err,'o','LineStyle','none'); plot(P.x(pair),v(pair),'rs','MarkerSize',10);
  ylabel([label ' 方向相对倾角 (mrad)']); xlabel('视场位置 X (mm)');
- if j==1, title(sprintf('%s | 二维相对远心度 %.4f mrad | 条件 U(k=2) %.4f mrad',measurement_status_cn(R.status),s.xy,R.U_cond_k2_mrad),'Interpreter','none'); else, title('误差棒表示去均值后各点的条件扩展不确定度 (k=2)'); end
+ title([label ' 方向主光线倾角相对全场均值的偏差']);
+ if j==1, legend('单点条件扩展不确定度 (k=2)','最大角度差点对','Location','best'); end
 end
 subplot(3,1,3); hold on; grid on;
 quiver(P.x,P.y,P.rel_tx,P.rel_ty,0.6); plot(P.x(pair),P.y(pair),'rs','MarkerSize',10);
-xlabel('视场位置 X (mm)'); ylabel('视场位置 Y (mm)'); title('去均值倾角矢量（自动缩放） | 红框标示最大角度差点对');
+xlabel('视场位置 X (mm)'); ylabel('视场位置 Y (mm)'); title('全视场主光线倾角矢量分布（去均值，箭长按比例缩放）');
+if R.ready
+ sgtitle(sprintf('全视场相对远心度 %.4f mrad    条件扩展不确定度 %.4f mrad (k=2)',s.xy,R.U_cond_k2_mrad));
+else
+ sgtitle('场间偏置模型下的倾角分布估计');
+end
 export_measurement_png(f,fullfile(out,'FieldResult.png'));
 end

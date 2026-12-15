@@ -103,8 +103,9 @@ if c.export_plots
    if k==1, v=a.u; raw=a.u_raw; lab='U'; else, v=a.v; raw=a.v_raw; lab='V'; end
    origin=median(v,'omitnan'); if ~isfinite(origin), origin=0; end
    plot(a.z,raw-origin,'x','DisplayName','原始均值'); plot(a.z,v-origin,'o','DisplayName','筛选后均值');
-   plot(a.z(a.z_flag),v(a.z_flag)-origin,'rs','DisplayName','标记的 Z 位置');
-   use=a.fit_used; if nnz(use)>=3, b=polyfit(a.z(use),v(use)-origin,1); plot(a.z(use),polyval(b,a.z(use)),'-','DisplayName','最终拟合'); end
+   plot(a.z(a.z_flag),v(a.z_flag)-origin,'rs','DisplayName','异常候选点');
+   use=a.fit_used; if nnz(use)>=3, b=polyfit(a.z(use),v(use)-origin,1); plot(a.z(use),polyval(b,a.z(use)),'-','DisplayName','线性拟合'); end
+   title(sprintf('视场 %d 图案 %d 的 %s 方向圆心位移与线性拟合',T.fov(i),T.id(i),lab));
    ylabel([lab ' 方向相对位移 (px)']); xlabel('平台位置 Z (mm)'); legend('Location','best');
   end
   if flat

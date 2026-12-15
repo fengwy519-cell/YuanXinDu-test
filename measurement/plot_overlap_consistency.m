@@ -39,15 +39,15 @@ end
 writetable(P,fullfile(out,'Overlap_Consistency.csv'));
 f=figure('Visible','off','Color','w','Position',[40 40 1350 950]); measurement_plot_style(f);
 guard=onCleanup(@()close(f));
-titles={'A   补偿后 X 方向倾角','B   补偿后 Y 方向倾角','C   二维角度差与留一预测误差'};
+titles={'A   同名图案的 X 方向倾角（补偿后）','B   同名图案的 Y 方向倾角（补偿后）','C   同名图案参与和不参与偏置估计时的二维角度差'};
 colors=[.86 .93 1;1 .93 .82]; ids=P.match_id; used=P.sufficient;
 for j=1:3
  subplot(4,1,j); hold on; grid on;
  if j<3
   if j==1, u=P.ax_mrad; v=P.bx_mrad; else, u=P.ay_mrad; v=P.by_mrad; end
-  names={'前一视场','后一视场'};
+  names={'视场 A','视场 B'};
  else
-  u=P.post_xy_mrad; v=P.loo_xy_mrad; names={'补偿后残差','留一预测误差'};
+  u=P.post_xy_mrad; v=P.loo_xy_mrad; names={'全部配对估计偏置','排除本对估计偏置'};
  end
  plot(ids(used),u(used),'o','Color',[0 .32 .68],'LineWidth',1.6,'DisplayName',names{1});
  plot(ids(used),v(used),'+','Color',[.85 .28 .03],'LineWidth',1.8,'MarkerSize',9,'DisplayName',names{2});
@@ -58,19 +58,19 @@ for j=1:3
   l=min(z)-.5; h=max(z)+.5;
   p=patch([l h h l],yl([1 1 2 2]),colors(1+mod(i,2),:),'EdgeColor','none','FaceAlpha',.4,'HandleVisibility','off');
   uistack(p,'bottom');
-  if j==1, text(mean(z),yl(2),sprintf('F%d/F%d',E.fov_a(i),E.fov_b(i)),'HorizontalAlignment','center','VerticalAlignment','top'); end
+  if j==1, text(mean(z),yl(2),sprintf('F%d / F%d',E.fov_a(i),E.fov_b(i)),'HorizontalAlignment','center','VerticalAlignment','top'); end
  end
  if j==1, ylim([yl(1) yl(2)+.18*diff(yl)]); end
- if any(~used), plot(ids(~used),repmat(mean(yl),nnz(~used),1),'kx','DisplayName','未参与估计（仅标编号）'); end
- ylabel('mrad'); title(titles{j}); legend('Location','eastoutside');
+ if any(~used), text(ids(~used),repmat(mean(yl),nnz(~used),1),'—','HorizontalAlignment','center'); end
+ if j<3, ylabel('倾角 (mrad)'); else, ylabel('角度差 (mrad)'); end; title(titles{j}); legend('Location','eastoutside');
  if j==3, xlabel('配对编号'); end
 end
 subplot(4,1,4); hold on; grid on;
 bar(1:height(E),[E.shape_rel_xy E.max_loo_xy],'grouped');
 yline(r.config.bias.max_shape_rel_mrad,'r--');
 xticks(1:height(E)); xticklabels(compose('F%d/F%d (n=%d)',[E.fov_a E.fov_b E.n_fit]));
-ylabel('mrad'); title('D   接缝一致性（红线仅适用于分布半差）');
-legend('分布半差','最大留一误差','半差门限','Location','eastoutside');
-sgtitle(sprintf('重合图案远心度一致性 | %s | 参与估计 %d / %d 对',measurement_status_cn(r.summary.status),nnz(used),height(P)),'Interpreter','none');
+ylabel('角度差 (mrad)'); title('D   各重叠区域的相对远心度一致性');
+legend('角度差矢量的半极差','最大交叉验证误差','半极差限值','Location','eastoutside');
+sgtitle('相邻视场重合图案的倾角一致性（A / B 按视场编号标注顺序）');
 export_measurement_png(f,fullfile(out,'Overlap_Consistency.png'));
 end

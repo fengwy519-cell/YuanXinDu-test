@@ -50,13 +50,13 @@ for j=1:2
   plot(t.x,v,'o','DisplayName',sprintf('F%d',f));
  end
  xlabel('视场位置 X (mm)'); ylabel([lab ' 方向倾角 (mrad)']);
- title([lab ' 方向各视场测量值（未补偿）']); legend('Location','eastoutside');
+ title([lab ' 方向主光线倾角分布（场间偏置补偿前）']); legend('Location','eastoutside');
 end
 subplot(3,1,3); hold on; grid on;
 plot(S.fov,S.rel_xy_mrad,'ko','MarkerFaceColor','k');
 ok=isfinite(S.U_pair_residual_k2_mrad);
 if any(ok), errorbar(S.fov(ok),S.rel_xy_mrad(ok),S.U_pair_residual_k2_mrad(ok),'k.'); end
 xticks(S.fov); xlabel('视场编号'); ylabel('二维相对远心度 (mrad)');
-title('误差棒仅表示固定点对残差分量（k=2，缺失时不绘制）');
+title('各视场内的二维相对远心度与固定点对残差分量 (k=2)');
 export_measurement_png(fig,fullfile(q.output,'Summary.png'));
 end

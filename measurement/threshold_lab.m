@@ -77,7 +77,7 @@ if ishandle(f), delete(f); end
    h1=text(ax0,P.u(k0),P.v(k0),sprintf('%d',P.id(k0)),'Color',col,'FontWeight','bold','HorizontalAlignment','center','FontSize',9,'ButtonDownFcn',@select_on_map);
    aa=0:.12:2*pi; h2=plot(ax0,P.u(k0)+P.r(k0)*cos(aa),P.v(k0)+P.r(k0)*sin(aa),col,'LineWidth',1,'ButtonDownFcn',@select_on_map);
   end
-  title(ax0,sprintf('FOV %d | X=%+g mm | 参考编号固定，点击选取图案',active,fovX(active)));
+  title(ax0,sprintf('FOV %d | X=%+g mm | 参考图案分布及编号',active,fovX(active)));
   a=ceil(1.65*p.r+c.max_shift_px+5);
   x=max(1,round(p.u)-a):min(size(I,2),round(p.u)+a); y=max(1,round(p.v)-a):min(size(I,1),round(p.v)+a);
   [uo,oko,why,ro,rms]=fit_mask_center(B,p.u,p.v,p.r,c,'outer');

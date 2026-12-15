@@ -4,14 +4,14 @@ fig=figure('Visible','off','Color','w','Position',[50 50 1200 720]); measurement
 methods=unique(C.threshold_method);
 for panel=1:2
  subplot(2,2,panel); hold on;
- if panel==1, key='worst_FOV_SD90_px'; ttl='定位重复性：最差视场 SD90'; else, key='worst_FOV_RMS90_px'; ttl='外圆拟合质量：最差视场 RMS90'; end
+ if panel==1, key='worst_FOV_SD90_px'; ttl='最差视场圆心定位重复性随阈值的变化'; else, key='worst_FOV_RMS90_px'; ttl='最差视场外圆拟合残差随阈值的变化'; end
  for k=1:numel(methods)
   t=sortrows(C(C.threshold_method==methods(k),:),'configured_DN');
   plot(t.configured_DN,t.(key),'-o','DisplayName',char(methods(k)));
   bad=~t.eligible; vals=t.(key); plot(t.configured_DN(bad),vals(bad),'rx','HandleVisibility','off');
  end
  if best.eligible, plot(best.configured_DN,best.(key),'kp','MarkerSize',12,'LineWidth',1.5,'HandleVisibility','off'); end
- grid on; xlabel('阈值偏置 / 固定阈值 (DN)'); ylabel('px'); title(ttl); legend('Location','best');
+ grid on; xlabel('阈值偏置 / 固定阈值 (DN)'); if panel==1, ylabel('SD90 (px)'); else, ylabel('RMS90 (px)'); end; title(ttl); legend('Location','best');
 end
 subplot(2,2,3); hold on; g=C.eligible; f=C.pareto;
 scatter(C.worst_FOV_SD90_px(~g),C.worst_FOV_RMS90_px(~g),24,[.6 .6 .6],'x','DisplayName','不满足筛选条件');
@@ -19,13 +19,13 @@ scatter(C.worst_FOV_SD90_px(g),C.worst_FOV_RMS90_px(g),32,[.2 .45 .75],'filled',
 scatter(C.worst_FOV_SD90_px(f),C.worst_FOV_RMS90_px(f),55,[.2 .65 .4],'o','LineWidth',1.5,'DisplayName','双指标非支配方案');
 if best.eligible, plot(best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px,'kp','MarkerSize',13,'DisplayName','推荐方案'); end
 xlabel('最差视场 SD90 (px)'); ylabel('最差视场 RMS90 (px)'); grid on; title('定位重复性与外圆拟合质量'); legend('Location','best');
-subplot(2,2,4); axis off; status='未满足推荐条件（仅供参考）';
+subplot(2,2,4); axis off; status='首位候选方案（未满足筛选条件）';
 if ~isempty(a.recommended_cfg), status='推荐方案（优先最小化定位SD）'; end
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
 n=nnz(D.candidate==best.candidate); q=D(D.candidate==best.candidate,:);
 text(.01,.98,{status, ...
  sprintf('外圆拟合 / %s / %s %.0f DN',char(best.threshold_method),rule,best.configured_DN), ...
- '以下指标均基于排名用共同有效完整圆数据：', ...
+ '统计范围为各候选方案的共同有效完整圆', ...
  sprintf('最差视场：SD90 %.4f px，RMS90 %.4f px',best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px), ...
  sprintf('全局：SD90 %.4f px，RMS90 %.4f px',best.repeat_SD90_px,best.circle_RMS90_px), ...
  sprintf('全局未补偿 SD90：%.4f px',best.raw_SD90_px), ...
@@ -37,12 +37,12 @@ text(.01,.98,{status, ...
 export_measurement_png(fig,fullfile(a.output,'01_Algorithm_Selection.png')); close(fig);
 fig=figure('Visible','off','Color','w','Position',[50 50 1250 850]); measurement_plot_style(fig);
 t=a.selected_fovs; p=a.selected_patterns;
-subplot(3,2,1); bar(t.repeat_SD90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('SD90 (px)'); grid on; title('选定参数：各视场定位重复性');
+subplot(3,2,1); bar(t.repeat_SD90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('SD90 (px)'); grid on; title('各视场圆心定位重复性');
 for k=1:height(t), if isfinite(t.repeat_SD90_px(k)), text(k,t.repeat_SD90_px(k),sprintf('%d/%d',t.n_valid(k),t.n_patterns(k)),'HorizontalAlignment','center','VerticalAlignment','bottom'); end; end
-subplot(3,2,2); bar(t.circle_RMS90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('RMS90 (px)'); grid on; title('选定参数：各视场外圆拟合质量');
+subplot(3,2,2); bar(t.circle_RMS90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('RMS90 (px)'); grid on; title('各视场外圆拟合残差');
 for panel=1:2
  ax=subplot(3,1,panel+1); hold on; gap=30; off=0; ticks=[]; labels={};
- if panel==1, key='repeat_SD_px'; ttl='各图案 圆心定位 SD (px)'; else, key='circle_RMS90_px'; ttl='各图案 外圆拟合 RMS90 (px)'; end
+ if panel==1, key='repeat_SD_px'; ttl='圆心定位标准差的空间分布 (px)'; else, key='circle_RMS90_px'; ttl='外圆拟合残差 RMS90 的空间分布 (px)'; end
  for s=1:numel(R)
   q=p(p.fov==s,:); h=R{s}.image_size(1); w=R{s}.image_size(2); values=q.(key);
   rectangle('Position',[off+.5 .5 w h],'EdgeColor',[.5 .5 .5]); g=q.valid&isfinite(values);
@@ -50,12 +50,11 @@ for panel=1:2
   scatter(q.u_ref(~g)+off,q.v_ref(~g),40,'kx');
   ticks(end+1)=off+w/2; labels{end+1}=sprintf('%+g',q.x_mm(1)); off=off+w+gap;
  end
- axis equal; set(ax,'YDir','reverse','XTick',ticks,'XTickLabel',labels); xlabel('视场 X 位置 (mm)，各视场独立展示，未拼接'); ylabel('V (px)'); colorbar; title([ttl '（×：自身有效数据不足或指标无效）']);
+ axis equal; set(ax,'YDir','reverse','XTick',ticks,'XTickLabel',labels); xlabel('视场中心 X (mm)'); ylabel('V (px)'); colorbar; title([ttl '（×：数据不足或无效）']);
 end
 ss=a.selected_summary;
-status='仅供参考'; if a.selected_status=="recommended", status='推荐参数'; end
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
-sgtitle(sprintf('%s自身有效数据 | 外圆拟合 / %s / %s %.0f DN | 有效图案 %d/%d',status,char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns),'Interpreter','none');
+sgtitle(sprintf('标定图案定位质量（%s，%s %.0f DN，有效图案 %d/%d）',char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns),'Interpreter','none');
 
 export_measurement_png(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
 end
