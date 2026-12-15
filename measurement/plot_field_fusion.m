@@ -1,6 +1,6 @@
 function plot_field_fusion(x,b,E)
 T=x.observations; M=x.matches; Q=x.pair_zstats; out=x.output;
-f=figure('Visible','off','Color','w','Position',[50 50 1200 750]);
+f=figure('Visible','off','Color','w','Position',[50 50 1450 820]); measurement_plot_style(f);
 guard=onCleanup(@()close(f));
 subplot(2,1,1); hold on; grid on;
 for j=1:height(E)+1
@@ -11,12 +11,12 @@ for i=1:height(M)
  plot(t.x,t.y,'k-','HandleVisibility','off');
  text(mean(t.x),mean(t.y),sprintf('  %d',i),'FontSize',8);
 end
-legend('Location','eastoutside'); xlabel('Field X (mm)'); ylabel('Y (mm)');
-title('Matches numbered by pair ID (see PairAudit.csv)');
+legend('Location','eastoutside'); xlabel('视场位置 X (mm)'); ylabel('视场位置 Y (mm)');
+title('重合图案空间分布（数字为配对编号）');
 subplot(2,1,2); hold on; grid on;
 plot(M.match_id,M.distance_mm,'ko'); yline(x.config.match_tol_mm,'r--');
-xlabel('Pair ID'); ylabel('Separation (mm)');
-saveas(f,fullfile(out,'Match_Map.png')); clf(f);
+title('配对距离与匹配容差（红色虚线）'); xlabel('配对编号'); ylabel('匹配距离 (mm)');
+export_measurement_png(f,fullfile(out,'Match_Map.png')); clf(f);
 for j=1:height(E)
  for ax=1:2
   subplot(2,height(E),(ax-1)*height(E)+j); hold on; grid on;
@@ -26,19 +26,19 @@ for j=1:height(E)
    plot(t.z,y,'-o','MarkerSize',3);
   end
   title(sprintf('F%d - F%d | n=%d',E.fov_a(j),E.fov_b(j),E.n_fit(j)));
-  if ax==1, ylabel('Centered X (px)'); else, ylabel('Centered Y (px)'); end
-  xlabel('Z (mm)');
+  if ax==1, ylabel('X 位移差去均值 (px)'); else, ylabel('Y 位移差去均值 (px)'); end
+  xlabel('离焦量 Z (mm)');
  end
 end
-saveas(f,fullfile(out,'Overlap_Z.png')); clf(f);
+export_measurement_png(f,fullfile(out,'Overlap_Z.png')); clf(f);
 P=b.dedup;
 for ax=1:2
  subplot(2,1,ax); hold on; grid on;
  if ax==1, v=P.tx_raw; u=P.tx_corrected; label='X'; else, v=P.ty_raw; u=P.ty_corrected; label='Y'; end
- plot(P.x,v,'ko','DisplayName','Raw');
- if b.summary.connected, plot(P.x,u,'b+','DisplayName','Candidate correction'); end
- legend('Location','eastoutside'); ylabel([label ' (mrad)']); xlabel('Field X (mm)');
- title('Same deduplicated points | diagnostic only');
+ plot(P.x,v,'ko','DisplayName','补偿前');
+ if b.summary.connected, plot(P.x,u,'b+','DisplayName','候选补偿后'); end
+ legend('Location','eastoutside'); ylabel([label ' 方向倾角 (mrad)']); xlabel('视场位置 X (mm)');
+ title('同一组去重测量点的偏置补偿对比（诊断用）');
 end
-saveas(f,fullfile(out,'Angle_Comparison.png'));
+export_measurement_png(f,fullfile(out,'Angle_Comparison.png'));
 end

@@ -97,20 +97,20 @@ if c.export_excel
 end
 if c.export_plots
  for i=1:height(T)
-  a=Z(Z.fov==T.fov(i)&Z.id==T.id(i),:); fig=figure('Visible','off','Color','w');
+  a=Z(Z.fov==T.fov(i)&Z.id==T.id(i),:); fig=figure('Visible','off','Color','w','Position',[60 60 980 680]); measurement_plot_style(fig);
   for k=1:2
    subplot(2,1,k); hold on; grid on;
    if k==1, v=a.u; raw=a.u_raw; lab='U'; else, v=a.v; raw=a.v_raw; lab='V'; end
    origin=median(v,'omitnan'); if ~isfinite(origin), origin=0; end
-   plot(a.z,raw-origin,'x','DisplayName','Raw mean'); plot(a.z,v-origin,'o','DisplayName','Cleaned mean');
-   plot(a.z(a.z_flag),v(a.z_flag)-origin,'rs','DisplayName','Flagged Z');
-   use=a.fit_used; if nnz(use)>=3, b=polyfit(a.z(use),v(use)-origin,1); plot(a.z(use),polyval(b,a.z(use)),'-','DisplayName','Final fit'); end
-   ylabel([lab ' (px)']); xlabel('Stage Z (mm)'); legend('Location','best');
+   plot(a.z,raw-origin,'x','DisplayName','原始均值'); plot(a.z,v-origin,'o','DisplayName','筛选后均值');
+   plot(a.z(a.z_flag),v(a.z_flag)-origin,'rs','DisplayName','标记的 Z 位置');
+   use=a.fit_used; if nnz(use)>=3, b=polyfit(a.z(use),v(use)-origin,1); plot(a.z(use),polyval(b,a.z(use)),'-','DisplayName','最终拟合'); end
+   ylabel([lab ' 方向相对位移 (px)']); xlabel('平台位置 Z (mm)'); legend('Location','best');
   end
   if flat
    fd=fullfile(out,'FOVs',measurement_fov_name(T.fov(i),q.config.x_mm(T.fov(i))),'Fits'); if ~isfolder(fd), mkdir(fd); end
-   saveas(fig,fullfile(fd,sprintf('Pattern_%03d_Fit.png',T.id(i))));
-  else, saveas(fig,fullfile(out,sprintf('FOV%02d_P%03d_Fit.png',T.fov(i),T.id(i)))); end
+   export_measurement_png(fig,fullfile(fd,sprintf('Pattern_%03d_Fit.png',T.id(i))));
+  else, export_measurement_png(fig,fullfile(out,sprintf('FOV%02d_P%03d_Fit.png',T.fov(i),T.id(i)))); end
   close(fig);
  end
 end

@@ -24,7 +24,7 @@ end
 [ok,k]=ismember(T.fov,B.fov); assert(all(ok),'Missing FOV');
 C=[T.tx-B.bias_x(k) T.ty-B.bias_y(k)];
 [oa,a]=ismember(P.obs_a,T.obs); [ob,b]=ismember(P.obs_b,T.obs);
-assert(all(oa&ob)&&all(T.id(a)==P.id_a&T.id(b)==P.id_b&T.fov(a)==P.fov_a&T.fov(b)==P.fov_b),'Pair ID mismatch');
+assert(all(oa&ob)&&all(T.id(a)==P.id_a&T.id(b)==P.id_b&T.fov(a)==P.fov_a&T.fov(b)==P.fov_b),'配对编号 mismatch');
 P.ax_mrad=C(a,1); P.bx_mrad=C(b,1); P.ay_mrad=C(a,2); P.by_mrad=C(b,2);
 P.post_xy_mrad=hypot(P.ax_mrad-P.bx_mrad,P.ay_mrad-P.by_mrad);
 P.loo_xy_mrad=nan(height(P),1);
@@ -37,17 +37,17 @@ for j=1:height(E)
  end
 end
 writetable(P,fullfile(out,'Overlap_Consistency.csv'));
-f=figure('Visible','off','Color','w','Position',[40 40 1350 950]);
+f=figure('Visible','off','Color','w','Position',[40 40 1350 950]); measurement_plot_style(f);
 guard=onCleanup(@()close(f));
-titles={'A   Corrected X','B   Corrected Y','C   Remaining 2D difference'};
+titles={'A   补偿后 X 方向倾角','B   补偿后 Y 方向倾角','C   二维角度差与留一预测误差'};
 colors=[.86 .93 1;1 .93 .82]; ids=P.match_id; used=P.sufficient;
 for j=1:3
  subplot(4,1,j); hold on; grid on;
  if j<3
   if j==1, u=P.ax_mrad; v=P.bx_mrad; else, u=P.ay_mrad; v=P.by_mrad; end
-  names={'FOV A','FOV B'};
+  names={'前一视场','后一视场'};
  else
-  u=P.post_xy_mrad; v=P.loo_xy_mrad; names={'After correction','Leave-one-out'};
+  u=P.post_xy_mrad; v=P.loo_xy_mrad; names={'补偿后残差','留一预测误差'};
  end
  plot(ids(used),u(used),'o','Color',[0 .32 .68],'LineWidth',1.6,'DisplayName',names{1});
  plot(ids(used),v(used),'+','Color',[.85 .28 .03],'LineWidth',1.8,'MarkerSize',9,'DisplayName',names{2});
@@ -61,16 +61,16 @@ for j=1:3
   if j==1, text(mean(z),yl(2),sprintf('F%d/F%d',E.fov_a(i),E.fov_b(i)),'HorizontalAlignment','center','VerticalAlignment','top'); end
  end
  if j==1, ylim([yl(1) yl(2)+.18*diff(yl)]); end
- if any(~used), plot(ids(~used),repmat(mean(yl),nnz(~used),1),'kx','DisplayName','Excluded (ID only)'); end
+ if any(~used), plot(ids(~used),repmat(mean(yl),nnz(~used),1),'kx','DisplayName','未参与估计（仅标编号）'); end
  ylabel('mrad'); title(titles{j}); legend('Location','eastoutside');
- if j==3, xlabel('Pair ID'); end
+ if j==3, xlabel('配对编号'); end
 end
 subplot(4,1,4); hold on; grid on;
 bar(1:height(E),[E.shape_rel_xy E.max_loo_xy],'grouped');
 yline(r.config.bias.max_shape_rel_mrad,'r--');
 xticks(1:height(E)); xticklabels(compose('F%d/F%d (n=%d)',[E.fov_a E.fov_b E.n_fit]));
-ylabel('mrad'); title('D   Shape gate applies only to half-diameter');
-legend('Shape half-diameter','Max leave-one-out','Shape limit','Location','eastoutside');
-sgtitle(sprintf('Overlap consistency | %s | %d / %d used',char(r.summary.status),nnz(used),height(P)),'Interpreter','none');
-print(f,fullfile(out,'Overlap_Consistency.png'),'-dpng','-r160');
+ylabel('mrad'); title('D   接缝一致性（红线仅适用于分布半差）');
+legend('分布半差','最大留一误差','半差门限','Location','eastoutside');
+sgtitle(sprintf('重合图案远心度一致性 | %s | 参与估计 %d / %d 对',measurement_status_cn(r.summary.status),nnz(used),height(P)),'Interpreter','none');
+export_measurement_png(f,fullfile(out,'Overlap_Consistency.png'));
 end

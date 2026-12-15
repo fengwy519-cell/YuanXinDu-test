@@ -1,6 +1,6 @@
 # 相机法全视场相对远心度测量使用指南
 
-V0.9.0 文档版 · 适用于 V0.8.5 实测代码 · 2026-12-15
+V0.9.1 中文图表版 · 计算基线 V0.8.5 · 2026-12-15
 
 目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
 
@@ -78,9 +78,9 @@ assert(~isempty(a.recommended_cfg),'无合格推荐，请先检查覆盖率');
 qualityFile = fullfile(a.output,'center_quality.mat');
 ```
 
-1. 在 FOV、Pattern 和页码控件中抽查两端场、中间场、近焦和大离焦页。确认拟合圆跟踪同一完整外圈，无邻圈串入。编号来自基准参数下 Z=0 的多帧投票，预览时固定。接受后正式扫描按接受的基准重新识别。
-2. Method 选 isodata 或 otsu 时同时比较两种自动法。fixed 单独扫描。Median size 为 1 时关闭滤波。Scan delta DN 填 `-2000:500:2000` 或整数向量，扫描量叠加到当前偏置或固定阈值，自动包含零。自动法偏置基准为 0 时，上例有 18 组候选。
-3. 点击 Use settings 启动全目录计算。Cancel 或关闭窗口会取消。若基准下一个参考圆都没有，先改 cfg.threshold_method、cfg.threshold_offset_dn 或半径设置后再打开。
+1. 在 视场、标定图案和页码控件中抽查两端场、中间场、近焦和大离焦页。确认拟合圆跟踪同一完整外圈，无邻圈串入。编号来自基准参数下 Z=0 的多帧投票，预览时固定。接受后正式扫描按接受的基准重新识别。
+2. 「阈值算法」选 IsoData 或 Otsu 时同时比较两种自动法。固定阈值单独扫描。「中值滤波窗口」 为 1 时关闭滤波。「扫描增量 (DN)」 填 `-2000:500:2000` 或整数向量，扫描量叠加到当前偏置或固定阈值，自动包含零。自动法偏置基准为 0 时，上例有 18 组候选。
+3. 点击 「应用设置」 启动全目录计算。「取消」或关闭窗口会取消。若基准下一个参考圆都没有，先改 cfg.threshold_method、cfg.threshold_offset_dn 或半径设置后再打开。
 4. 对照 FOV_Manifest.csv 和 02_Field_Quality.png 检查边缘覆盖。01_Algorithm_Selection.png 用公共有效数据公平比较。center_quality.xlsx 中 Recommendation 看推荐，SelectedFOVs、SelectedPatterns 看推荐方案自身表现，SelectedExclusions、ComparisonExclusions、MotionQuality 查失败原因，Guide_CN 查字段。
 
 默认初筛每 Z 至少 80% 帧、至少 7 个有效 Z、总覆盖率至少 75%，每个参考图案均需可用。公共比较要求全局至少 95%、每场至少 90% 的图案可比较。优先最差场重复性 SD90，再看其圆拟合 RMS90 及全局指标。无推荐时不要把排名第一直接当作正式参数。保留 study_manifest.mat 和 Studies 下所有 outer_study.mat，后续直接提取最优方案逐帧圆心。
@@ -195,3 +195,11 @@ if isfield(r,'report'), disp(r.report.summary); end
 ### 实际目录与归档
 
 默认是原图目录下 Results → 时间戳_outer_optimization_范围 → SingleFOV_* → CrossFOV_outer_* → BiasCorrection_*。重排时会另建 ReRank_*。每次确认都要记录当前 r.output，避免误用上轮预览。建议保存原始采集记录、完整本轮结果目录、配置和代码提交号。可选合成回归入口为 `test_single_fov`、`test_field_fusion`，不使用本轮实验图像。
+
+## 8　中文图表和字体
+
+更新时包含 measurement_plot_style.m、export_measurement_png.m 和 measurement_status_cn.m。默认输出白底 180 dpi PNG。若中文显示方框，先用 listfonts 检查微软雅黑、苹方或 Noto Sans CJK SC，安装后重启 MATLAB。未改全局绘图偏好。CSV、MAT、程序状态码及文件名沿用原名。
+
+- 汇报优先选 FieldResult.png、Overlap_Consistency.png、Match_Map.png。红框对应二维最大差点对，误差棒是各点的分量，标题中 U 才是全场条件扩展分量。
+- 排查时用 Summary.png 分开查看未补偿 X、Y 和各场半差，再用 Overlap_Z.png 查看各图案运动轨迹。可选逐图案拟合图仅在 sc.export_plots=true 时生成。
+- 旧图不会自动刷新。重新运行相应阶段生成中文图；单独补一致性图会更新原目录的同名 PNG 和 CSV。

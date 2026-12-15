@@ -1,6 +1,6 @@
 function plot_algorithm_selection(a,R)
 C=a.ranking; best=a.best_candidate; D=a.pattern_details; F=a.fov_details;
-fig=figure('Visible','off','Color','w','Position',[50 50 1200 720]);
+fig=figure('Visible','off','Color','w','Position',[50 50 1200 720]); measurement_plot_style(fig);
 methods=unique(C.threshold_method);
 for panel=1:2
  subplot(2,2,panel); hold on;
@@ -24,25 +24,25 @@ if ~isempty(a.recommended_cfg), status='推荐方案（优先最小化定位SD�
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
 n=nnz(D.candidate==best.candidate); q=D(D.candidate==best.candidate,:);
 text(.01,.98,{status, ...
- sprintf('Outer / %s / %s %.0f DN',char(best.threshold_method),rule,best.configured_DN), ...
+ sprintf('外圆拟合 / %s / %s %.0f DN',char(best.threshold_method),rule,best.configured_DN), ...
  '以下指标均基于排名用共同有效完整圆数据：', ...
  sprintf('最差视场：SD90 %.4f px，RMS90 %.4f px',best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px), ...
  sprintf('全局：SD90 %.4f px，RMS90 %.4f px',best.repeat_SD90_px,best.circle_RMS90_px), ...
  sprintf('全局未补偿 SD90：%.4f px',best.raw_SD90_px), ...
- sprintf('初筛有效 Pattern：%d/%d（%.1f%%）',nnz(q.available),n,100*best.available_fraction), ...
- sprintf('共同可比较 Pattern：%d/%d（%.1f%%）',nnz(q.compared),n,100*best.compared_fraction), ...
+ sprintf('初筛有效图案：%d/%d（%.1f%%）',nnz(q.available),n,100*best.available_fraction), ...
+ sprintf('共同可比较图案：%d/%d（%.1f%%）',nnz(q.compared),n,100*best.compared_fraction), ...
  sprintf('单视场最低可比较率：%.1f%%',100*best.min_FOV_compared_fraction)}, ...
  'FontSize',11,'VerticalAlignment','top','Interpreter','none');
-apply_cn_font(fig);
-saveas(fig,fullfile(a.output,'01_Algorithm_Selection.png')); close(fig);
-fig=figure('Visible','off','Color','w','Position',[50 50 1250 850]);
+
+export_measurement_png(fig,fullfile(a.output,'01_Algorithm_Selection.png')); close(fig);
+fig=figure('Visible','off','Color','w','Position',[50 50 1250 850]); measurement_plot_style(fig);
 t=a.selected_fovs; p=a.selected_patterns;
 subplot(3,2,1); bar(t.repeat_SD90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('SD90 (px)'); grid on; title('选定参数：各视场定位重复性');
 for k=1:height(t), if isfinite(t.repeat_SD90_px(k)), text(k,t.repeat_SD90_px(k),sprintf('%d/%d',t.n_valid(k),t.n_patterns(k)),'HorizontalAlignment','center','VerticalAlignment','bottom'); end; end
 subplot(3,2,2); bar(t.circle_RMS90_px); set(gca,'XTick',1:height(t),'XTickLabel',cellstr(string(t.x_mm))); xlabel('视场 X 位置 (mm)'); ylabel('RMS90 (px)'); grid on; title('选定参数：各视场外圆拟合质量');
 for panel=1:2
  ax=subplot(3,1,panel+1); hold on; gap=30; off=0; ticks=[]; labels={};
- if panel==1, key='repeat_SD_px'; ttl='各 Pattern 圆心定位 SD (px)'; else, key='circle_RMS90_px'; ttl='各 Pattern 外圆拟合 RMS90 (px)'; end
+ if panel==1, key='repeat_SD_px'; ttl='各图案 圆心定位 SD (px)'; else, key='circle_RMS90_px'; ttl='各图案 外圆拟合 RMS90 (px)'; end
  for s=1:numel(R)
   q=p(p.fov==s,:); h=R{s}.image_size(1); w=R{s}.image_size(2); values=q.(key);
   rectangle('Position',[off+.5 .5 w h],'EdgeColor',[.5 .5 .5]); g=q.valid&isfinite(values);
@@ -55,22 +55,8 @@ end
 ss=a.selected_summary;
 status='仅供参考'; if a.selected_status=="recommended", status='推荐参数'; end
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
-sgtitle(sprintf('%s自身有效数据 | Outer / %s / %s %.0f DN | 有效 Pattern %d/%d',status,char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns),'Interpreter','none');
-apply_cn_font(fig);
-saveas(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
+sgtitle(sprintf('%s自身有效数据 | 外圆拟合 / %s / %s %.0f DN | 有效图案 %d/%d',status,char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns),'Interpreter','none');
+
+export_measurement_png(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
 end
 
-function apply_cn_font(fig)
-% Choose a locally installed CJK font; never assume one specific OS.
-preferred={'Microsoft YaHei','Microsoft YaHei UI','SimHei','SimSun','PingFang SC','Heiti SC','Noto Sans CJK SC','Noto Sans SC','WenQuanYi Micro Hei','Arial Unicode MS'};
-available=listfonts; font='';
-for k=1:numel(preferred)
- ix=find(strcmpi(available,preferred{k}),1);
- if ~isempty(ix), font=available{ix}; break; end
-end
-if isempty(font)
- warning('No preferred Chinese font detected. Install a CJK font if the exported labels appear as boxes.');
-else
- set(findall(fig,'-property','FontName'),'FontName',font);
-end
-end
