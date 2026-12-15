@@ -1,15 +1,6 @@
 function [uv,ok,reason,rad,rms,arc]=fit_mask_center(B,u,v,r,c,method)
-% For Outer, inspect possible physical clipping first, so an inner ring
-% cannot silently replace the clipped outer ring. Legacy other methods unchanged.
+% Complete circles only. Sixth output retained for legacy callers.
 arc=NaN;
-d=min([u-.5,size(B,2)+.5-u,v-.5,size(B,1)+.5-v]);
-if strcmp(method,'outer')&&isfield(c,'partial_circle_enable')&&d<=r*c.mask_radius_ratio(2)+c.max_shift_px+3
- [uv,ok,reason,rad,rms,arc]=fit_partial_mask_circle(B,u,v,r,c);
- if ~strcmp(reason,'partial_no_component')
-  if ~c.partial_circle_enable, ok=false; reason='partial_disabled'; end
-  return;
- end
-end
 [uv,ok,reason,rad,rms]=fit_full(B,u,v,r,c,method);
 if ok, arc=360; end
 end
@@ -18,7 +9,21 @@ uv=[NaN NaN]; ok=false; reason='no_component'; rad=NaN; rms=NaN;
 a=ceil(r*c.mask_radius_ratio(2)+c.max_shift_px+3);
 x=max(1,round(u)-a):min(size(B,2),round(u)+a);
 y=max(1,round(v)-a):min(size(B,1),round(v)+a);
-J=imfill(B(y,x),'holes'); J=imclearborder(J,8);
+J=imfill(B(y,x),'holes');
+% Block a boundary-connected target before clearing borders; otherwise
+% an intact inner ring could silently replace the clipped outer ring.
+if strcmp(method,'outer')&&(x(1)==1||x(end)==size(B,2)||y(1)==1||y(end)==size(B,1))
+ CC0=bwconncomp(J,8); [xx,yy]=meshgrid(x-u,y-v); dist=hypot(xx,yy);
+ real=[x(1)==1,x(end)==size(B,2),y(1)==1,y(end)==size(B,1)];
+ for k0=1:CC0.NumObjects
+  M0=false(size(J)); M0(CC0.PixelIdxList{k0})=true;
+  touch=[any(M0(:,1)),any(M0(:,end)),any(M0(1,:)),any(M0(end,:))];
+  if any(touch&real)&&nnz(M0&(dist<=r*c.mask_radius_ratio(2)))>=max(10,.025*pi*r^2)&&nnz(M0&(dist<=r+c.max_shift_px))>=max(8,.015*pi*r^2)
+   reason='boundary_component'; return;
+  end
+ end
+end
+J=imclearborder(J,8);
 CC=bwconncomp(J,8); S=regionprops(CC,'Area','Centroid','Perimeter');
 if isempty(S), return; end
 cent=vertcat(S.Centroid)+[x(1)-1 y(1)-1]; dist=hypot(cent(:,1)-u,cent(:,2)-v);

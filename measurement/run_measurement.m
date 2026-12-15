@@ -3,6 +3,7 @@ function results=run_measurement(folder,c,internal_output)
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1 || isempty(folder), folder=uigetdir; if isequal(folder,0), results=[]; return; end; end
 if nargin<2, c=cfg_measurement(); end
+c=strip_retired_circle_options(c);
 if strcmp(c.method,'compare'), results=compare_measurement(folder,c); return; end
 defaults=cfg_measurement();
 for name=fieldnames(defaults)'
@@ -82,9 +83,9 @@ for f=1:numel(c.x_mm)
    I=imread(path,(z-1)*nf+k,'Info',info);
    if strcmp(c.input_mode,'mask'), mask=read_binary_mask(I,c); end
    for p=1:n
-    radius_px=NaN; circle_rms_px=NaN; arc_deg=NaN;
+    radius_px=NaN; circle_rms_px=NaN;
     if strcmp(c.input_mode,'mask')
-     [uv,ok,why,radius_px,circle_rms_px,arc_deg]=fit_mask_center(mask,P.u(p),P.v(p),P.r(p),c,c.method);
+     [uv,ok,why,radius_px,circle_rms_px]=fit_mask_center(mask,P.u(p),P.v(p),P.r(p),c,c.method);
     elseif strcmp(c.method,'binary')
      [uv,ok,why]=fit_binary_centroid(I,P.u(p),P.v(p),P.r(p),P.margin(p),c);
     elseif strcmp(c.method,'outer')
@@ -104,7 +105,7 @@ for f=1:numel(c.x_mm)
      catch ME, uv=[NaN NaN]; ok=false; why=ME.identifier; end
     end
     if ok, U(p,z,k)=uv(1); V(p,z,k)=uv(2); end
-    F=[F;table(f,P.id(p),c.z_mm(z),k,uv(1),uv(2),ok,string(why),radius_px,circle_rms_px,arc_deg,'VariableNames',{'fov','id','z','frame','u','v','ok','reason','radius_px','circle_rms_px','arc_deg'})];
+    F=[F;table(f,P.id(p),c.z_mm(z),k,uv(1),uv(2),ok,string(why),radius_px,circle_rms_px,'VariableNames',{'fov','id','z','frame','u','v','ok','reason','radius_px','circle_rms_px'})];
    end
    if c.export_annotated_stack
     if strcmp(c.input_mode,'mask'), rgb=render_centroid_overlay(uint16(~mask)*65535,P,U(:,z,k),V(:,z,k),[0 65535]);

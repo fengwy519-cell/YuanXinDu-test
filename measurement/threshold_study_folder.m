@@ -3,7 +3,7 @@ function [studies,c,out]=threshold_study_folder(folder,c,offsets)
 if nargin<2||isempty(c), c=cfg_raw_measurement(); end
 if nargin<1||isempty(folder), folder=uigetdir; if isequal(folder,0), studies={}; out=''; return; end; end
 if nargin<3||isempty(offsets), offsets=-2000:500:2000; end
-d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
+c=strip_retired_circle_options(c); d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
 c.method='outer'; [paths,x,c]=threshold_folder_files(folder,c);
 name=c; name.method='outer_optimization'; name.run_label=''; out=create_measurement_output(folder,name);
 studyroot=fullfile(out,'Studies'); mkdir(studyroot); studies=cell(size(paths));

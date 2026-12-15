@@ -10,7 +10,7 @@ end
 d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(cfg,k{1}), cfg.(k{1})=d.(k{1}); end; end
 original=cfg; originalOffsets=offsets;
 if isfolder(file), [paths,fovX,cfg]=threshold_folder_files(file,cfg); else, paths={file}; fovX=cfg.x_mm(1); end
-c=cfg; c.method='outer'; c.partial_circle_enable=true; referenceCfg=c; active=1; file=paths{active}; [P,info]=threshold_reference(file,referenceCfg);
+c=strip_retired_circle_options(cfg); c.method='outer'; referenceCfg=c; active=1; file=paths{active}; [P,info]=threshold_reference(file,referenceCfg);
 refs=cell(size(paths)); infos=refs; refs{active}=P; infos{active}=info;
 np=height(P); nf=numel(info); page=(find(c.z_mm==0,1)-1)*c.nframe+ceil(c.nframe/2);
 methods={'isodata','otsu','fixed'}; bins=[256 1024 4096 65536];
@@ -80,7 +80,7 @@ if ishandle(f), delete(f); end
   title(ax0,sprintf('FOV %d | X=%+g mm | fixed reference IDs (click image to select)',active,fovX(active)));
   a=ceil(1.65*p.r+c.max_shift_px+5);
   x=max(1,round(p.u)-a):min(size(I,2),round(p.u)+a); y=max(1,round(p.v)-a):min(size(I,1),round(p.v)+a);
-  [uo,oko,why,ro,rms,arc]=fit_mask_center(B,p.u,p.v,p.r,c,'outer');
+  [uo,oko,why,ro,rms]=fit_mask_center(B,p.u,p.v,p.r,c,'outer');
   cla(ax1); imagesc(ax1,x,y,J(y,x)); axis(ax1,'image'); set(ax1,'YDir','reverse'); title(ax1,sprintf('Gray | median %d',c.denoise_median_size));
   cla(ax2); imagesc(ax2,x,y,~B(y,x),[0 1]); axis(ax2,'image'); set(ax2,'YDir','reverse'); hold(ax2,'on');
   a0=linspace(0,2*pi,200);
@@ -91,7 +91,7 @@ if ishandle(f), delete(f); end
   end
   title(ax2,sprintf('Mask | T = %.1f DN',t));
   iz=ceil(page/c.nframe); k=mod(page-1,c.nframe)+1;
-  set(st,'String',sprintf('Z=%+.3f mm | frame %d | page %d | baseline threshold %.1f DN\nOuter: [%10.4f %10.4f] r=%.3f RMS=%.4f | %s | arc=%.0f deg',c.z_mm(iz),k,page,t0,uo(1),uo(2),ro,rms,why,arc));
+  set(st,'String',sprintf('Z=%+.3f mm | frame %d | page %d | baseline threshold %.1f DN\nOuter: [%10.4f %10.4f] r=%.3f RMS=%.4f | %s',c.z_mm(iz),k,page,t0,uo(1),uo(2),ro,rms,why));
   drawnow;
  end
  function accept(~,~)

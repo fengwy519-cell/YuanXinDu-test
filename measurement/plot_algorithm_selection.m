@@ -21,7 +21,6 @@ if best.eligible, plot(best.worst_FOV_SD90_px,best.worst_FOV_RMS90_px,'kp','Mark
 xlabel('最差视场 SD90 (px)'); ylabel('最差视场 RMS90 (px)'); grid on; title('定位重复性与外圆拟合质量'); legend('Location','best');
 subplot(2,2,4); axis off; status='未满足推荐条件（仅供参考）';
 if ~isempty(a.recommended_cfg), status='推荐方案（优先最小化定位SD）'; end
-partial=partial_status_cn(a.partial_status);
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
 n=nnz(D.candidate==best.candidate); q=D(D.candidate==best.candidate,:);
 text(.01,.98,{status, ...
@@ -32,8 +31,7 @@ text(.01,.98,{status, ...
  sprintf('全局未补偿 SD90：%.4f px',best.raw_SD90_px), ...
  sprintf('初筛有效 Pattern：%d/%d（%.1f%%）',nnz(q.available),n,100*best.available_fraction), ...
  sprintf('共同可比较 Pattern：%d/%d（%.1f%%）',nnz(q.compared),n,100*best.compared_fraction), ...
- sprintf('单视场最低可比较率：%.1f%%',100*best.min_FOV_compared_fraction), ...
- sprintf('部分圆验证：%s（偏差P90门限 %.3f px）',partial,a.options.partial_validation_limit_px)}, ...
+ sprintf('单视场最低可比较率：%.1f%%',100*best.min_FOV_compared_fraction)}, ...
  'FontSize',11,'VerticalAlignment','top','Interpreter','none');
 apply_cn_font(fig);
 saveas(fig,fullfile(a.output,'01_Algorithm_Selection.png')); close(fig);
@@ -56,22 +54,10 @@ for panel=1:2
 end
 ss=a.selected_summary;
 status='仅供参考'; if a.selected_status=="recommended", status='推荐参数'; end
-partial='关闭'; if ss.partial_enabled, partial='开启'; end
 if best.threshold_method=="fixed", rule='固定阈值'; else, rule='自动阈值偏置'; end
-sgtitle(sprintf('%s自身有效数据 | Outer / %s / %s %.0f DN | 有效 Pattern %d/%d | 部分圆%s',status,char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns,partial),'Interpreter','none');
+sgtitle(sprintf('%s自身有效数据 | Outer / %s / %s %.0f DN | 有效 Pattern %d/%d',status,char(best.threshold_method),rule,best.configured_DN,ss.n_valid,ss.n_patterns),'Interpreter','none');
 apply_cn_font(fig);
 saveas(fig,fullfile(a.output,'02_Field_Quality.png')); close(fig);
-end
-
-function s=partial_status_cn(status)
-switch string(status)
- case "passed", s='通过';
- case "failed", s='未通过';
- case "unavailable", s='无法执行';
- case "skipped", s='已跳过';
- case "not_run", s='未执行';
- otherwise, s=char(status);
-end
 end
 
 function apply_cn_font(fig)

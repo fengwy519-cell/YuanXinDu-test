@@ -3,7 +3,7 @@ function q=run_raw_measurement(folder,c)
 here=fileparts(mfilename('fullpath')); addpath(here);
 if nargin<1||isempty(folder), folder=uigetdir; if isequal(folder,0), q=[]; return; end; end
 if nargin<2, c=cfg_raw_measurement(); end
-d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
+c=strip_retired_circle_options(c); d=cfg_raw_measurement(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
 if c.denoise_median_size==1, c.export_denoised_stack=false; end
 assert(any(strcmp(c.method,{'outer','binary'})),'Choose outer or binary (single method)');
 assert(c.nframe>=2&&numel(unique(c.z_mm))==numel(c.z_mm)&&any(c.z_mm==0),'Invalid Z/frame configuration');

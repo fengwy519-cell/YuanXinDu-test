@@ -123,32 +123,12 @@ if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
 ## V0.6.7.1 GUI语法修复
 修复 threshold_lab.m 第103行被截断的字符向量及重复函数尾部；阈值扫描字符串解析独立为 parse_threshold_offsets.m，支持整数DN向量及start:step:end，不使用eval；修复父函数FOV X坐标与局部ROI x索引重名。更新仓库后 clear functions，原 optimize_threshold_folder 调用不变。附 test_parse_threshold_offsets，未在MATLAB运行。
 
-## V0.6.8 Outer-only 图像域优化
-```matlab
-cfg=cfg_raw_measurement(); cfg.z_mm=-2:.5:2; cfg.nframe=10; % 按实际采集修改
-opt=optimize_threshold_folder([],cfg);
-if ~isempty(opt)&&~isempty(opt.recommended_cfg), cfg=opt.recommended_cfg; end
-% 正式远心度：results=run_raw_measurement([],cfg);
-% 已完成新扫描后可用 rank_center_quality([]) 选择 study_manifest.mat 重新评价。
-``
-新版入口只运行Outer；旧单FOV threshold_study/rank_threshold_uncertainty保留历史兼容，不要用于新版优化。全FOV全参考Pattern、IsoData/Otsu互为对照（fixed仅扫描fixed），默认关闭去噪，GUI固定扫描范围。独立灰度同Z平移估计：高通加窗互相关，两半图像亚像素峰值须一致；失败帧不纳入比较，非严格纯算法误差。共同完整圆支持跨所有通过初筛的候选固定，默认各Pattern每Z80%帧、至少7Z、总体75%共同帧；若共同支持不足不给推荐。CQI=sqrt(SD_corrected^2+D90^2/3)，D90为同帧±h中心差最大值的P90；不计算跨Z斜率或mrad。按最差FOV CQI90、全局CQI90、CQImax排序，保存原始/补偿SD、阈值敏感性和圆RMS。只输出两张综合图。部分圆仅Outer尝试实际图像边界，剔除边界截线，鲁棒自由半径拟合，有效圆弧严格>240°、RMS及条件数QC；正式启用须通过实测完整圆模拟裁切验证（冻结原全图阈值、245/270/300度四方向，每角度至少20样本、90%成功、P90偏差<=0.05px），失败则禁用；若完整圆覆盖不足则不推荐。现有正式测量frames增加arc_deg；旧接口仍支持历史算法。完整圆基准不是真值，运动补偿及阈值矩形假设待验证。未在MATLAB执行测试。
-
-V0.6.8 补充：Outer 在可能触及物理边缘时先检查裁切外轮廓，避免误识别为完整内圆；部分圆未启用或几何条件不满足时拒绝。MotionQuality 记录各FOV/Z灰度配准有效帧比例。当前公共完整圆支持不足时不给自动推荐，不静默删去困难Pattern；可缩小扫描范围或检查配准失败。正式测量仍重新识别参考Pattern，若更换数据需重新验证。
-
-## V0.6.8.1 共同完整圆覆盖及部分圆独立验证
-旧 study_manifest.mat 可直接重排：
+## V0.6.10 当前有效流程（替代V0.6.8–V0.6.9.2）
+仅使用完整外圆，裁边或轮廓不完整直接拒绝。移除部分圆拟合、验证、门限及图表；旧MAT的arc仅用于排除历史非完整圆记录，旧配置自动清理。历史版本可通过Git追溯。覆盖率门限不变，初筛仅计完整圆，可能改变推荐结果。
 ```matlab
 clear functions; rehash; addpath('measurement');
-opt=rank_center_quality([]); % 选择原优化目录 study_manifest.mat
+opt=rank_center_quality([]); % 选择旧study_manifest.mat，不需要原始TIFF
 winopen(opt.output);
-``
-不重新扫描阈值/识别全部原图；新建原结果目录 ReRank_...，不覆盖。新增中心质量默认门限：全局共同可比较Pattern比例95%，每FOV90%，初筛仍全部Pattern、每Z80%帧、至少7Z、总体75%帧。旧cfg自动补齐。共同完整圆公共帧集合不变，合格候选按最差FOV CQI90、全局CQI90、CQImax排序。ComparisonExclusions/BestPatterns/AllPatterns记录裁切、共同帧、配准和有效Z等损失原因；图2显示真实共同覆盖率。图1将圆RMS移出CQI成分图，只在文字区展示QC。部分圆验证不决定算法推荐；通过才开启，失败或缺原始图像时禁用，推荐保留。默认仍自动读取少量原图做模拟裁切；若仅想重排不读任何原图，可在载入manifest的c.center_quality.validate_partial=false后调用 rank_center_quality(m.studies,m.c)。FormalCoveragePreview保存选定阈值和部分圆开关下的预估覆盖，不是正式测量验收。旧的原始图像路径需要仍可访问才能进行裁切验证。未在MATLAB执行测试。
-
-## V0.6.9 独立SD与Circle RMS评价
-取消新版优化的CQI及正负阈值扰动三元组，每个扫描点独立评价，包括扫描端点。保持原固定公共完整圆帧、公平比较和95%/90%覆盖门限，初筛仍要求全部Pattern。中心定位重复性为同Z补偿后二维SD的跨有效Z均方根；外圆径向RMS取同一有效Z/帧的P90；再跨Pattern P90。优先最小化最差FOV SD90，再最小化最差FOV RMS90、全局SD90、全局RMS90；不加权，另标记两项最差FOV指标的Pareto非支配候选，方便人工权衡。RMS不是圆心绝对误差。两张报告：SD/RMS扫描及Pareto对比、FOV及Pattern双指标分布。原有study_manifest.mat直接rank_center_quality([])重排，旧MAT数据无需重扫；部分圆验证独立保留。legacy center_quality_metrics.m及旧CQI测试仅供历史复现，不再调用。扫描仍包含0偏置参考，不要求对称间隔。新增test_center_repeatability_metrics，未在MATLAB执行。
-
-## V0.6.9.1 推荐参数独立全视场质量评价
-排名及图1不变，仍使用全部合格候选的共同有效完整圆数据。图2 Field_Quality 改为选中参数自身有效帧重新统计SD及Circle RMS，完全不依赖其他阈值。仅纳入部分圆验证通过且弧覆盖严格大于240°的部分圆；保持每Z 80%帧、至少7Z、总体75%帧、运动补偿QC。图2黑色x表示当前参数自身有效数据不足或指标计算无效，而非共同数据集不足。无正式推荐时明确标记EXPLORATORY，并禁用部分圆。MAT新增selected_patterns/selected_fovs/selected_summary/selected_exclusions/selected_status；Excel新增SelectedPatterns、SelectedFOVs、SelectedSummary、SelectedExclusions，旧BestPatterns/BestFOVs及ComparisonExclusions仍为排名统计口径。旧manifest可直接重新排名，不重扫原图（部分圆验证仍可能读取少量原图）；新增test_selected_field_quality，尚未在MATLAB执行。
-
-## V0.6.9.2 中文结果图
-两张优化结果图标题、坐标轴、图例、推荐参数、覆盖率及部分圆状态改用中文，优先使用系统已安装的中文字体。图1明确为共同完整圆数据排名统计，显示初筛有效Pattern数、共同可比较Pattern数、单视场最低可比较率、补偿前SD90及部分圆偏差P90门限；图2为选定参数自身有效数据。保留原MAT/CSV/Excel字段名以兼容脚本，Guide_CN补充释义。算法、排序和默认门限不变。旧结果可直接用 rank_center_quality([]) 重排；如需试用0.10 px门限，载入manifest后显式设置 m.c.center_quality.partial_validation_limit_px=.10，再调用 rank_center_quality(m.studies,m.c)。仍需原图执行部分圆验证。未在MATLAB实际验证字体渲染。
+```
+新扫描入口optimize_threshold_folder([],cfg)。固定每FOV的Z=0投票参考ID；逐帧整图IsoData/Otsu+DN偏置（fixed单独扫描）；默认无去噪，IsoData默认256级。完整圆填孔、连通域几何筛选、0.5等值线、自由圆心/半径鲁棒拟合，72角度区间均权，MAD尺度Huber型权重；RMS为最终未加权径向残差。每帧QC：参考半径比0.55–1.45、中心偏移<=8px、圆形度>=0.75、RMS<=1px；参考识别另有半径20%及圆形度0.85门限。
+同Z灰度配准独立估计整体平移，不改原图。各Pattern对每个有效Z计算二维样本SD，再跨有效Z均方根；Raw SD在相同帧集合不扣整体位移。Circle RMS90为同一有效Z组和帧的径向RMS P90；跨Pattern再取P90（nearest rank ceil(0.9N)）。初筛每Z有效帧>=80%、有效Z>=7、总体有效帧>=75%，全部参考Pattern通过。共同完整圆且运动有效帧用于初筛合格候选公平比较，全局可比较率>=95%、单FOV>=90%。依次按最差FOV SD90、最差FOV RMS90、全局SD90、全局RMS90排序，覆盖率末级排序。Pareto为独立两指标，无CQI、阈值扰动及跨Z拟合。图1为公共数据排名；图2为选中参数自身有效帧统计，x表示数据不足。BestPatterns/BestFOVs为公共排名，SelectedPatterns/SelectedFOVs/SelectedSummary/SelectedExclusions为选中参数独立统计。Guide_CN包含字段释义。未在MATLAB执行验证。

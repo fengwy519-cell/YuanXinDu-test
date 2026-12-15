@@ -1,6 +1,6 @@
 function r=outer_center_study(file,c,offsets,out)
 % Image-domain only; one FOV, all fixed reference patterns, Outer only.
-[P,info]=threshold_reference(file,c); c.method='outer'; c.partial_circle_enable=true;
+c=strip_retired_circle_options(c); [P,info]=threshold_reference(file,c); c.method='outer';
 offsets=unique([0 offsets(:)']); methods={c.threshold_method};
 if strcmp(c.threshold_method,'isodata'), methods{2}='otsu'; elseif strcmp(c.threshold_method,'otsu'), methods{2}='isodata'; end
 V=table();
@@ -8,7 +8,7 @@ for i=1:numel(methods)
  for d=offsets, V=[V;table(string(methods{i}),d,'VariableNames',{'threshold_method','delta_DN'})]; end
 end
 np=height(P); nz=numel(c.z_mm); nf=c.nframe; nv=height(V);
-U=nan(np,nz,nf,nv,2); O=false(np,nz,nf,nv); arc=nan(size(O)); rms=arc; th=nan(nz,nf,nv);
+U=nan(np,nz,nf,nv,2); O=false(np,nz,nf,nv); rms=nan(size(O)); th=nan(nz,nf,nv);
 motion=nan(nz,nf,2); motionOK=false(nz,nf); motionAgreement=nan(nz,nf);
 for iz=1:nz
  ref=imread(file,(iz-1)*nf+ceil(nf/2),'Info',info);
@@ -24,14 +24,14 @@ for iz=1:nz
    else, a.threshold_offset_dn=c.threshold_offset_dn+V.delta_DN(j); end
    [B,t]=binarize_raw_frame(I,a); th(iz,k,j)=t;
    for p=1:np
-    [uv,g,~,~,er,ar]=fit_mask_center(B,P.u(p),P.v(p),P.r(p),a,'outer');
-    U(p,iz,k,j,:)=reshape(uv,1,1,1,1,2); O(p,iz,k,j)=g; rms(p,iz,k,j)=er; arc(p,iz,k,j)=ar;
+    [uv,g,~,~,er]=fit_mask_center(B,P.u(p),P.v(p),P.r(p),a,'outer');
+    U(p,iz,k,j,:)=reshape(uv,1,1,1,1,2); O(p,iz,k,j)=g; rms(p,iz,k,j)=er;
    end
   end
  end
  fprintf('Outer image-domain study Z %d/%d\n',iz,nz);
 end
 assert(~isfolder(out),'Study output exists'); mkdir(out);
-r=struct('output',out,'source_file',file,'config',c,'reference',P,'variants',V,'centers',U,'ok',O,'arc',arc,'circle_rms',rms,'thresholds',th,'motion',motion,'motion_ok',motionOK,'motion_agreement',motionAgreement,'image_size',[info(1).Height info(1).Width]);
+r=struct('output',out,'source_file',file,'config',c,'reference',P,'variants',V,'centers',U,'ok',O,'circle_rms',rms,'thresholds',th,'motion',motion,'motion_ok',motionOK,'motion_agreement',motionAgreement,'image_size',[info(1).Height info(1).Width]);
 save(fullfile(out,'outer_study.mat'),'r','-v7.3');
 end
