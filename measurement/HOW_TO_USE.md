@@ -265,3 +265,11 @@ r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快�
 同一视场、同一 Z 内，先分别减去各图案各候选的帧间中位坐标，再对入围候选取中位数。评价某图案时，按 X、Y 分别取其他图案位移的中位数，各候选共用这份估计。每帧至少 4 个公共图案（各自达到该 Z 帧数要求），留出被评图案后仍有至少 3 个参考。任一帧不足则整组 Z 用原始重复性，保留有效圆心。补偿仅用于重复性统计，不改跨 Z 斜率拟合输入。
 
 motion_quality.csv 的 motion_valid_frames 现统计有足够参考的帧数，compensation_used 为整组实际补偿标记。selected_patterns.csv 对照 raw_SD_px 与 repeat_SD_px，lost_motion_frames 为兼容列，恒为零。几何覆盖、公共帧及有效 Z 门限仍生效。新旧版本的运动统计不可直接比较。
+
+## 确认融合后的图案追溯
+
+04_FinalResults 下的 06_主光线倾角与图案取舍.png 上半图标重合配对编号，下半图按视场标本地编号。实心圆为最终采用，空心圆为重合去重。红框为决定二维最大角度差的点对。02 和 06 的参考箭头与数据箭头使用同一图内的统一比例，箭头从标定位置指向相对全场均值的角度偏差方向。
+
+工作簿“图案取舍”按 fov、id 定位。in_result 为最终代表，bias_used 为参与偏置估计，max_pair 为最大差点对。两侧均可参与估计，但每个物理点只留一个代表。检查 clearance_mm、rms_u/v、nz 和 reason 后再决定是否复核。未进入零位参考图案集的轮廓无法在此显示。
+
+V0.9.3.2 已有确认结果可运行 addpath('measurement') 后执行 A=plot_field_selection(); 选择 03_FieldFusion 确认目录的 fusion.mat。在原 MAT 同级生成 FieldSelection.png 和 PatternSelection.csv，不更改旧汇报包。

@@ -85,6 +85,7 @@ writetable(S,fullfile(out,'FusionSummary.csv'));
 writetable(E,fullfile(out,'Overlap.csv')); writetable(M,fullfile(out,'PairAudit.csv'));
 if c.plots, plot_field_fusion(x,b,E); plot_overlap_consistency(r); end
 if S.ready
+ r.selection=plot_field_selection(r);
  r.final_output=publish_field_results(project,r);
  save(fullfile(out,'fusion.mat'),'r');
  fprintf('Report: %s\n',r.final_output);

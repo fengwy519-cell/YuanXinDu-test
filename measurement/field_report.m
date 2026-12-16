@@ -92,8 +92,8 @@ for j=1:2
  if j==1, legend('单点条件扩展不确定度 (k=2)','最大角度差点对','Location','best'); end
 end
 subplot(3,1,3); hold on; grid on;
-quiver(P.x,P.y,P.rel_tx,P.rel_ty,0.6); plot(P.x(pair),P.y(pair),'rs','MarkerSize',10);
-xlabel('视场位置 X (mm)'); ylabel('视场位置 Y (mm)'); title('全视场主光线倾角矢量分布（去均值，箭长按比例缩放）');
+field_vectors(gca,P,P(pair,:));
+title('全视场主光线倾角相对全场均值的矢量分布');
 if R.ready
  sgtitle(sprintf('全视场相对远心度 %.4f mrad    条件扩展不确定度 %.4f mrad (k=2)',s.xy,R.U_cond_k2_mrad));
 else
