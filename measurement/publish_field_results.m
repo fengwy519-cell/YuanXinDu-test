@@ -15,6 +15,10 @@ try
  writetable(r.selection,book,'Sheet','图案取舍');
  writetable(r.edges,book,'Sheet','重叠区域一致性');
  writetable(r.bias,book,'Sheet','视场偏置');
+ if isfield(r.config,'pattern_review')
+  writetable(r.config.pattern_review,book,'Sheet','人工复核记录');
+  writetable(r.config.review_baseline,book,'Sheet','复核前结果');
+ end
  if any(r.pairs.excluded)
   writetable(r.pairs(r.pairs.excluded,:),book,'Sheet','配对排除记录');
  end

@@ -1,7 +1,8 @@
-function [scale,ref]=field_vectors(ax,P,W)
+function [scale,ref]=field_vectors(ax,P,W,T)
 % Same physical length per mrad in both axes, including the reference arrow.
 hold(ax,'on'); grid(ax,'on');
-span=max([max(P.x)-min(P.x),max(P.y)-min(P.y),1]);
+if nargin<4, T=P; end
+span=max([max(T.x)-min(T.x),max(T.y)-min(T.y),1]);
 peak=max(hypot(P.rel_tx,P.rel_ty));
 if peak<1e-9, ref=1; else
  unit=10^floor(log10(peak));
@@ -9,10 +10,10 @@ if peak<1e-9, ref=1; else
 end
 scale=.046*span/max(peak,ref);
 u=scale*P.rel_tx; v=scale*P.rel_ty;
-left=min([P.x;P.x+u])-.025*span;
-right=max([P.x;P.x+u])+.025*span;
-bottom=min([P.y;P.y+v])-.02*span;
-top=max([P.y;P.y+v])+.035*span;
+left=min([T.x;P.x+u])-.025*span;
+right=max([T.x;P.x+u])+.025*span;
+bottom=min([T.y;P.y+v])-.02*span;
+top=max([T.y;P.y+v])+.035*span;
 axis(ax,'equal'); xlim(ax,[left right]); ylim(ax,[bottom top+.023*span]);
 ink=[.08 .18 .3];
 quiver(ax,P.x,P.y,u,v,0,'Color',ink,'LineWidth',1.2,'MaxHeadSize',.65);

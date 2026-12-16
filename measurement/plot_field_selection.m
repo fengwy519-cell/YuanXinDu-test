@@ -13,20 +13,7 @@ else
 end
 assert(r.summary.ready,'请选择已确认且通过融合核验的 fusion.mat');
 T=r.overlap_observations; M=r.report.sensitivity; P=r.report.points; W=r.report.worst;
-A=T(:,{'obs','fov','id','x','y','group','ok','reason','infield','clearance_mm','rms_u','rms_v','nz','tx_corrected','ty_corrected'});
-A.in_result=ismember(T.obs,P.obs);
-A.max_pair=ismember(T.obs,W.obs);
-A.pair_ids=strings(height(T),1); A.bias_used=false(height(T),1);
-A.status=repmat("重合去重",height(T),1);
-A.status(~T.infield)="范围外"; A.status(~T.ok)="单场未通过";
-A.status(A.in_result)="采用";
-for i=1:height(M)
- k=ismember(T.obs,[M.obs_a(i) M.obs_b(i)]);
- A.pair_ids(k)=strtrim(A.pair_ids(k)+" "+string(M.match_id(i)));
- if M.usable(i), A.bias_used(k)=true; end
- if M.exclude_point(i), A.status(k)="人工排除"; end
-end
-assert(nnz(A.in_result)==height(P)&&nnz(A.max_pair)==2,'Observation IDs inconsistent');
+A=field_selection_table(r);
 writetable(A,fullfile(out,'PatternSelection.csv'));
 if isstruct(source)&&~r.config.plots, return; end
 ids=unique(T.fov); n=numel(ids); cols=min(n,7); rows=ceil(n/cols);
@@ -34,19 +21,7 @@ h=590+260*rows;
 f=figure('Visible','off','Color','w','Position',[30 30 1700 h]);
 guard=onCleanup(@()close(f)); pal=measurement_plot_style(f);
 ax=axes(f,'Position',[.055 (h-394)/h .91 325/h]); hold(ax,'on');
-colors=pal(1+mod(T.fov-1,size(pal,1)),:);
-scatter(ax,T.x,T.y,35,colors,'o','LineWidth',1.1);
-scatter(ax,T.x(A.in_result),T.y(A.in_result),22,colors(A.in_result,:),'filled');
-bad=A.status=="单场未通过"|A.status=="范围外";
-plot(ax,T.x(bad),T.y(bad),'x','Color',[.4 .4 .4],'MarkerSize',9);
-exc=A.status=="人工排除";
-plot(ax,T.x(exc),T.y(exc),'s','Color',[.95 .42 0],'MarkerSize',10);
-field_vectors(ax,P,W);
-for i=1:height(M)
- k=ismember(T.obs,[M.obs_a(i) M.obs_b(i)]);
- text(ax,mean(T.x(k)),mean(T.y(k)),sprintf('  %d',M.match_id(i)), ...
-  'FontSize',9,'Color',[.22 .22 .22],'VerticalAlignment','bottom');
-end
+colors=draw_field_map(ax,T,A,M,P,W,pal);
 title(ax,'全视场主光线相对倾角与重合图案配对编号','FontSize',15);
 note=@(y,s) annotation(f,'textbox',[.015 1-y/h .97 32/h],'String',s, ...
  'EdgeColor','none','HorizontalAlignment','center','FontSize',12,'Interpreter','none');

@@ -43,6 +43,43 @@ assert(isequaln(pairs,plot_overlap_consistency(legacy)));
 assert(r.report.summary.U_cond_k2_mrad<1e-8&&height(r.report.worst)==2);
 assert(max(abs(sum(r.report.L,2)-1))<1e-10);
 assert(isfile(fullfile(r.output,'Measurement.csv')));
+% Headless smoke check of selection callbacks even without raw TIFF files.
+results=q; resultfile=fullfile(q.output,'results.mat'); save(resultfile,'results');
+gui=review_field_patterns(fullfile(r.output,'fusion.mat'),resultfile,q.output);
+guiGuard=onCleanup(@()delete(gui));
+picker=findobj(gui,'Tag','observations'); set(picker,'Value',2);
+feval(get(picker,'Callback'),picker,[]);
+assert(get(findobj(gui,'Tag','include'),'Value')==A.in_result(2));
+assert(strcmp(get(findobj(gui,'Tag','save'),'Enable'),'off'));
+clear guiGuard
+% Reviewed subset: remove the -8 mm endpoint and reselect the extreme pair.
+rc=opt; rc.confirmed=true; rc.plots=false;
+A0=pattern_review_plan(r,q);
+rc.review_baseline=r.report.summary; rc.pattern_review=A0;
+same=run_field_fusion(q,rc,true);
+assert(isequaln(same.report.draws_mrad,r.report.draws_mrad));
+cut=A0; k=cut.fov==2&cut.id==3; cut.include(k)=false; cut.note(k)="test crop";
+rc.pattern_review=cut;
+trial=run_field_fusion(q,rc,true);
+assert(isempty(trial.output)&&isempty(trial.final_output)&&height(trial.fused)==3);
+assert(abs(trial.summary.relative_xy_mrad-.25)<1e-4&&trial.summary.excluded_points==1);
+assert(~ismember(cut.obs(k),trial.report.worst.obs)&&all(trial.report.L(:,k)==0));
+reviewed=run_field_fusion(q,rc);
+assert(isequaln(reviewed.report.draws_mrad,trial.report.draws_mrad));
+assert(isfile(fullfile(reviewed.output,'PatternReview.csv'))&&~strcmp(reviewed.output,r.output));
+assert(reviewed.selection.status(k)=="人工排除");
+% Explicit substitution keeps one representative and both bias observations.
+swap=A0; g=swap.group==swap.group(r.pairs.obs_a(1));
+swap.include(g)=~swap.include(g); swap.note(g)="switch";
+rc.pattern_review=swap; trial=run_field_fusion(q,rc,true);
+assert(isequal(trial.fused.obs,swap.obs(swap.include))&&trial.edges.n_fit==2);
+rc.pattern_review.block_bias(r.pairs.obs_a(1))=true;
+trial=run_field_fusion(q,rc,true);
+assert(~trial.summary.ready&&trial.edges.n_fit==1&&isempty(trial.final_output));
+rc.pattern_review.include(g)=true;
+caught=false;
+try, run_field_fusion(q,rc,true); catch err, caught=contains(err.message,'每个物理位置'); end
+assert(caught);
 % A local non-linear disturbance changes the uncertainty, not the symmetric slope.
 ii=q.zstats.fov==1&q.zstats.id==3;
 q.zstats.u(ii)=q.zstats.u(ii)+.01*q.zstats.z(ii).^2;

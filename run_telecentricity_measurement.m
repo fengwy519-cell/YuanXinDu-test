@@ -1,15 +1,17 @@
 function session=run_telecentricity_measurement()
-% V0.9.3.1 Desktop entry. Existing numerical functions remain independently usable.
+% V0.9.3.4 Desktop entry. Existing numerical functions remain independently usable.
 addpath(fullfile(fileparts(mfilename('fullpath')),'measurement'));
 session=struct('quality_file','','results_file','','preview_dir','','fusion_dir','','final_dir','');
 items={'1  新实验：从原始 TIFF 到全视场结果','2  仅运行图像参数寻优', ...
  '3  从 center_quality.mat 开始单视场解算','4  从 results.mat 开始跨视场融合', ...
  '5  从 study_manifest.mat 重新排名','6  从 fusion.mat 补绘重合图案一致性图', ...
- '7  查看本次测量配置与结果'};
-[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.3.1','PromptString','选择起点', ...
+ '7  查看本次测量配置与结果','8  图案复核与远心度重算（fusion.mat）'};
+[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.3.4','PromptString','选择起点', ...
  'ListString',items,'SelectionMode','single','ListSize',[465 195],'OKString','开始','CancelString','取消');
 if ~ok, return; end
-if mode==7
+if mode==8
+ review_field_patterns(); return
+elseif mode==7
  file=pick('*.mat','选择 center_quality.mat、results.mat 或 fusion.mat');
  if ~isempty(file), inspect_run(file); end
  return
@@ -40,7 +42,7 @@ if ismember(mode,[1 2 5])
  session.quality_file=fullfile(a.output,'center_quality.mat');
  show_dir(a.output);
  if isempty(a.recommended_cfg)
-  warndlg('无推荐方案，请检查中心定位、有效覆盖率及配准质量。','寻优结果'); return
+  warndlg('无推荐方案，请检查中心定位、有效覆盖率及公共帧数。','寻优结果'); return
  end
  if mode==2, return; end
  if ~proceed(sprintf('请检查 02_Field_Quality.png 及各场覆盖率。\n推荐阈值算法 %s，设定值 %.0f DN。', ...

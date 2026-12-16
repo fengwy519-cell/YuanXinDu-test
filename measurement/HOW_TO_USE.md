@@ -44,6 +44,7 @@ Windows 自动打开阶段目录。其他平台或打开失败时按命令窗口
 |完整寻优结果|第 4 节|center_quality.mat，保留 Studies|
 |旧扫描需要按完整圆规则重排|第 7 节|study_manifest.mat|
 |单场解算完成，准备融合或重算不确定度|第 5 节|02_SingleFOV/Run_*/results.mat|
+|交互复核、换点与重算|菜单 8|确认版 fusion.mat 及对应 results.mat，预览另需原始 TIFF|
 |只补重合图|第 7 节|fusion.mat|
 
 正式入口依次是 `optimize_threshold_folder → run_single_fov → run_field_fusion`。最后一个入口先预览，确认同名点后再运行一次。旧版 run_measurement、run_raw_measurement、run_cross_fov 和 run_fov_bias 无需手动串联。根目录仿真文档的相机参数不适用于这条实测流程。
@@ -273,3 +274,13 @@ motion_quality.csv 的 motion_valid_frames 现统计有足够参考的帧数，c
 工作簿“图案取舍”按 fov、id 定位。in_result 为最终代表，bias_used 为参与偏置估计，max_pair 为最大差点对。两侧均可参与估计，但每个物理点只留一个代表。检查 clearance_mm、rms_u/v、nz 和 reason 后再决定是否复核。未进入零位参考图案集的轮廓无法在此显示。
 
 V0.9.3.2 已有确认结果可运行 addpath('measurement') 后执行 A=plot_field_selection(); 选择 03_FieldFusion 确认目录的 fusion.mat。在原 MAT 同级生成 FieldSelection.png 和 PatternSelection.csv，不更改旧汇报包。
+
+## V0.9.3.4 图案复核与远心度重算
+
+在项目根目录运行 `run_telecentricity_measurement`，选 8 并打开 03_FieldFusion/Confirm_*/fusion.mat。也可运行 `addpath('measurement'); review_field_patterns()`。支持从已通过核验的 Review_* 继续复核。保留对应的 02_SingleFOV/Run_*/results.mat。若文件迁移，可手动选择。预览使用原始 X_坐标.tif，按实际采集顺序索引。可用“定位原图”指定整批目录。缺图时仍可查看已有测量记录和试算。
+
+1. 点全场分布图选择物理位置，点下方当前视场的图案或右侧列表选择具体 FOV-P。最大差点 A/B 跳转至最近一次计算的两个端点。“切换重合观测”只切换查看对象。
+2. 切换 Z 和帧查看原始裁片、二值图和外圆。先用原配置处理完整图像，再截取相同区域。绿色为重算外圆，橙色为圆心。原记录识别成功的帧还会校验圆心与残差。如有不符先检查路径。帧统计标记、该 Z 是否用于斜率拟合分别列出。
+3. “采用该观测”控制最终点集。取消当前代表会移除该物理位置，勾选另一侧则替换代表。单场不合格、超范围及先前按配对整体排除的点不可强行启用。偏置估计单独控制，勾选退出会停用所有涉及该观测的有效配对。如怀疑该观测本身错误，需同时检查两个选项。不能仅因倾角较大而排除。记录原因时会保存当时查看的 Z 和帧。
+4. 点击“试算远心度与 U”。重算偏置、最大差点对、场均值及条件扩展不确定度。原有质量门限和模拟参数不变，未通过融合核验不能另存。试算前上图和统计仍表示上次计算，下方局部图与列表表示待试算选择。可恢复打开时的选择。
+5. “确认并另存结果”新建 03_FieldFusion/Review_* 和 04_FinalResults/Review_*，保留原结果。复核记录见 PatternReview.csv 和工作簿“人工复核记录”“复核前结果”。Matching 子目录记录选点前的空间匹配，以 PatternSelection.csv 和最终汇报包核查实际选点。去掉边缘点可能缩小测量范围，报告应核对点数和坐标范围；条件不确定度未包含人工选点引入的模型选择风险。
