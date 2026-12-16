@@ -135,7 +135,7 @@ opt=rank_center_quality([]); % 选择旧study_manifest.mat，不需要原始TIFF
 winopen(opt.output);
 ```
 新扫描入口optimize_threshold_folder([],cfg)。固定每FOV的Z=0投票参考ID；逐帧整图IsoData/Otsu+DN偏置（fixed单独扫描）；默认无去噪，IsoData默认256级。完整圆填孔、连通域几何筛选、0.5等值线、自由圆心/半径鲁棒拟合，72角度区间均权，MAD尺度Huber型权重；RMS为最终未加权径向残差。每帧QC：参考半径比0.55–1.45、中心偏移<=8px、圆形度>=0.75、RMS<=1px；参考识别另有半径20%及圆形度0.85门限。
-同Z灰度配准独立估计整体平移，不改原图。各Pattern对每个有效Z计算二维样本SD，再跨有效Z均方根；Raw SD在相同帧集合不扣整体位移。Circle RMS90为同一有效Z组和帧的径向RMS P90；跨Pattern再取P90（nearest rank ceil(0.9N)）。初筛每Z有效帧>=80%、有效Z>=7、总体有效帧>=75%，全部参考Pattern通过。共同完整圆且运动有效帧用于初筛合格候选公平比较，全局可比较率>=95%、单FOV>=90%。依次按最差FOV SD90、最差FOV RMS90、全局SD90、全局RMS90排序，覆盖率末级排序。Pareto为独立两指标，无CQI、阈值扰动及跨Z拟合。图1为公共数据排名；图2为选中参数自身有效帧统计，x表示数据不足。BestPatterns/BestFOVs为公共排名，SelectedPatterns/SelectedFOVs/SelectedSummary/SelectedExclusions为选中参数独立统计。Guide_CN包含字段释义。未在MATLAB执行验证。
+同一视场、同一 Z 内，先分别减去各图案各候选的帧间中位坐标，再对入围候选取中位数。评价某图案时，按 X、Y 分别取其他图案位移的中位数，各候选共用这份估计。每帧至少 4 个公共图案（各自达到该 Z 帧数要求），留出被评图案后仍有至少 3 个参考。任一帧不足则整组 Z 用原始重复性，保留有效圆心。补偿仅用于重复性统计，不改跨 Z 斜率拟合输入。各Pattern对每个有效Z计算二维样本SD，再跨有效Z均方根；Raw SD在相同帧集合不扣整体位移。Circle RMS90为同一有效Z组和帧的径向RMS P90；跨Pattern再取P90（nearest rank ceil(0.9N)）。初筛每Z有效帧>=80%、有效Z>=7、总体有效帧>=75%，全部参考Pattern通过。共同完整圆且运动有效帧用于初筛合格候选公平比较，全局可比较率>=95%、单FOV>=90%。依次按最差FOV SD90、最差FOV RMS90、全局SD90、全局RMS90排序，覆盖率末级排序。Pareto为独立两指标，无CQI、阈值扰动及跨Z拟合。图1为公共数据排名；图2为选中参数自身有效帧统计，x表示数据不足。BestPatterns/BestFOVs为公共排名，SelectedPatterns/SelectedFOVs/SelectedSummary/SelectedExclusions为选中参数独立统计。Guide_CN包含字段释义。未在MATLAB执行验证。
 
 ## V0.7.0–V0.7.3 单视场远心度解算
 

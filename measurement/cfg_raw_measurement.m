@@ -17,6 +17,5 @@ c.export_annotated_stack=false;
 c.run_label='Raw';
 c.refine=cfg_refine_measurement();
 c.center_quality=struct('min_frame_fraction',.8,'min_z',7,'min_coverage',.75, ...
- 'motion_enable',true,'motion_max_px',2,'motion_agreement_px',.15,'motion_min_corr',.80, ...
  'min_compared_fraction',.95,'min_fov_compared_fraction',.90);
 end

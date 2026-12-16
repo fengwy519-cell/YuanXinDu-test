@@ -257,3 +257,11 @@ r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快�
 - 排查时用 Summary.png 分开查看未补偿 X、Y 和各场半差，再用 Overlap_Z.png 查看各图案运动轨迹。可选逐图案拟合图仅在 sc.export_plots=true 时生成。
 - 旧图不会自动刷新。重新运行相应阶段生成中文图；单独补一致性图会更新原目录的同名 PNG 和 CSV。
 
+
+## V0.9.3.2 同 Z 圆心公共位移
+
+旧扫描选择入口 5，打开 01_ImageOptimization/study_manifest.mat，保留同级 Studies。新结果写入 ReRank_*。旧灰度配准标记自动忽略。后续从新目录的 center_quality.mat 开始，直接加载旧 results.mat 会沿用旧选参。
+
+同一视场、同一 Z 内，先分别减去各图案各候选的帧间中位坐标，再对入围候选取中位数。评价某图案时，按 X、Y 分别取其他图案位移的中位数，各候选共用这份估计。每帧至少 4 个公共图案（各自达到该 Z 帧数要求），留出被评图案后仍有至少 3 个参考。任一帧不足则整组 Z 用原始重复性，保留有效圆心。补偿仅用于重复性统计，不改跨 Z 斜率拟合输入。
+
+motion_quality.csv 的 motion_valid_frames 现统计有足够参考的帧数，compensation_used 为整组实际补偿标记。selected_patterns.csv 对照 raw_SD_px 与 repeat_SD_px，lost_motion_frames 为兼容列，恒为零。几何覆盖、公共帧及有效 Z 门限仍生效。新旧版本的运动统计不可直接比较。
