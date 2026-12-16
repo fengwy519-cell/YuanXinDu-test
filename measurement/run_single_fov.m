@@ -25,9 +25,11 @@ z=cfg.z_mm(:); nz=numel(z); nf=cfg.nframe;
 assert(all(isfinite(z))&&numel(unique(z))==nz&&nz>=c.min_z,'Invalid Z sampling');
 if isempty(c.min_frames), c.min_frames=ceil(.8*nf); end
 assert(c.min_frames<=nf&&c.min_patterns>=3&&c.common_fraction>.5&&c.common_fraction<=1,'Invalid joint QC');
-F=table(); T=table(); C=table(); D=cell(size(paths));
+F=table(); T=table(); C=table(); D=cell(size(paths)); rawFiles=cell(size(paths));
 for f=1:numel(paths)
- b=load(paths{f},'r'); r=b.r; h=r.config; P=r.reference; np=height(P);
+ b=load(paths{f},'r'); r=b.r; h=r.config; P=r.reference;
+ if isfield(r,'source_file'), rawFiles{f}=r.source_file; end
+ np=height(P);
  assert(np>0&&numel(unique(P.id))==np,'Missing or duplicate reference IDs');
  assert(h.x_mm(1)==cfg.x_mm(f)&&isequal(h.z_mm(:),z)&&h.nframe==nf&&h.pixel_um==cfg.pixel_um&&isequal(h.R,cfg.R),'Acquisition mismatch in FOV %d',f);
  assert(h.denoise_median_size==cfg.denoise_median_size&&h.threshold_hist_bins==cfg.threshold_hist_bins,'Preprocessing mismatch');
@@ -57,7 +59,7 @@ for f=1:numel(paths)
  F=[F;g];
 end
 q.config=cfg; q.frames=F; q.patterns=T; q.coverage=C; q.detected=D;
-q.output=root; q.study_paths=paths; q.selection_file=file; q.single_fov_version='0.7.3';
+q.output=root; q.study_paths=paths; q.raw_files=rawFiles; q.selection_file=file; q.single_fov_version='0.7.3';
 out=measurement_run_dir(measurement_project_root(root),'02_SingleFOV','Run');
 results=refine_measurement(q,c,[],out);
 end

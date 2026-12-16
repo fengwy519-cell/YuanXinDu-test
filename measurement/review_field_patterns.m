@@ -26,7 +26,7 @@ initial=pattern_review_plan(base,q); plan=initial; current=base;
 T=base.overlap_observations; c=q.config;
 [~,zero]=min(abs(c.z_mm)); index=find(T.obs==base.report.worst.obs(1),1);
 names=compose("F%d-P%d",T.fov,T.id);
-root=measurement_project_root(q.output); paths=cell(numel(c.x_mm),1);
+root=measurement_project_root(q.output); paths=review_image_paths(q,root,rawdir);
 lastFile=''; info=[]; dirty=false; busy=false;
 fig=figure('Name','全视场图案复核','NumberTitle','off','MenuBar','none','ToolBar','none', ...
  'Units','normalized','Position',[.035 .08 .93 .83],'Visible','off','CloseRequestFcn',@closeReview);
@@ -41,7 +41,7 @@ set(list,'Tag','observations','Value',index);
 btn([.025 .035 .132 .06],'最大差点 A',@(~,~)worst(1));
 btn([.166 .035 .132 .06],'最大差点 B',@(~,~)worst(2));
 other=btn([.307 .035 .145 .06],'切换重合观测',@nextPeer);
-btn([.461 .035 .146 .06],'恢复打开时选点',@reset);
+btn([.461 .035 .146 .06],'恢复原始选点',@reset);
 detail=label([.631 .813 .354 .106],''); set(detail,'FontSize',10,'ForegroundColor',ink);
 raw=axes('Parent',fig,'Position',[.634 .55 .164 .216]);
 mask=axes('Parent',fig,'Position',[.815 .55 .164 .216]);
@@ -111,12 +111,20 @@ set(fig,'Visible','on'); refreshView();
  function refreshView()
   t=T(index,:); A=field_selection_table(current); W=current.report.worst;
   B=base.report.summary; S=current.report.summary;
-  set(header,'String',sprintf('打开时  %.4f ± %.4f mrad      上次计算  %.4f ± %.4f mrad    U (k=2)     %d 个测量点', ...
-    B.relative_xy_mrad,B.U_cond_k2_mrad,S.relative_xy_mrad,S.U_cond_k2_mrad,height(current.report.points)));
+  baseline=sprintf('%.4f ± %.4f mrad',B.relative_xy_mrad,B.U_cond_k2_mrad);
+  if dirty
+   heading=sprintf('复核前  %s    |    已选 %d 点，待试算',baseline,nnz(plan.include));
+  elseif isequaln(plan,initial)
+   heading=sprintf('全视场相对远心度  %s    |    %d 个测量点',baseline,B.dedup_count);
+  else
+   heading=sprintf('复核前  %s    |    复核后（试算）  %.4f ± %.4f mrad    |    %d 个测量点', ...
+    baseline,S.relative_xy_mrad,S.U_cond_k2_mrad,S.dedup_count);
+  end
+  set(header,'String',[heading '    ·    条件扩展不确定度 (k=2)']);
   cla(map,'reset'); colors=draw_field_map(map,T,A,current.pairs,current.report.points,W,pal);
   plot(map,t.x,t.y,'o','MarkerSize',18,'Color',[0 .65 .72],'LineWidth',2);
   caption='全视场主光线相对倾角与配对编号';
-  if dirty, caption='上次计算的倾角与点对（新选择待试算）'; end
+  if dirty, caption='全视场倾角与点对（尚未应用新选择）'; end
   title(map,caption);
   cla(localAx,'reset'); hold(localAx,'on'); grid(localAx,'on');
   rows=find(T.fov==t.fov); tags=repmat("未采用",height(T),1);
@@ -143,12 +151,12 @@ set(fig,'Visible','on'); refreshView();
   set(take,'Value',plan.include(index),'Enable',onoff(plan.eligible(index)));
   set(block,'Value',plan.block_bias(index),'Enable',onoff(plan.linked(index)));
   pair=A.pair_ids(index); if strlength(pair)==0, pair="无"; end
-  set(detail,'String',sprintf('%s    X %+.3f   Y %+.3f mm    配对 %s\n边界余量 %.3f mm    有效 Z %d    拟合 RMS (%.3f, %.3f) px\n上次计算：%s    参与偏置 %d    %s', ...
+  set(detail,'String',sprintf('%s    X %+.3f   Y %+.3f mm    配对 %s\n边界余量 %.3f mm    有效 Z %d    拟合 RMS (%.3f, %.3f) px\n图中状态：%s    参与偏置 %d    %s', ...
    char(names(index)),t.x,t.y,char(pair),t.clearance_mm,t.nz,t.rms_u,t.rms_v,char(A.status(index)),A.bias_used(index),char(t.reason)));
   set(saveBtn,'Enable',onoff(~dirty&&~isequaln(plan,initial)));
   set(test,'Enable',onoff(dirty));
   hint='勾选另一观测可替换重合点。取消采用仅改变测量点集；偏置参与单独控制。';
-  if dirty, hint='选择已改变，请先试算。上图及数值仍为上次计算结果。'; end
+  if dirty, hint='选点已更改，点击试算后更新全场图和最大差点对。'; end
   set(state,'String',sprintf('当前选择 %d 点    最大差点对 F%d-P%d / F%d-P%d\n%s\n%s', ...
    nnz(plan.include),W.fov(1),W.id(1),W.fov(2),W.id(2),hint,char(plan.note(index))));
   preview();
@@ -157,35 +165,15 @@ set(fig,'Visible','on'); refreshView();
  function locate(~,~)
   folder=uigetdir(pwd,'选择包含 X_坐标.tif 的原始图像目录');
   if isequal(folder,0), return; end
-  rawdir=folder; paths(:)={''}; lastFile=''; preview();
- end
- function path=imagePath(fov)
-  expected=sprintf('X_%g.tif',c.x_mm(fov));
-  if ~isempty(rawdir), path=fullfile(rawdir,expected); return; end
-  if isempty(paths{fov})
-   path='';
-   manifest=fullfile(root,'01_ImageOptimization','FOV_Manifest.csv');
-   if isfile(manifest)
-    m=readtable(manifest,'TextType','string');
-    ix=find(m.fov==fov & m.x_mm==c.x_mm(fov),1);
-    if ~isempty(ix), path=char(m.raw_file(ix)); end
-   end
-   if ~isfile(path)&&isfield(q,'study_paths')
-    fname=q.study_paths{fov};
-    if isfile(fname)
-     study=load(fname,'r'); path=study.r.source_file;
-    end
-   end
-   if ~isfile(path), path=fullfile(fileparts(fileparts(root)),expected); end
-   paths{fov}=path;
-  end
-  path=paths{fov};
+  paths=review_image_paths(q,root,folder); lastFile=''; preview();
  end
  function preview(varargin)
+  set(msg,'TooltipString','');
   cla(raw,'reset'); cla(mask,'reset'); axis(raw,'off'); axis(mask,'off');
   try
-   t=T(index,:); path=imagePath(t.fov);
-   assert(isfile(path),'请点击“定位原图”，选择含 X_%g.tif 的目录。',c.x_mm(t.fov));
+   t=T(index,:); path=paths{t.fov};
+   assert(~isempty(path)&&isfile(path),'请点击“定位原图”，选择含 X_%g.tif 的目录。',c.x_mm(t.fov));
+   set(msg,'TooltipString',path);
    if ~strcmp(lastFile,path), info=imfinfo(path); lastFile=path; end
    v=review_pattern_frame(q,t,get(zpick,'Value'),get(frame,'Value'),path,info);
    imagesc(raw,v.x,v.y,v.raw); imagesc(mask,v.x,v.y,~v.mask,[0 1]);
