@@ -29,25 +29,30 @@ names=compose("F%d-P%d",T.fov,T.id);
 root=measurement_project_root(q.output); paths=review_image_paths(q,root,rawdir);
 lastFile=''; info=[]; dirty=false; busy=false;
 fig=figure('Name','全视场图案复核','NumberTitle','off','MenuBar','none','ToolBar','none', ...
- 'Units','normalized','Position',[.035 .08 .93 .83],'Visible','off','CloseRequestFcn',@closeReview);
+ 'Units','normalized','Position',[.02 .055 .96 .88],'Visible','off','CloseRequestFcn',@closeReview);
 pal=measurement_plot_style(fig); set(fig,'DefaultUicontrolFontSize',10);
 ink=[.05 .22 .37]; blue=[.02 .36 .57];
 header=label([.025 .925 .95 .055],''); set(header,'FontSize',12,'FontWeight','bold','ForegroundColor',ink);
-map=axes('Parent',fig,'Units','normalized','Position',[.055 .59 .545 .27]);
-label([.02 .482 .60 .05],'实心圆 采用    空心圆 重合去重    灰叉 不可用    橙框 人工排除    红框 最大角度差    青圈 当前');
-localAx=axes('Parent',fig,'Position',[.06 .185 .31 .22]);
-list=ui('listbox',[.407 .128 .20 .316],cellstr(names),@selectList);
+tabs=uitabgroup(fig,'Units','normalized','Position',[.012 .111 .605 .814],'Tag','reviewTabs');
+home=uitab(tabs,'Title','全视场复核','Tag','field','BackgroundColor','w');
+map=axes('Parent',home,'Units','normalized','Position',[.088 .61 .865 .302]);
+uicontrol(home,'Style','text','Units','normalized','Position',[.005 .455 .99 .065], ...
+ 'String','实心圆 采用    空心圆 重合去重    灰叉 不可用    橙框 人工排除    红框 最大差点对    青圈 当前', ...
+ 'BackgroundColor','w','FontSize',9);
+localAx=axes('Parent',home,'Position',[.086 .109 .49 .27]);
+list=uicontrol(home,'Style','listbox','Units','normalized','Position',[.642 .042 .34 .37], ...
+ 'String',cellstr(names),'Callback',@selectList,'BackgroundColor','w','Interruptible','off');
 set(list,'Tag','observations','Value',index);
 btn([.025 .035 .132 .06],'最大差点 A',@(~,~)worst(1));
 btn([.166 .035 .132 .06],'最大差点 B',@(~,~)worst(2));
 other=btn([.307 .035 .145 .06],'切换重合观测',@nextPeer);
 btn([.461 .035 .146 .06],'恢复原始选点',@reset);
-detail=label([.631 .813 .354 .106],''); set(detail,'FontSize',10,'ForegroundColor',ink);
+detail=label([.631 .803 .362 .119],''); set(detail,'FontSize',9,'ForegroundColor',ink,'Tag','patternSummary');
 raw=axes('Parent',fig,'Position',[.634 .55 .164 .216]);
 mask=axes('Parent',fig,'Position',[.815 .55 .164 .216]);
-zpick=ui('popupmenu',[.635 .477 .147 .05],cellstr(compose("Z  %+.3g mm",c.z_mm(:))),@preview);
+zpick=ui('popupmenu',[.635 .477 .147 .05],cellstr(compose("Z  %+.3g mm",c.z_mm(:))),@sampleChanged);
 set(zpick,'Value',zero,'Tag','z');
-frame=ui('popupmenu',[.792 .477 .083 .05],cellstr(compose("帧 %d",(1:c.nframe)')),@preview);
+frame=ui('popupmenu',[.792 .477 .083 .05],cellstr(compose("帧 %d",(1:c.nframe)')),@sampleChanged);
 set(frame,'Value',ceil(c.nframe/2),'Tag','frame');
 btn([.884 .48 .094 .05],'定位原图',@locate);
 overlay=ui('checkbox',[.635 .428 .34 .042],'叠加外圆拟合轮廓与圆心',@preview);
@@ -62,7 +67,18 @@ test=btn([.635 .035 .155 .06],'试算远心度与 U',@simulate);
 saveBtn=btn([.801 .035 .177 .06],'确认并另存结果',@publish);
 set(saveBtn,'BackgroundColor',blue,'ForegroundColor','w','Enable','off','Tag','save');
 set(test,'Tag','trial');
+syncQuality=review_quality_tabs(tabs,q,@pickSample);
+tabs.SelectedTab=home;
 set(fig,'Visible','on'); refreshView();
+
+ function pickSample(scanIndex,k)
+  set(zpick,'Value',scanIndex); set(frame,'Value',k);
+  sampleChanged();
+ end
+ function sampleChanged(varargin)
+  syncQuality(T.fov(index),T.id(index),get(zpick,'Value'),get(frame,'Value'));
+  preview();
+ end
 
  function h=ui(style,pos,str,cb)
   h=uicontrol(fig,'Style',style,'Units','normalized','Position',pos,'String',str, ...
@@ -151,15 +167,31 @@ set(fig,'Visible','on'); refreshView();
   set(take,'Value',plan.include(index),'Enable',onoff(plan.eligible(index)));
   set(block,'Value',plan.block_bias(index),'Enable',onoff(plan.linked(index)));
   pair=A.pair_ids(index); if strlength(pair)==0, pair="无"; end
-  set(detail,'String',sprintf('%s    X %+.3f   Y %+.3f mm    配对 %s\n边界余量 %.3f mm    有效 Z %d    拟合 RMS (%.3f, %.3f) px\n图中状态：%s    参与偏置 %d    %s', ...
-   char(names(index)),t.x,t.y,char(pair),t.clearance_mm,t.nz,t.rms_u,t.rms_v,char(A.status(index)),A.bias_used(index),char(t.reason)));
+  flags={'否','是'};
+  p=q.patterns(q.patterns.fov==t.fov&q.patterns.id==t.id,:);
+  qc='单场通过';
+  if ~t.ok
+   qc='单场未通过';
+   if ismember('qc_reason',p.Properties.VariableNames)
+    switch string(p.qc_reason)
+     case "too_few_z", qc='有效 Z 不足';
+     case "rms", qc='轨迹残差超限';
+     case "residual_U", qc='残差不确定度超限';
+     case "frame_sd", qc='帧间标准差超限';
+    end
+   end
+  end
+  set(detail,'String',sprintf(['%s    X %+.3f   Y %+.3f mm    配对 %s\n' ...
+   '边界余量 %.3f mm    拟合 Z %d/%d    %s\n圆心轨迹线性拟合 RMS (U, V) = (%.3f, %.3f) px\n' ...
+   '图中状态：%s    参与偏置：%s'],char(names(index)),t.x,t.y,char(pair),...
+   t.clearance_mm,t.nz,numel(c.z_mm),qc,p.rms_u,p.rms_v,char(A.status(index)),flags{1+A.bias_used(index)}));
   set(saveBtn,'Enable',onoff(~dirty&&~isequaln(plan,initial)));
   set(test,'Enable',onoff(dirty));
   hint='勾选另一观测可替换重合点。取消采用仅改变测量点集；偏置参与单独控制。';
   if dirty, hint='选点已更改，点击试算后更新全场图和最大差点对。'; end
   set(state,'String',sprintf('当前选择 %d 点    最大差点对 F%d-P%d / F%d-P%d\n%s\n%s', ...
    nnz(plan.include),W.fov(1),W.id(1),W.fov(2),W.id(2),hint,char(plan.note(index))));
-  preview();
+  sampleChanged();
  end
 
  function locate(~,~)
@@ -186,7 +218,7 @@ set(fig,'Visible','on'); refreshView();
     end
    end
    title(raw,sprintf('原图 · 第 %d 页',v.page)); title(mask,sprintf('二值图 · %.1f DN',v.threshold));
-   set(msg,'ForegroundColor',ink,'String',sprintf('%s    中值窗口 %d    圆拟合 RMS %.3f px\n识别 %d    帧纳入统计 %d    Z 纳入拟合 %d    %s', ...
+   set(msg,'ForegroundColor',ink,'String',sprintf('%s    中值窗口 %d    圆拟合 RMS %.3f px\n识别 %d    帧保留 %d    Z 纳入拟合 %d    %s', ...
     char(c.threshold_method),c.denoise_median_size,v.rms,v.stored_ok,v.kept,v.fit,v.reason));
   catch err
    set(msg,'String',err.message,'ForegroundColor',[.76 .19 .08]);
