@@ -1,7 +1,10 @@
-function r=refine_z_fit(z,m,eligible,c,p,R)
+function [r,diagnostics]=refine_z_fit(z,m,eligible,c,p,R)
 % Stage Z values; no hard span gate. Detect at most one isolated interior
 % sample using leave-one-out prediction normalized by prediction uncertainty.
 r.used=eligible; r.flag=false(size(z)); r.score=nan(size(z)); r.before=fit_line(z,m,eligible,p,R);
+if nargout>1
+ diagnostics.error=nan(size(m)); diagnostics.limit=nan(size(m));
+end
 ix=find(eligible); n=numel(ix);
 if n>=max(5,c.min_z+1)
  for j=1:n
@@ -11,6 +14,9 @@ if n>=max(5,c.min_z+1)
   h=[1 z(k)]*((A'*A)\[1;z(k)]);
   pred=abs(m(k,:)-[1 z(k)]*B);
   threshold=max(c.z_outlier_floor_px,c.z_outlier_k*s*sqrt(1+h));
+  if nargout>1
+   diagnostics.error(k,:)=pred; diagnostics.limit(k,:)=threshold;
+  end
   r.score(k)=max(pred./threshold);
  end
  [score,order]=sort(r.score(ix),'descend'); k=ix(order(1));

@@ -27,8 +27,8 @@ note=@(y,s) annotation(f,'textbox',[.015 1-y/h .97 32/h],'String',s, ...
  'EdgeColor','none','HorizontalAlignment','center','FontSize',12,'Interpreter','none');
 note(460,sprintf('最大角度差点对（红框）    F%d-P%d  (%+.2f, %+.2f) mm      F%d-P%d  (%+.2f, %+.2f) mm      二维角度差 %.4f mrad', ...
  W.fov(1),W.id(1),W.x(1),W.y(1),W.fov(2),W.id(2),W.x(2),W.y(2),2*r.summary.relative_xy_mrad));
-note(508,sprintf('各视场图案编号与取舍    实心圆：采用 %d    空心圆：重合去重 %d    灰叉：未通过或范围外 %d    橙色方框：人工排除 %d', ...
- nnz(A.in_result),nnz(A.status=="重合去重"),nnz(A.status=="单场未通过"|A.status=="范围外"),nnz(A.status=="人工排除")));
+note(508,sprintf('各视场图案编号与取舍    实心圆：采用 %d    空心圆：重合去重 %d    红叉：单场未通过 %d    灰三角：范围外 %d    橙色方框：人工排除 %d', ...
+ nnz(A.in_result),nnz(A.status=="重合去重"),nnz(A.status=="单场未通过"),nnz(A.status=="范围外"),nnz(A.status=="人工排除")));
 for j=1:n
  k=T.fov==ids(j); col=mod(j-1,cols); row=floor((j-1)/cols);
  ax=axes(f,'Position',[.03+.96*col/cols (h-746-260*row)/h .84/cols 181/h]);
@@ -38,7 +38,8 @@ for j=1:n
    case "采用", plot(ax,T.x(i),T.y(i),'o','Color',c,'MarkerFaceColor',c);
    case "重合去重", plot(ax,T.x(i),T.y(i),'o','Color',c);
    case "人工排除", plot(ax,T.x(i),T.y(i),'s','Color',[.95 .42 0],'MarkerSize',9);
-   otherwise, plot(ax,T.x(i),T.y(i),'x','Color',[.4 .4 .4]);
+   case "范围外", plot(ax,T.x(i),T.y(i),'^','Color',[.4 .4 .4]);
+   otherwise, plot(ax,T.x(i),T.y(i),'x','Color',[.78 .12 .13],'LineWidth',1.5);
   end
   if A.max_pair(i), plot(ax,T.x(i),T.y(i),'rs','MarkerSize',12); end
   text(ax,T.x(i),T.y(i),sprintf('  %d',T.id(i)),'FontSize',9);

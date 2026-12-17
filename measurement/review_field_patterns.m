@@ -37,12 +37,23 @@ tabs=uitabgroup(fig,'Units','normalized','Position',[.012 .111 .605 .814],'Tag',
 home=uitab(tabs,'Title','全视场复核','Tag','field','BackgroundColor','w');
 map=axes('Parent',home,'Units','normalized','Position',[.088 .61 .865 .302]);
 uicontrol(home,'Style','text','Units','normalized','Position',[.005 .455 .99 .065], ...
- 'String','实心圆 采用    空心圆 重合去重    灰叉 不可用    橙框 人工排除    红框 最大差点对    青圈 当前', ...
+ 'String','实心 采用    空心 重合去重    红叉 单场未通过    灰三角 范围外    橙框 人工排除    红框 最大差点对    青圈 当前', ...
  'BackgroundColor','w','FontSize',9);
 localAx=axes('Parent',home,'Position',[.086 .109 .49 .27]);
-list=uicontrol(home,'Style','listbox','Units','normalized','Position',[.642 .042 .34 .37], ...
+list=uicontrol(home,'Style','listbox','Units','normalized','Position',[.627 .105 .365 .307], ...
  'String',cellstr(names),'Callback',@selectList,'BackgroundColor','w','Interruptible','off');
-set(list,'Tag','observations','Value',index);
+set(list,'Tag','observations','Value',index,'FontSize',9);
+issues=find(~T.ok);
+if ismember('review_z',q.patterns.Properties.VariableNames)
+ [~,qrow]=ismember([T.fov T.id],[q.patterns.fov q.patterns.id],'rows');
+ issues=find(~T.ok | q.patterns.review_z(qrow));
+end
+for direction=[-1 1]
+ if direction<0, titleText='上一待查点'; else, titleText='下一待查点'; end
+ uicontrol(home,'Style','pushbutton','Units','normalized','Position',[.627+.094*(1+direction) .023 .174 .065], ...
+  'String',titleText,'Callback',@(~,~)visitIssue(direction),'Enable',onoff(~isempty(issues)), ...
+  'TooltipString','循环查看单场未通过或有超限 Z 保留的观测','FontSize',9);
+end
 btn([.025 .035 .132 .06],'最大差点 A',@(~,~)worst(1));
 btn([.166 .035 .132 .06],'最大差点 B',@(~,~)worst(2));
 other=btn([.307 .035 .145 .06],'切换重合观测',@nextPeer);
@@ -60,14 +71,18 @@ set(overlay,'Value',1);
 msg=label([.635 .359 .345 .067],'');
 take=ui('checkbox',[.635 .319 .35 .049],'采用该观测作为最终测量点（同位置单选）',@editPlan);
 set(take,'Tag','include');
-block=ui('checkbox',[.635 .266 .35 .049],'该观测同时退出场间偏置估计',@editPlan);
+block=ui('checkbox',[.635 .266 .35 .049],'将该观测移出场间偏置估计（单独控制）',@editPlan);
 set(block,'Tag','blockBias');
 state=label([.635 .112 .35 .139],''); set(state,'ForegroundColor',ink);
 test=btn([.635 .035 .155 .06],'试算远心度与 U',@simulate);
 saveBtn=btn([.801 .035 .177 .06],'确认并另存结果',@publish);
 set(saveBtn,'BackgroundColor',blue,'ForegroundColor','w','Enable','off','Tag','save');
 set(test,'Tag','trial');
-syncQuality=review_quality_tabs(tabs,q,@pickSample);
+syncQuality=review_quality_tabs(tabs,q,@pickSample,@selectObservation,@omitPoint);
+review_label(findobj(tabs,'Tag','trajectory'),[.334 .919 .66 .062], ...
+ '切换查看预测误差与阈值。点击图中 Z 位置查看逐帧数据。','trajectoryHint');
+review_label(findobj(tabs,'Tag','uncertainty'),[.334 .919 .66 .062], ...
+ '切换查看计算式、各 Z 的样本数、拟合权重与残差。','uncertaintyHint');
 tabs.SelectedTab=home;
 set(fig,'Visible','on'); refreshView();
 
@@ -103,6 +118,22 @@ set(fig,'Visible','on'); refreshView();
  end
  function selectList(~,~)
   index=get(list,'Value'); refreshView();
+ end
+ function selectObservation(i)
+  index=i; refreshView();
+ end
+ function visitIssue(direction)
+  if direction>0
+   i=find(issues>index,1); if isempty(i), i=1; end
+  else
+   i=find(issues<index,1,'last'); if isempty(i), i=numel(issues); end
+  end
+  selectObservation(issues(i));
+ end
+ function change=omitPoint(obs)
+  assert(~busy&&~dirty,'请先完成当前试算');
+  busy=true; guard=onCleanup(@unlock);
+  change=review_omit_point(q,current,obs);
  end
  function worst(i)
   index=find(T.obs==current.report.worst.obs(i),1); refreshView();
@@ -143,12 +174,21 @@ set(fig,'Visible','on'); refreshView();
   if dirty, caption='全视场倾角与点对（尚未应用新选择）'; end
   title(map,caption);
   cla(localAx,'reset'); hold(localAx,'on'); grid(localAx,'on');
-  rows=find(T.fov==t.fov); tags=repmat("未采用",height(T),1);
-  tags(~plan.eligible)="不可用"; tags(plan.include)="采用"; tags(plan.block_bias)=tags(plan.block_bias)+" · 禁用偏置";
+  rows=find(T.fov==t.fov); tags=A.status;
+  if dirty
+   tags(plan.eligible&~plan.include)="人工排除";
+   tags(plan.eligible&~plan.include&ismember(T.group,T.group(plan.include)))="重合去重";
+   tags(plan.include)="采用";
+  end
+  labels=tags;
+  labels(plan.block_bias)=labels(plan.block_bias)+" · 退出偏置";
+  if dirty, labels="待算 "+labels; end
   for ii=rows'
    col=colors(ii,:); fill='none'; marker='o';
    if plan.include(ii), fill=col; end
-   if ~plan.eligible(ii), marker='x'; col=[.5 .5 .5]; end
+   if tags(ii)=="单场未通过", marker='x'; col=[.78 .12 .13]; end
+   if tags(ii)=="范围外", marker='^'; col=[.4 .4 .4]; end
+   if tags(ii)=="人工排除", marker='s'; col=[.95 .42 0]; end
    plot(localAx,T.x(ii),T.y(ii),marker,'MarkerSize',8,'Color',col,'MarkerFaceColor',fill);
    if A.max_pair(ii), plot(localAx,T.x(ii),T.y(ii),'rs','MarkerSize',13); end
    text(localAx,T.x(ii),T.y(ii),sprintf('  %d',T.id(ii)),'FontSize',9);
@@ -162,36 +202,27 @@ set(fig,'Visible','on'); refreshView();
    set(get(ax,'Children'),'HitTest','off','PickableParts','none');
    set(ax,'ButtonDownFcn',@click,'FontSize',9,'HitTest','on','PickableParts','all');
   end
-  set(list,'String',cellstr(names+"   "+tags),'Value',index);
+  set(list,'String',cellstr(names+"   "+labels),'Value',index);
   set(other,'Enable',onoff(nnz(T.group==t.group)>1));
   set(take,'Value',plan.include(index),'Enable',onoff(plan.eligible(index)));
   set(block,'Value',plan.block_bias(index),'Enable',onoff(plan.linked(index)));
   pair=A.pair_ids(index); if strlength(pair)==0, pair="无"; end
   flags={'否','是'};
   p=q.patterns(q.patterns.fov==t.fov&q.patterns.id==t.id,:);
-  qc='单场通过';
-  if ~t.ok
-   qc='单场未通过';
-   if ismember('qc_reason',p.Properties.VariableNames)
-    switch string(p.qc_reason)
-     case "too_few_z", qc='有效 Z 不足';
-     case "rms", qc='轨迹残差超限';
-     case "residual_U", qc='残差不确定度超限';
-     case "frame_sd", qc='帧间标准差超限';
-    end
-   end
-  end
+  [~,qc]=review_pattern_gates(p,q.refine_config);
+  if ~t.ok, qc=['未通过 · ' qc]; end
   set(detail,'String',sprintf(['%s    X %+.3f   Y %+.3f mm    配对 %s\n' ...
    '边界余量 %.3f mm    拟合 Z %d/%d    %s\n圆心轨迹线性拟合 RMS (U, V) = (%.3f, %.3f) px\n' ...
-   '图中状态：%s    参与偏置：%s'],char(names(index)),t.x,t.y,char(pair),...
+   '计算记录  %s    参与偏置  %s    详见“取舍依据”'],char(names(index)),t.x,t.y,char(pair),...
    t.clearance_mm,t.nz,numel(c.z_mm),qc,p.rms_u,p.rms_v,char(A.status(index)),flags{1+A.bias_used(index)}));
   set(saveBtn,'Enable',onoff(~dirty&&~isequaln(plan,initial)));
   set(test,'Enable',onoff(dirty));
-  hint='勾选另一观测可替换重合点。取消采用仅改变测量点集；偏置参与单独控制。';
+  hint='“取舍依据”可查阈值与重合观测。选点和偏置参与分别控制。';
   if dirty, hint='选点已更改，点击试算后更新全场图和最大差点对。'; end
   set(state,'String',sprintf('当前选择 %d 点    最大差点对 F%d-P%d / F%d-P%d\n%s\n%s', ...
    nnz(plan.include),W.fov(1),W.id(1),W.fov(2),W.id(2),hint,char(plan.note(index))));
-  sampleChanged();
+  syncQuality(t.fov,t.id,get(zpick,'Value'),get(frame,'Value'),current,dirty);
+  preview();
  end
 
  function locate(~,~)
@@ -218,8 +249,7 @@ set(fig,'Visible','on'); refreshView();
     end
    end
    title(raw,sprintf('原图 · 第 %d 页',v.page)); title(mask,sprintf('二值图 · %.1f DN',v.threshold));
-   set(msg,'ForegroundColor',ink,'String',sprintf('%s    中值窗口 %d    圆拟合 RMS %.3f px\n识别 %d    帧保留 %d    Z 纳入拟合 %d    %s', ...
-    char(c.threshold_method),c.denoise_median_size,v.rms,v.stored_ok,v.kept,v.fit,v.reason));
+   set(msg,'ForegroundColor',ink,'String',frameDescription(v,c));
   catch err
    set(msg,'String',err.message,'ForegroundColor',[.76 .19 .08]);
   end
@@ -284,4 +314,30 @@ set(fig,'Visible','on'); refreshView();
    set(state,'String',err.message); errordlg(err.message,'保存失败');
   end
  end
+end
+
+function text=frameDescription(v,c)
+if ~v.stored_ok
+ switch string(v.reason)
+  case "no_component", why='没有找到完整的连通区域';
+  case "boundary_component", why='图案接触图像边缘';
+  case "component_geometry", why='位置、半径或圆度不符合要求';
+  case "ambiguous_component", why='存在多个候选轮廓';
+  case "open_contour", why='轮廓未闭合或采样点不足';
+  case "circle_geometry", why='圆拟合几何条件不足';
+  case "mask_circle_residual"
+   why='圆心、半径或圆周残差超限';
+   if v.rms>c.mask_circle_rms_px
+    why=sprintf('外圆 RMS %.4g > %.4g px',v.rms,c.mask_circle_rms_px);
+   end
+  case "ok", why='本次定位成功，历史失败原因未保存';
+  otherwise, why='未找到有效圆心';
+ end
+ text=sprintf('原记录未识别，未用于拟合\n当前页复算  %s',why);
+else
+ state='参与单场拟合';
+ if ~v.kept, state='帧未保留，原因见逐帧定位'; elseif ~v.fit, state='帧保留，该 Z 未拟合'; end
+ text=sprintf('%s    中值窗口 %d    外圆 RMS %.4g px\n%s', ...
+  char(c.threshold_method),c.denoise_median_size,v.rms,state);
+end
 end
