@@ -33,6 +33,21 @@ assert(all(m.valid([1 2 4 5 6 7]))&&~m.valid(3));
 assert(abs(m.T_mrad(7)-m.T_mrad(1))<1e-10&&abs(m.U_k2_mrad(7)-m.U_k2_mrad(1))<1e-10);
 assert(abs(m.U_k2_mrad(1)-r.report.summary.U_cond_k2_mrad)<1e-10);
 test_edge_study();
+test_locator_study();
+A=q.frames;
+for method=["strict","half","gradient","esf"]
+ A.(method+"_u")=A.u; A.(method+"_v")=A.v; A.(method+"_rms")=A.circle_rms_px;
+end
+k=find(A.stat_keep&A.id==4&A.fov==1,1); A.strict_u(k)=NaN;
+[S,Q,~,models]=locator_compare(A,q,r,zeros(height(r.overlap_observations),1));
+assert(~S.valid(S.method=="M6a 严格半高")&&S.valid(S.method=="M6b 同帧半高"));
+assert(all(S.valid(S.method~="M6a 严格半高"))&&all(Q.ok==Q.original_ok));
+assert(abs(S.T(S.method=="M6c 独立半高")-r.summary.relative_xy_mrad)<1e-8);
+P=r.overlap_observations; P.focus_mm=zeros(height(P),1);
+[~,A.obs]=ismember([A.fov A.id],[P.fov P.id],'rows');
+A.wr=2+A.z.^2; A.wl=A.wr; A.wt=A.wr; A.wb=A.wr;
+R=locator_focus_repeat(A,q,r,models,P);
+assert(height(R)==4&&all(R.u_focus_jackknife_mrad<1e-10));
 Z=q.zstats; Z.fit_used(Z.fov==1&Z.id==4&Z.z==1)=false;
 w=uncertainty_refit(r,q,Z,M.usable,true); assert(~w.valid&&isnan(w.T_mrad));
 use=M.usable; use(1:2)=false; w=uncertainty_refit(r,q,q.zstats,use,false);

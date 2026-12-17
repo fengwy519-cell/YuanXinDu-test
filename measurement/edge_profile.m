@@ -1,7 +1,7 @@
-function [v,profile]=edge_profile(I,uv,r,dn)
+function [v,profile,ray]=edge_profile(I,uv,r,dn)
 % Sensor coordinates, V positive downwards. Identical rays for both thresholds.
 % Return displacements relative to the archived centre, never move the ROI.
-v=nan(1,19); profile=nan(4,81);
+v=nan(1,19); profile=nan(4,81); ray=[];
 phi=(0:71)'*pi/36; dirs=[cos(phi) sin(phi)];
 w=min(20,.43*r); t=linspace(-w,w,81);
 if w<4, return; end
@@ -12,12 +12,17 @@ c=max(1,floor(min(y(:)))); d=min(size(I,1),ceil(max(y(:))));
 J=interp2(double(I(c:d,a:b)),x-a+1,y-c+1,'linear',NaN);
 lo=median(J(:,1:7),2); hi=median(J(:,end-6:end),2);
 span=hi-lo; good=isfinite(span)&span>0;
-if nnz(good)<54, return; end
+if nnz(good)<54&&nargout<3, return; end
+if ~any(good), return; end
 good=good&span>.3*median(span(good));
 F=(J-lo)./span;
 p=crossing(F,.5,t); g=crossing(J,dn,t);
 l=crossing(F,.2,t); h=crossing(F,.8,t);
 ok=good&isfinite(p+g+l+h)&l<p&p<h&abs(p)<.8*w&abs(g)<.8*w;
+if nargout>2
+ ray=struct('I',F,'t',t,'dirs',dirs,'lo',lo,'hi',hi,'good',good, ...
+  'p',p,'g',g,'l',l,'h',h,'joint',ok);
+end
 k=ok&circshift(ok,36); v(1)=nnz(k);
 if nnz(k)<54, return; end
 D=dirs(k,:); X=[ones(nnz(k),1) D];

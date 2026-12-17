@@ -379,3 +379,7 @@ d = run_uncertainty_study();
 ## V0.9.7 离焦与灰度定位专项
 
 菜单 11 选择已确认的 fusion.mat。见[运行、拍照及解读指南](EDGE_STUDY.md)。结果单独保存在 07_EdgeStudy。
+
+## V0.9.8 定位方法对照
+
+菜单 12 选择未经人工排除的 Confirm/fusion.mat，详见[圆心定位与焦面专项](LOCATOR_STUDY.md)。结果写入 08_LocatorStudy。
