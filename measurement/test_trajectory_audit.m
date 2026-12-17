@@ -51,6 +51,8 @@ fc=cfg_field_fusion(); fc.plots=false; fc.confirmed=true; fc.draws=100;
 r=run_field_fusion(q,fc); assert(r.summary.ready);
 d=run_trajectory_audit(fullfile(r.output,'fusion.mat'));
 assert(isfile(fullfile(d.output,'Review.zip')));
+figs=trajectory_photo(fullfile(d.output,'audit.mat'));
+assert(numel(figs)==1&&isgraphics(figs(1))); close(figs);
 assert(nnz(d.Points.worst)==2&&all(d.Overlap.match_id==r.pairs.match_id));
 assert(isfile(fullfile(d.output,'Curvature.png'))&&isfile(fullfile(d.output,'Overview.png')));
 plot_trajectory_point(d,1,4,d.output);
