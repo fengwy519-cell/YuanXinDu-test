@@ -1,6 +1,6 @@
 # 相机法全视场相对远心度测量使用指南
 
-V0.9.6 全场不确定度分析版 · 融合计算基线 V0.8.5
+V0.9.6.1 既有扫描轨迹分析版 · 融合计算基线 V0.8.5
 
 目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
 
@@ -29,6 +29,7 @@ session = run_telecentricity_measurement();
 |7 查看配置|选择上述寻优、单场或融合结果 MAT，在命令窗口查看参数和汇总，不重算|
 |8 图案复核与逐帧分析|选择已确认的 fusion.mat，自动查找对应 results.mat。原图预览另需 TIFF|
 |9 全场不确定度分析|复用 02、03 做诊断或汇总独立扫描。阈值对照还需同轮 01 的 Studies|
+|10 圆心轨迹非线性分析|选原融合记录或单场记录，分析全部参考图案、同帧近邻、重合观测和各阈值候选。见[读图与验证](TRAJECTORY_AUDIT.md)|
 
 **本轮完整复核**　选 1。按采集记录选择 90 页、330 页或自定义。Z 坐标按页面实际顺序填写，空格分隔，不输入冒号表达式。检查预检中的六个 X 位置、帧数、坐标方向和零位。90 页正序样例的零位是第 41–50 页。图像阈值、滤波和扫描增量需与原实验一致。全程默认在原图目录的 Results 下新建实验。
 
@@ -252,6 +253,7 @@ if isfield(r,'report'), disp(r.report.summary); end
 |03_FieldFusion/Confirm_时间戳|请求确认后的计算记录。看 ready 判断是否通过，目录名只表示请求|
 |04_FinalResults/Confirm_同一时间戳|仅 ready 为真时生成的汇报快照。01_测量结果汇总.xlsx 包含测量结果、最大角度差点对、各点倾角、重叠区域一致性和视场偏置。默认另存四张编号中文报告图，fc.plots=false 时只生成工作簿|
 |05_Uncertainty|菜单 9 新建 diagnose、threshold 或 repeat 时间戳目录，保存 Summary.csv、Overview.png、study.mat 及明细|
+|06_TrajectoryAudit|菜单 10 独立运行，先看 Overview.png、Curvature.png、Inspection.csv。主要图表汇入 Review.zip|
 
 r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快照时为空。Matching 下有 cross_fov.mat 和原始空间匹配明细，Bias 下有 bias_correction.mat 和偏置明细。以计算目录顶层的 FusionSummary.csv、Overlap.csv、Measurement.csv 为准。fusion.mat 中保留采集、单场和融合配置，source_dir 记录单场来源。补绘单张图不会刷新汇报快照。
 
