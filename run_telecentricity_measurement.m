@@ -1,15 +1,18 @@
 function session=run_telecentricity_measurement()
-% V0.9.5.5 Desktop entry. Existing numerical functions remain independently usable.
+% V0.9.6 Desktop entry. Existing numerical functions remain independently usable.
 addpath(fullfile(fileparts(mfilename('fullpath')),'measurement'));
 session=struct('quality_file','','results_file','','preview_dir','','fusion_dir','','final_dir','');
 items={'1  新实验：从原始 TIFF 到全视场结果','2  仅运行图像参数寻优', ...
  '3  从 center_quality.mat 开始单视场解算','4  从 results.mat 开始跨视场融合', ...
  '5  从 study_manifest.mat 重新排名','6  从 fusion.mat 补绘重合图案一致性图', ...
- '7  查看本次测量配置与结果','8  图案取舍、逐帧定位与测量不确定度（fusion.mat）'};
-[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.5.5','PromptString','选择起点', ...
- 'ListString',items,'SelectionMode','single','ListSize',[465 195],'OKString','开始','CancelString','取消');
+ '7  查看本次测量配置与结果','8  图案取舍、逐帧定位与测量不确定度（fusion.mat）', ...
+ '9  全场不确定度分析（单扫、阈值对照、独立重扫）'};
+[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.6','PromptString','选择起点', ...
+ 'ListString',items,'SelectionMode','single','ListSize',[485 230],'OKString','开始','CancelString','取消');
 if ~ok, return; end
-if mode==8
+if mode==9
+ session.uncertainty=run_uncertainty_study(); return
+elseif mode==8
  review_field_patterns(); return
 elseif mode==7
  file=pick('*.mat','选择 center_quality.mat、results.mat 或 fusion.mat');

@@ -4,7 +4,7 @@ if ~isfield(c,'draws'), c.draws=5000; end
 if ~isfield(c,'seed'), c.seed=519; end
 assert(isscalar(c.draws)&&isfinite(c.draws)&&c.draws>=100&&c.draws==fix(c.draws),'Invalid simulation size');
 P=b.dedup; T=x.observations; M=b.matches; E=b.edges; H=b.bias_edge_map;
-n=height(P); no=height(T); ne=height(E); nz=numel(q.config.z_mm);
+n=height(P); no=height(T); ne=height(E);
 assert(isequal(T.obs,(1:no)')&&isequal(b.bias.fov,(1:height(b.bias))'),'Observation order mismatch');
 % D averages signed differences. L propagates each observation exactly once.
 D=zeros(ne,no); choose=zeros(n,no);
@@ -26,36 +26,13 @@ P.rel_tx=P.tx-mean(P.tx); P.rel_ty=P.ty-mean(P.ty);
 s=calc_relative_theta(P); pair=s.pair;
 P.worst=false(n,1); P.worst(pair)=true;
 % Refit residuals on the actual support. One random multiplier per FOV and Z.
-Z=q.zstats; X=zeros(no,nz*size(H,1)); Y=X;
-for i=reshape(find(any(L~=0,1)),1,[])
- t=Z(Z.fov==T.fov(i)&Z.id==T.id(i)&Z.fit_used,:);
- [ok,iz]=ismember(t.z,q.config.z_mm(:)); assert(all(ok)&&height(t)>=3);
- dz=t.z-mean(t.z); ss=sum(dz.^2); w=dz/ss;
- h=1/height(t)+dz.^2/ss; assert(all(h<1));
- u=[t.u t.v]; e=u-mean(u,1)-dz*(w'*u);
- J=q.config.pixel_um*cos(raw(i,:)/1000).^2;
- a=(w./sqrt(1-h)).*(e*q.config.R').*J;
- col=(T.fov(i)-1)*nz+iz; X(i,col)=a(:,1)'; Y(i,col)=a(:,2)';
-end
-X=L*X; Y=L*Y;
+[X,Y,draw,same]=field_simulation(q,T,L,C,pair,c);
 P.u_x_mrad=sqrt(sum(X.^2,2)); P.u_y_mrad=sqrt(sum(Y.^2,2));
 P.u_rel_x_mrad=sqrt(sum((X-mean(X,1)).^2,2)); P.u_rel_y_mrad=sqrt(sum((Y-mean(Y,1)).^2,2));
 d=C(pair(1),:)-C(pair(2),:); fixed=NaN;
 if norm(d)>0
  g=d/norm(d); fixed=norm(g(1)*diff(X(pair,:),1,1)+g(2)*diff(Y(pair,:),1,1))/2;
 end
-% Redetermine the maximum pair in every draw, including ties and near ties.
-stream=RandStream('mt19937ar','Seed',c.seed);
-G=randn(stream,size(X,2),c.draws);
-A=C(:,1)+X*G; B=C(:,2)+Y*G;
-best=-ones(1,c.draws); same=false(1,c.draws);
-for i=1:n-1
- ix=i+1:n;
- [v,j]=max((A(ix,:)-A(i,:)).^2+(B(ix,:)-B(i,:)).^2,[],1);
- change=v>best; best(change)=v(change);
- same(change)=(i==pair(1))&(i+j(change)==pair(2));
-end
-draw=sqrt(best)/2;
 % Sensitivity to omitting one match. No independent RSS addition.
 M.omit_rel_xy_mrad=nan(height(M),1);
 for j=1:ne
@@ -101,4 +78,3 @@ else
 end
 export_measurement_png(f,fullfile(out,'FieldResult.png'));
 end
-

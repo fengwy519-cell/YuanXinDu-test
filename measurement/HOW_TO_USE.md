@@ -1,6 +1,6 @@
 # 相机法全视场相对远心度测量使用指南
 
-V0.9.5.5 图案取舍与不确定度复核版 · 融合计算基线 V0.8.5
+V0.9.6 全场不确定度分析版 · 融合计算基线 V0.8.5
 
 目标是从一批相机离焦扫描图像得到实测点覆盖范围、二维相对远心度、最差点对和条件扩展不确定度。以下命令均在 MATLAB 仓库根目录执行。各段按顺序运行，保留工作区变量。程序会在关键环节等待人工检查。
 
@@ -8,7 +8,7 @@ V0.9.5.5 图案取舍与不确定度复核版 · 融合计算基线 V0.8.5
 
 从逐帧圆心到最终 T、u、U 的公式、数值算例和复核脚本见 [全视场相对远心度与测量不确定度计算说明](UNCERTAINTY_CALCULATION.md)。
 
-如需判断单次扫描的 U 能说明什么、如何安排阈值对照与独立重扫，参见[全视场相对远心度的不确定度评定方案](UNCERTAINTY_PLAN.md)（设计稿，尚未改变软件输出）。
+单次诊断、阈值专项、重扫及预算模板见[全场不确定度计算与验证报告](UNCERTAINTY_REPORT.md)，原理推导见[评定方案](UNCERTAINTY_PLAN.md)。
 
 ## 桌面入口与完整重跑
 
@@ -28,6 +28,7 @@ session = run_telecentricity_measurement();
 |6 补绘一致性图|选择 fusion.mat，更新该计算目录内同名图表，汇报快照保留原样|
 |7 查看配置|选择上述寻优、单场或融合结果 MAT，在命令窗口查看参数和汇总，不重算|
 |8 图案复核与逐帧分析|选择已确认的 fusion.mat，自动查找对应 results.mat。原图预览另需 TIFF|
+|9 全场不确定度分析|复用 02、03 做诊断或汇总独立扫描。阈值对照还需同轮 01 的 Studies|
 
 **本轮完整复核**　选 1。按采集记录选择 90 页、330 页或自定义。Z 坐标按页面实际顺序填写，空格分隔，不输入冒号表达式。检查预检中的六个 X 位置、帧数、坐标方向和零位。90 页正序样例的零位是第 41–50 页。图像阈值、滤波和扫描增量需与原实验一致。全程默认在原图目录的 Results 下新建实验。
 
@@ -250,6 +251,7 @@ if isfield(r,'report'), disp(r.report.summary); end
 |03_FieldFusion/Preview_时间戳|首次匹配和融合预览，包括 Matching 与 Bias 明细子目录|
 |03_FieldFusion/Confirm_时间戳|请求确认后的计算记录。看 ready 判断是否通过，目录名只表示请求|
 |04_FinalResults/Confirm_同一时间戳|仅 ready 为真时生成的汇报快照。01_测量结果汇总.xlsx 包含测量结果、最大角度差点对、各点倾角、重叠区域一致性和视场偏置。默认另存四张编号中文报告图，fc.plots=false 时只生成工作簿|
+|05_Uncertainty|菜单 9 新建 diagnose、threshold 或 repeat 时间戳目录，保存 Summary.csv、Overview.png、study.mat 及明细|
 
 r.output 指向本轮计算目录，r.final_output 指向汇报快照，无快照时为空。Matching 下有 cross_fov.mat 和原始空间匹配明细，Bias 下有 bias_correction.mat 和偏置明细。以计算目录顶层的 FusionSummary.csv、Overlap.csv、Measurement.csv 为准。fusion.mat 中保留采集、单场和融合配置，source_dir 记录单场来源。补绘单张图不会刷新汇报快照。
 
@@ -353,3 +355,21 @@ review_field_patterns()
 “仅移除此点试算”保留场间偏置配对，从最终代表点集中移除当前点，沿用相同随机种子和模拟次数重算 T、U 和最大差点对。括号为相对当前结果的变化量。此操作不改变勾选、不另存结果，移除后须至少保留两个点。页面上的“偏置估计少用一对”则固定代表点集，只改变偏置估计。两种变化量都不能作为独立的不确定度分量。
 
 维护测试可在添加 measurement 路径后依次运行 test_single_fov、test_review_pattern_frame、test_pattern_quality_views 和 test_field_fusion。实测回归时核对 02 的 Tables/frames.csv、zstats.csv 和 03 的 Measurement.csv、FieldPoints.csv。只切换视图及执行单点影响试算时，正式结果和另存按钮状态应保持不变。
+
+## V0.9.6　全场不确定度分析
+
+在仓库根目录运行合成测试。无需准备图像，测试结束自动清理临时文件。随后打开菜单 9 或使用独立入口。
+
+```matlab
+addpath('measurement')
+test_uncertainty_study
+d = run_uncertainty_study();
+```
+
+|顺序|输入|重点查看|
+|---|---|---|
+|1 单次诊断|同轮 03 的 Confirm 或 Review 中的 fusion.mat，自动找 02|核对 Summary 中原 T 和 U、模拟复现差。Seams 看接缝，Window 查去两端后的变化，ZProfile 看离焦端|
+|2 阈值对照|同一份融合结果及 01 候选缓存|选择两种实际设置，按两侧身份核实目标配对。Cells 看每格通过情况，Summary 看同列全场 T 净差，Support 查逐帧交集|
+|3 独立重扫|依采集顺序逐轮添加 fusion.mat|Runs 查可比性，Direction 查方向重复性。三轮只作预试验，不输出正式 95% 扩展量|
+
+选择根目录中原图与处理记录均独立的实验。菜单 8 用于定位异常图案，菜单 9 不改动原结果。预算字段、核验算例及失败处理见[验证顺序](UNCERTAINTY_REPORT.md#验证顺序)。

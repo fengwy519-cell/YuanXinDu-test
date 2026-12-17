@@ -1,6 +1,8 @@
 # 相机法相对远心度实测
 
-**新实验从 [V0.9.5.5 使用指南](HOW_TO_USE.md) 开始。** 在仓库根目录运行 `session = run_telecentricity_measurement();`。当前主流程沿用 V0.8.5 解算方法，V0.9.2 输出目录及续算方式见指南第 7 节。下文按历史版本保留，早期默认值和入口仅供复现。算法决策及实测记录见 [开发日志](DEVELOPMENT_LOG.md)。
+**新实验从 [V0.9.6 使用指南](HOW_TO_USE.md) 开始。** 在仓库根目录运行 `session = run_telecentricity_measurement();`。当前主流程沿用 V0.8.5 解算方法，V0.9.2 输出目录及续算方式见指南第 7 节。下文按历史版本保留，早期默认值和入口仅供复现。算法决策及实测记录见 [开发日志](DEVELOPMENT_LOG.md)。
+
+**菜单 9**　[全场不确定度计算与验证报告](UNCERTAINTY_REPORT.md)包含单次扫描复核、同图阈值对照、独立重扫和正式预算。数学模型与合成比较见[评定方案](UNCERTAINTY_PLAN.md)。
 
 ## 实测模块 V0.3（初始实现）
 MATLAB + Image Processing Toolbox。可选 edge 依赖原 solve 及其工具箱。默认暗图案灰度质心，PSF 模板不接入。原模块未改动。

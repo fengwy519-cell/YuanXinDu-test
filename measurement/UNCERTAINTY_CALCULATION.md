@@ -2,7 +2,7 @@
 
 适用 [V0.9.5.5 代码基线](https://github.com/fengwy519-cell/YuanXinDu-test/tree/a4c16394ed0109f63a56a2efb6e72a81027d0837/measurement) · 2026-12-17
 
-> 本文记录当前 MATLAB 实现。条件估计的适用范围、接缝核验和独立重扫评定见[全视场相对远心度的不确定度评定方案](UNCERTAINTY_PLAN.md)（设计稿）。
+> 本文记录单次测量基线。V0.9.6 将原扰动与极值搜索整理到 [field_simulation.m](field_simulation.m)。新增诊断、独立重扫与正式预算见[计算与验证报告](UNCERTAINTY_REPORT.md)和[方法方案](UNCERTAINTY_PLAN.md)。
 
 **测量值 T** 取全场实际采用的图案中，主光线倾角矢量最大距离的一半。**条件扩展不确定度 U** 取模拟所得 T 的样本标准差的两倍。每次模拟都传播场间偏置的变化，并重新寻找最大差点对。测量值取自实测数据，模拟均值仅作对照。
 
