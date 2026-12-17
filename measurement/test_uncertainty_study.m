@@ -28,6 +28,11 @@ b=run_uncertainty_study('repeat',paths([1 1 3]),struct('independent',true,'plots
 assert(~b.Runs.comparable(2)&&isnan(b.Summary.u_A_mrad));
 t=load(paths(1),'r'); r=t.r; u=load(fullfile(r.source_dir,'results.mat'),'results');
 q=u.results; M=r.report.sensitivity;
+m=edge_modes(q,r,zeros(height(r.overlap_observations),1),q.zstats);
+assert(all(m.valid([1 2 4 5 6 7]))&&~m.valid(3));
+assert(abs(m.T_mrad(7)-m.T_mrad(1))<1e-10&&abs(m.U_k2_mrad(7)-m.U_k2_mrad(1))<1e-10);
+assert(abs(m.U_k2_mrad(1)-r.report.summary.U_cond_k2_mrad)<1e-10);
+test_edge_study();
 Z=q.zstats; Z.fit_used(Z.fov==1&Z.id==4&Z.z==1)=false;
 w=uncertainty_refit(r,q,Z,M.usable,true); assert(~w.valid&&isnan(w.T_mrad));
 use=M.usable; use(1:2)=false; w=uncertainty_refit(r,q,q.zstats,use,false);

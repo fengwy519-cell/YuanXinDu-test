@@ -1,4 +1,4 @@
-function [X,Y,draw,same,dx,dy]=field_simulation(q,T,L,C,pair,c)
+function [X,Y,draw,same,dx,dy]=field_simulation(q,T,L,C,pair,c,plane)
 % Same stream and multiplication order for both production and replay.
 % Optional dx/dy are raw observation errors, before selection or bias fitting.
 no=height(T); nz=numel(q.config.z_mm); n=size(C,1); raw=[T.tx T.ty];
@@ -11,6 +11,9 @@ for i=reshape(find(active),1,[])
  dz=t.z-mean(t.z); ss=sum(dz.^2); w=dz/ss;
  h=1/height(t)+dz.^2/ss; assert(all(h<1));
  u=[t.u t.v]; e=u-mean(u,1)-dz*(w'*u);
+ if nargin>=7&&~isempty(plane)
+  [~,w,h,e]=edge_derivative(t.z,u,plane(i));
+ end
  J=q.config.pixel_um*cos(raw(i,:)/1000).^2;
  a=(w./sqrt(1-h)).*(e*q.config.R').*J;
  col=(T.fov(i)-1)*nz+iz; X(i,col)=a(:,1)'; Y(i,col)=a(:,2)';

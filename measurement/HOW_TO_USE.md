@@ -375,3 +375,7 @@ d = run_uncertainty_study();
 |3 独立重扫|依采集顺序逐轮添加 fusion.mat|Runs 查可比性，Direction 查方向重复性。三轮只作预试验，不输出正式 95% 扩展量|
 
 选择根目录中原图与处理记录均独立的实验。菜单 8 用于定位异常图案，菜单 9 不改动原结果。预算字段、核验算例及失败处理见[验证顺序](UNCERTAINTY_REPORT.md#验证顺序)。
+
+## V0.9.7 离焦与灰度定位专项
+
+菜单 11 选择已确认的 fusion.mat。见[运行、拍照及解读指南](EDGE_STUDY.md)。结果单独保存在 07_EdgeStudy。
