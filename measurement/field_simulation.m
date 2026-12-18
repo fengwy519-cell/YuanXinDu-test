@@ -1,4 +1,4 @@
-function [X,Y,draw,same,dx,dy]=field_simulation(q,T,L,C,pair,c,plane)
+function [X,Y,draw,same,dx,dy,winner]=field_simulation(q,T,L,C,pair,c,plane)
 % Same stream and multiplication order for both production and replay.
 % Optional dx/dy are raw observation errors, before selection or bias fitting.
 no=height(T); nz=numel(q.config.z_mm); n=size(C,1); raw=[T.tx T.ty];
@@ -24,10 +24,14 @@ stream=RandStream('mt19937ar','Seed',c.seed);
 G=randn(stream,size(X,2),c.draws);
 A=C(:,1)+X*G; B=C(:,2)+Y*G;
 best=-ones(1,c.draws); same=false(1,c.draws);
+if nargout>6, winner=zeros(c.draws,2); end
 for i=1:n-1
  ix=i+1:n;
  [v,j]=max((A(ix,:)-A(i,:)).^2+(B(ix,:)-B(i,:)).^2,[],1);
  change=v>best; best(change)=v(change);
+ if nargout>6 && any(change)
+  winner(change,1)=i; winner(change,2)=reshape(i+j(change),[],1);
+ end
  same(change)=(i==pair(1))&(i+j(change)==pair(2));
 end
 draw=sqrt(best)/2;

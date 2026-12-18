@@ -1,5 +1,5 @@
 function session=run_telecentricity_measurement()
-% V0.9.8 Desktop entry. Existing numerical functions remain independently usable.
+% V0.9.9 Desktop entry. Existing numerical functions remain independently usable.
 addpath(fullfile(fileparts(mfilename('fullpath')),'measurement'));
 session=struct('quality_file','','results_file','','preview_dir','','fusion_dir','','final_dir','');
 items={'1  新实验：从原始 TIFF 到全视场结果','2  仅运行图像参数寻优', ...
@@ -9,11 +9,19 @@ items={'1  新实验：从原始 TIFF 到全视场结果','2  仅运行图像参
  '9  全场不确定度分析（单扫、阈值对照、独立重扫）', ...
  '10  圆心轨迹非线性与误差来源分析（既有数据）', ...
  '11  外圆灰度、局部焦面与远心度解算对照', ...
- '12  圆心定位方法、独立重筛与焦面分析'};
-[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.8','PromptString','选择起点', ...
- 'ListString',items,'SelectionMode','single','ListSize',[495 295],'OKString','开始','CancelString','取消');
+ '12  圆心定位方法、独立重筛与焦面分析', ...
+ '13  ESF 全视场远心度解算与报告（locator.mat）'};
+[mode,ok]=listdlg('Name','相机法远心度测量 V0.9.9','PromptString','选择起点', ...
+ 'ListString',items,'SelectionMode','single','ListSize',[520 330],'OKString','开始','CancelString','取消');
 if ~ok, return; end
-if mode==12
+if mode==13
+ session.esf=run_esf_report();
+ if ~isempty(session.esf)
+  session.final_dir=session.esf.output;
+  show_dir(session.final_dir);
+ end
+ return
+elseif mode==12
  session.locator=run_locator_study(); return
 elseif mode==11
  session.edge=run_edge_study(); return

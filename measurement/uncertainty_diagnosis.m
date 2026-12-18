@@ -1,4 +1,4 @@
-function d=uncertainty_diagnosis(r,q)
+function [d,winner]=uncertainty_diagnosis(r,q)
 % Replay the stored conditional simulation, then examine the raw seam errors.
 T=r.overlap_observations; a=r.report; P=a.points; M=a.sensitivity; S=a.summary;
 assert(r.summary.ready&&S.ready,'融合结果未通过核验');
@@ -6,7 +6,7 @@ C=[P.tx P.ty]; s=calc_relative_theta(P);
 raw=[T.tx T.ty]; raw(~T.ok,:)=0;
 assert(norm(C-a.L*raw,'fro')<1e-8&&abs(s.xy-S.relative_xy_mrad)<1e-8,'全场结果与单场输入不符');
 opt=struct('draws',numel(a.draws_mrad),'seed',a.seed);
-[~,~,draw,same,X,Y]=field_simulation(q,T,a.L,C,s.pair,opt);
+[~,~,draw,same,X,Y,winner]=field_simulation(q,T,a.L,C,s.pair,opt);
 err=max(abs(draw-a.draws_mrad(:)'));
 assert(err<1e-8 && abs(std(draw)-S.u_cond_mrad)<1e-8 && ...
  abs(2*std(draw)-S.U_cond_k2_mrad)<1e-8,'无法复现保存的模拟，请核对版本和单场文件');

@@ -48,6 +48,7 @@ P=r.overlap_observations; P.focus_mm=zeros(height(P),1);
 A.wr=2+A.z.^2; A.wl=A.wr; A.wt=A.wr; A.wb=A.wr;
 R=locator_focus_repeat(A,q,r,models,P);
 assert(height(R)==4&&all(R.u_focus_jackknife_mrad<1e-10));
+check_esf(root,S,Q,models,P,A,q);
 Z=q.zstats; Z.fit_used(Z.fov==1&Z.id==4&Z.z==1)=false;
 w=uncertainty_refit(r,q,Z,M.usable,true); assert(~w.valid&&isnan(w.T_mrad));
 use=M.usable; use(1:2)=false; w=uncertainty_refit(r,q,q.zstats,use,false);
@@ -108,4 +109,25 @@ v.seam="clear"; s=uncertainty_budget(T,v,true); assert(~s.complete_budget);
 v.components(:)=0; s=uncertainty_budget(T,v,false);
 assert(abs(s.k95-2.262157163)<1e-8&&abs(s.nu_eff-9)<1e-8);
 v.components(2)=NaN; s=uncertainty_budget(T,v,false); assert(~s.complete_budget);
+end
+
+function check_esf(root,S,Q,models,P,A,q)
+folder=measurement_run_dir(root,'08_LocatorStudy','Run');
+source=struct('test',true);
+P.focus_mm(P.fov==1)=.15;
+s=struct('Summary',S,'Quality',Q,'Models',models,'Points',P,'source',source);
+file=fullfile(folder,'locator.mat'); save(file,'s');
+save(fullfile(folder,'locator_cache.mat'),'source','A','q');
+d=run_esf_report(file);
+assert(abs(d.Summary.relative_xy_mrad-S.T(1))<1e-9&&d.Summary.replay_max_error_mrad<1e-9);
+assert(height(d.Comparison)==2 && all(d.Comparison.valid) && all(abs(d.Comparison.delta_T)<1e-9));
+assert(all(d.Reference.valid)&&abs(d.FocusOffsets.dz_mm(1)-.15)<1e-10);
+assert(abs(d.FocusOffsets.offset_b_mm(1)-d.FocusOffsets.offset_a_mm(1)+.15)<1e-10);
+assert(sum(d.Winners.count)==500&&height(d.Draws)==500);
+assert(abs(sum(d.Points.endpoint_fraction)-2)<1e-10);
+assert(isfile(fullfile(d.output,'01_Summary.png'))&&isfile(fullfile(d.output,'Tables','Seams.csv')));
+assert(numel(strfind(fileread(fullfile(d.output,'Report.html')),'data:image/png;base64,'))==2);
+b=models.esf; g=b; g.frames.stat_keep(:)=false;
+z=esf_common_set(b.fusion,q,b,g,"empty");
+assert(~z.valid&&z.points==0&&isnan(z.T_esf));
 end
