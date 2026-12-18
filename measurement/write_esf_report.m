@@ -5,7 +5,7 @@ labels=compose('F%d/F%d',[E.fov_a E.fov_b]);
 title1=sprintf('全场相对远心度 %.4f mrad    条件扩展不确定度 %.4f mrad（k = 2）',S.relative_xy_mrad,S.U_cond_k2_mrad);
 sample=sprintf('%d 个代表点    X / Y 跨度 %.2f / %.2f mm    最大差点对 F%d/ID%d 与 F%d/ID%d', ...
  S.points,S.span_x,S.span_y,S.fov_a,S.id_a,S.fov_b,S.id_b);
-stats=sprintf('u = %.5f mrad    %d 次模拟    原点对保持率 %.1f%%    模拟均值偏移 %+.4f mrad', ...
+stats=sprintf('u = %.5f mrad    %d 次模拟    实测最大差点对保持率 %.1f%%    模拟均值偏移 %+.4f mrad', ...
  S.u_cond_mrad,S.draws,100*S.same_pair_fraction,S.draw_mean_shift_mrad);
 interval=sprintf('模拟中间 95%% 范围 [%.4f, %.4f] mrad    逐对退出偏置估计的最大影响 %.4f mrad', ...
  S.p025_mrad,S.p975_mrad,S.max_omit_shift_mrad);
@@ -32,7 +32,7 @@ put(ax,.035,.194,sprintf('二次轨迹导数    零面 %.4f     场间焦移 %.4
 for j=1:height(d.Comparison)
  put(ax,.035,.194-.048*j,control(d.Comparison(j,:)),11);
 end
-put(ax,.035,.039,sprintf('ESF  V0.9.9      %s      超出模拟参考值的接缝 %d / %d',char(S.result),S.review_seams,height(E)),12);
+put(ax,.035,.039,sprintf('ESF  V0.9.10      %s      超出模拟参考值的接缝 %d / %d',char(S.result),S.review_seams,height(E)),12);
 export_measurement_png(f,fullfile(d.output,'01_Summary.png')); clear guard
 f=page(); guard=onCleanup(@()close(f));
 for j=1:2
@@ -67,6 +67,7 @@ bar(d.FocusOffsets.dz_mm); xticks(1:height(E)); xticklabels(labels);
 ylabel('最锐位置差 (mm)'); title('同名图案最锐位置差的中位数（前场减后场）'); grid on
 sgtitle('视场拼接、极值稳定性与焦面变化');
 export_measurement_png(f,fullfile(d.output,'03_Uncertainty.png')); clear guard
+lines=plot_esf_review(d);
 html=fullfile(d.output,'Report.html');
 fid=fopen(html,'w','n','UTF-8'); assert(fid>=0,'报告文件无法写入'); guard=onCleanup(@()fclose(fid));
 fprintf(fid,'%s', ['<!DOCTYPE html><html lang="zh-CN"><meta charset="UTF-8"><title>全视场相对远心度测量报告</title>' ...
@@ -94,6 +95,26 @@ for j=1:height(E)
  char(labels(j)),a.n_fit,a.centered_rms_xy,a.sim_p95_mrad,b.n,b.dz_mm,tag);
 end
 fprintf(fid,'</table><p>接缝散布取配对倾角差减去接缝均值后的二维均方根。最锐位置差使用具备两侧焦面估计的空间配对。</p></section>');
+fprintf(fid,'<section><h2>极值选择与接缝影响</h2>');
+for i=1:3, fprintf(fid,'<p>%s</p>',char(lines(i))); end
+fprintf(fid,['<p>每轮同时记录实测最大差点对的半差和全场最大半差，两者之差给出重新选择的增量。' ...
+ '该增量已包含在模拟分布内。保留实测 T，模拟中间 95%% 范围描述追加扰动后结果的分布。</p>']);
+fprintf(fid,['<table><tr><th>接缝</th><th>X / Y 残差 RMS</th><th>实测点对跨缝</th><th>模拟跨缝比例</th>' ...
+ '<th>偏置变化 RMS</th><th>退出一对<br>最大 |ΔT|</th><th>切换代表<br>最大 |ΔT|</th></tr>']);
+for i=1:height(E)
+ a=E(i,:); cross='否'; if a.path_fixed, cross='是'; end
+ swap='—'; if a.swap_n>0, swap=sprintf('%.4f',a.max_swap_abs_mrad); end
+ omit='—'; if all(d.Pairs.enough_after_omit(d.Pairs.edge==a.edge)), omit=sprintf('%.4f',a.max_omit_abs_mrad); end
+ fprintf(fid,['<tr><td>%s</td><td>%.4f / %.4f</td><td>%s</td><td>%.1f%%</td>' ...
+  '<td>%.4f</td><td>%s</td><td>%s</td></tr>'],char(labels(i)),a.rms_x_mrad,a.rms_y_mrad, ...
+  cross,100*a.path_fraction,a.bias_change_rms_mrad,omit,swap);
+end
+fprintf(fid,['</table><p>角度单位为 mrad。跨缝表示最大差点对分居接缝两侧。同侧点对的公共偏置相消。' ...
+ '逐对退出仅改变偏置估计，偏置变化 RMS 取每次退出后偏置变化矢量的均方根。' ...
+ '切换代表则固定偏置，每次只改变一个同名图案的来源。两项对照均重新搜索最大差点对。</p>']);
+for i=4:5, fprintf(fid,'<p>%s</p>',char(lines(i))); end
+fprintf(fid,['<p>上述对照量化现有配对和代表点选择的影响，保留全部合格物理图案。' ...
+ '接缝去均值散布无法识别整条接缝的共同偏差。单扫数据不足以将该散布作为独立系统分量合成，报告保留条件评定。</p></section>']);
 fprintf(fid,'<section><h2>定位方法与参考面</h2><table><tr><th>定位法</th><th>代表点数</th><th>T (mrad)</th><th>条件 U (mrad)</th><th>最大差点对</th></tr>');
 A=d.Methods;
 for j=find(ismember(A.method,["M0 原算法","M6c 独立半高","扩散函数"]) & A.valid)'

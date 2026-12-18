@@ -1,5 +1,5 @@
 function d=run_esf_report(file)
-% V0.9.9. Refit and replay the independent ESF solution, without image I/O.
+% V0.9.10. Refit and replay the independent ESF solution, without image I/O.
 d=[];
 if nargin<1 || isempty(file)
  [fn,path]=uigetfile('locator.mat','选择 08_LocatorStudy 本轮的 locator.mat');
@@ -13,7 +13,7 @@ s=a.s; m=s.Models.esf;
 assert(isfield(m,'fusion')&&m.fusion.summary.ready,'ESF 独立重筛未通过融合，请核查菜单 12 的 Summary.csv');
 r=m.fusion; q.config=r.acquisition; q.refine_config=r.single_config; q.zstats=m.zstats;
 % Refit every used observation and seam, then replay the archived draws exactly.
-[d,ij]=uncertainty_diagnosis(r,q);
+[d,ij,fixed]=uncertainty_diagnosis(r,q);
 P=r.report.points; T=r.overlap_observations; S=d.Summary;
 assert(isequal(T(:,{'fov','id'}),s.Points(:,{'fov','id'})),'焦面观测编号与融合记录不一致');
 [ix,~,group]=unique(ij,'rows'); counts=accumarray(group,1);
@@ -34,7 +34,7 @@ if S.review_seams>0, S.result="单次扫描条件评定，接缝待复核"; end
 d.Summary=S; d.Points=P; d.Observations=T; d.Bias=r.bias;
 d.Methods=s.Summary; d.Quality=s.Quality; d.Zstats=q.zstats;
 d.Seams.max_support_shift_mrad=r.edges.max_support_shift_mrad;
-d.version='0.9.9'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
+d.version='0.9.10'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
 d.extent_z=q.config.z_mm(:);
 [d.FocusPairs,d.FocusOffsets,d.Reference]=focus_test(r,q,s.Points);
 folder=fileparts(file); [base,stage]=fileparts(fileparts(folder));
@@ -61,6 +61,7 @@ for mode=["half","original"]
   warning('%s',char(d.notes(end)));
  end
 end
+d=esf_sensitivity(d,r,fixed);
 d.output=measurement_run_dir(base,'09_ESFReport','Run');
 tables=fullfile(d.output,'Tables'); mkdir(tables);
 save(fullfile(d.output,'esf_report.mat'),'d','-v7.3');
