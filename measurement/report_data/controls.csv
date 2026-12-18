@@ -1,0 +1,3 @@
+control,points,bias_pairs,T_control_mrad,T_ESF_mrad,ESF_minus_control_mrad,control_status,ESF_status
+half,79,29,0.5616,0.4166,-0.1449,ok,ok
+M0,58,21,,,,F5/F6 common Z,ok

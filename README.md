@@ -1,5 +1,7 @@
 # LS 双远心镜筒远心度测试 — 仿真与反算工具集
 
+**第二批实测报告**　[写作入口与审核结论](measurement/REPORT_HANDOFF.md) · [实测结果与图表](measurement/ESF_RESULTS.md) · [数据表](measurement/report_data/)。七视场 ESF 流程使用菜单 12、13。
+
 **第二批实测 · V0.9.10**　[全场远心度与不确定度报告](measurement/ESF_RESULTS.md) · [ESF 定位原理](measurement/ESF_METHOD.md) · [开发日志](measurement/DEVELOPMENT_LOG.md)。选择菜单 13，读取菜单 12 生成的 `locator.mat`，输出可打印的独立 HTML 报告。
 
 **相机法实测入口**　从 MATLAB 仓库根目录运行 `session = run_telecentricity_measurement();`，参见[实测使用指南](measurement/HOW_TO_USE.md)。菜单 9 的计算原理、图解与验证步骤见[全视场相对远心度测量不确定度报告](measurement/UNCERTAINTY_REPORT.md)。下述规格属于原仿真项目。

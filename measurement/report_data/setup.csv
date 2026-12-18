@@ -1,0 +1,2 @@
+batch,fields,z_first_mm,z_last_mm,z_step_mm,z_layers,frames_per_layer,total_frames_derived,pixel_um,A1_outer_radius_um,A2_outer_radius_um,light,mode,moving_axis
+2,7,-2.5,2.5,0.5,11,20,1540,6.5,500,250,Edmund #28-759,transmission,camera Z
