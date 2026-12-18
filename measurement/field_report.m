@@ -60,21 +60,23 @@ writetable(R,fullfile(out,'Measurement.csv')); writetable(P,fullfile(out,'FieldP
 writetable(P(pair,:),fullfile(out,'WorstPair.csv')); writetable(M,fullfile(out,'Sensitivity.csv'));
 if ~c.plots, return; end
 f=figure('Visible','off','Color','w','Position',[50 50 1100 800]); measurement_plot_style(f); guard=onCleanup(@()close(f));
+panels=gobjects(3,1);
 for j=1:2
- subplot(3,1,j); hold on; grid on;
+ panels(j)=subplot(3,1,j); hold on; grid on;
  if j==1, v=P.rel_tx; err=P.u_rel_x_mrad; label='X'; else, v=P.rel_ty; err=P.u_rel_y_mrad; label='Y'; end
  errorbar(P.x,v,2*err,'o','LineStyle','none'); plot(P.x(pair),v(pair),'rs','MarkerSize',10);
  ylabel([label ' 方向相对倾角 (mrad)']); xlabel('视场位置 X (mm)');
  title([label ' 方向主光线倾角相对全场均值的偏差']);
  if j==1, legend('单点条件扩展不确定度 (k=2)','最大角度差点对','Location','best'); end
 end
-subplot(3,1,3); hold on; grid on;
-field_vectors(gca,P,P(pair,:));
+panels(3)=subplot(3,1,3);
+field_vectors(panels(3),P,P(pair,:));
 title('全视场主光线倾角相对全场均值的矢量分布');
 if R.ready
  sgtitle(sprintf('全视场相对远心度 %.4f mrad    条件扩展不确定度 %.4f mrad (k=2)',s.xy,R.U_cond_k2_mrad));
 else
  sgtitle('场间偏置模型下的倾角分布估计');
 end
+align_field_axes(panels);
 export_measurement_png(f,fullfile(out,'FieldResult.png'));
 end

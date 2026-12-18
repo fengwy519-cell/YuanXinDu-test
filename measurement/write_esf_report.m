@@ -35,19 +35,21 @@ end
 put(ax,.035,.039,sprintf('ESF  V0.9.10      %s      超出模拟参考值的接缝 %d / %d',char(S.result),S.review_seams,height(E)),12);
 export_measurement_png(f,fullfile(d.output,'01_Summary.png')); clear guard
 f=page(); guard=onCleanup(@()close(f));
+panels=gobjects(3,1);
 for j=1:2
- subplot(3,1,j); hold on; grid on;
+ panels(j)=subplot(3,1,j); hold on; grid on;
  if j==1, v=P.rel_tx; u=P.u_rel_x_mrad; axisName='X';
  else, v=P.rel_ty; u=P.u_rel_y_mrad; axisName='Y'; end
  errorbar(P.x,v,2*u,'o','LineStyle','none','MarkerSize',4);
  plot(P.x(P.worst),v(P.worst),'rs','MarkerSize',10);
- ylabel('相对倾角 (mrad)'); xlabel('全场 X (mm)');
+ ylabel('相对倾角 (mrad)'); xlabel('视场位置 X (mm)');
  title([axisName ' 方向主光线倾角相对全场均值的偏差']);
  if j==1, legend('单点条件扩展不确定度 (k = 2)','最大差点对','Location','best'); end
 end
-ax=subplot(3,1,3); field_vectors(ax,P,P(P.worst,:),d.Observations);
+panels(3)=subplot(3,1,3); field_vectors(panels(3),P,P(P.worst,:),d.Observations);
 title('全场主光线倾角矢量相对均值的偏差');
 sgtitle(title1);
+align_field_axes(panels);
 export_measurement_png(f,fullfile(d.output,'02_Field.png')); clear guard
 f=page(); guard=onCleanup(@()close(f));
 subplot(2,2,1); bar([E.centered_rms_xy E.sim_p95_mrad]); grid on;

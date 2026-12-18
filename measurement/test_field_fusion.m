@@ -1,4 +1,5 @@
 function test_field_fusion()
+check_field_alignment();
 % Synthetic two FOVs, signed X mapping, known duplicate points and 0.04mm jitter.
 c=cfg_cross_fov(); c.export_excel=false; c.export_plots=false;
 q.config=cfg_measurement(); q.config.x_mm=[4.5 -5.5]; q.config.R=c.R; q.config.method='outer';
@@ -96,4 +97,26 @@ opt.cross.match_tol_mm=.01; opt.cross.match_min_margin_mm=.005;
 r=run_field_fusion(q,opt);
 assert(~r.summary.connected&&isempty(r.fused));
 assert(~fusion_review_allowed(r));
+end
+
+function check_field_alignment()
+f=figure('Visible','off','Units','pixels','Position',[30 30 1320 840]);
+guard=onCleanup(@()close(f));
+ax=gobjects(3,1);
+for i=1:3
+ ax(i)=subplot(3,1,i); plot([-29.8 30.1],[0 1]);
+end
+axis(ax(3),'equal'); xlim(ax(3),[-32 33]); xticks(ax(3),-30:10:30);
+sgtitle('X alignment');
+for height_mm=[8 16]
+ ylim(ax(3),[0 height_mm]);
+ align_field_axes(ax); drawnow;
+ box=getpixelposition(ax(3)); w=min(box(3),box(4)*65/height_mm);
+ for j=1:2
+  assert(isequal(xlim(ax(j)),[-32 33])&&isequal(xticks(ax(j)),-30:10:30));
+  p=getpixelposition(ax(j));
+  assert(abs(p(3)-w)<2 && abs(p(1)+p(3)/2-box(1)-box(3)/2)<2);
+ end
+ assert(isequal(ylim(ax(3)),[0 height_mm])&&isequal(daspect(ax(3)),[1 1 1]));
+end
 end
