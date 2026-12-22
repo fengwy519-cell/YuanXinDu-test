@@ -34,7 +34,7 @@ if S.review_seams>0, S.result="单次扫描条件评定，接缝待复核"; end
 d.Summary=S; d.Points=P; d.Observations=T; d.Bias=r.bias;
 d.Methods=s.Summary; d.Quality=s.Quality; d.Zstats=q.zstats;
 d.Seams.max_support_shift_mrad=r.edges.max_support_shift_mrad;
-d.version='0.9.10'; d.toolbox_version='1.1.0'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
+d.version='0.9.10'; d.toolbox_version='1.2.0'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
 d.extent_z=q.config.z_mm(:);
 [d.FocusPairs,d.FocusOffsets,d.Reference]=focus_test(r,q,s.Points);
 folder=fileparts(file); [base,stage]=fileparts(fileparts(folder));
@@ -43,7 +43,15 @@ d.Comparison=table(); d.CommonPoints=table(); d.notes=strings(0,1);
 modes="original";
 if isfield(s.Models,'half'), modes=["half" modes]; end
 d.direct_esf=isfield(s,'direct_esf')&&s.direct_esf;
-if d.direct_esf, modes=strings(1,0); end
+d.seed_label='外圆法存档初值';
+if d.direct_esf
+ modes=strings(1,0);
+ d.seed_label='固定零位初值';
+ if isfield(d.config,'esf_seed_mode')&&strcmp(d.config.esf_seed_mode,'frame_outer')
+  d.seed_label=sprintf('逐帧外圆初值 (IsoData %+.0f DN)',d.config.threshold_offset_dn);
+ end
+end
+d.Summary.seed_method=string(d.seed_label);
 for mode=modes
  try
   if mode=="half"

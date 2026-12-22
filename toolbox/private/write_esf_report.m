@@ -36,7 +36,7 @@ put(ax,.035,.194,sprintf('二次轨迹导数    零面 %.4f     场间焦移 %.4
 for j=1:height(d.Comparison)
  put(ax,.035,.194-.048*j,control(d.Comparison(j,:)),11);
 end
-put(ax,.035,.039,sprintf('ESF  V0.9.10      %s      超出模拟参考值的接缝 %d / %d',char(S.result),S.review_seams,height(E)),12);
+put(ax,.035,.039,sprintf('ESF · %s     %s     超出模拟参考值的接缝 %d / %d',d.seed_label,char(S.result),S.review_seams,height(E)),12);
 export_measurement_png(f,fullfile(d.output,'01_Summary.png')); clear guard
 f=page(); guard=onCleanup(@()close(f));
 panels=gobjects(3,1);
@@ -128,7 +128,11 @@ for j=find(ismember(A.method,["二值外圆","ESF","M0 原算法","M6c 独立半
  fprintf(fid,'<tr><td>%s</td><td>%d</td><td>%.4f</td><td>%.4f</td><td>%s</td></tr>',char(a.method),a.points,a.T,a.U,char(a.worst));
 end
 if d.direct_esf
- fprintf(fid,'</table><p>零位自动识别参考图案，逐帧在灰度图上进行 ESF 拟合。中值滤波窗口为 %d（1 表示关闭）。</p>',d.config.denoise_median_size);
+ fprintf(fid,'</table><p>%s。中值滤波窗口为 %d（1 表示关闭）。</p>',d.seed_label,d.config.denoise_median_size);
+ if isfield(d.config,'esf_seed_mode')&&strcmp(d.config.esf_seed_mode,'frame_outer')
+  fprintf(fid,['<p>零位参考圆由 IsoData %+.0f DN 多帧投票确定。逐帧粗定位失败时，依次使用同一图案在该层的有效外圆圆心中位数和零位圆心。' ...
+   '所有帧均使用灰度 ESF 拟合，粗定位圆心仅用于确定采样位置。</p>'],d.config.reference_offset_dn);
+ end
 else
  fprintf(fid,'</table><p>各方法独立筛选，结果同时受定位和有效覆盖影响。以下对照按方法分别取与 ESF 共同的帧和层，保留双方通过的同一批 ESF 代表点及共同配对。</p>');
 end
@@ -143,8 +147,8 @@ for j=1:height(R)
   fprintf(fid,'<p>%s　%s</p>',char(a.method),escapehtml(a.reason));
  end
 end
-fprintf(fid,'<h2>记录</h2><p>V%s　随机种子 %d　模拟重放最大误差 %.3g mrad</p><p>%s</p></section></body></html>', ...
- d.version,S.seed,S.replay_max_error_mrad,char(S.result));
+fprintf(fid,'<h2>记录</h2><p>报告工具箱 V%s　评定算法 V%s　随机种子 %d　模拟重放最大误差 %.3g mrad</p><p>%s</p></section></body></html>', ...
+ d.toolbox_version,d.version,S.seed,S.replay_max_error_mrad,char(S.result));
 end
 
 function str=control(a)

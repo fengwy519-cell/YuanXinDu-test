@@ -241,7 +241,13 @@ set(fig,'Visible','on'); refreshView();
    v=review_pattern_frame(q,t,get(zpick,'Value'),get(frame,'Value'),path,info);
    imagesc(raw,v.x,v.y,v.raw);
    if v.direct
-    imagesc(mask,v.x,v.y,v.gray); caption='ESF 采样灰度图';
+    imagesc(mask,v.x,v.y,v.gray);
+    switch v.seed_source
+     case "frame", caption='ESF · 本帧外圆初值';
+     case "layer_median", caption='ESF · 同层中位数初值';
+     case "reference", caption='ESF · 回退至零位';
+     otherwise, caption='ESF · 固定零位初值';
+    end
    else
     imagesc(mask,v.x,v.y,~v.mask,[0 1]); caption=sprintf('二值图 · %.1f DN',v.threshold);
    end

@@ -11,7 +11,9 @@ c.z_mm=-2.5:.5:2.5; c.nframe=20; c.min_frames=16; c.min_z=7;
 c.method='esf';
 c.R=diag([-1 1]); c.same_y_crop_confirmed=true;
 c.denoise_median_size=1; % off by default; 3 enables 3x3 median
-c.threshold_method='otsu'; % Z=0 reference detection only
+c.batch2_preset=false;
+c.threshold_method='isodata'; % automatic reference and frame detection
+c.reference_offset_dn=0;
 c.threshold_offset_dn=0; % additive offset to automatic threshold (native 16-bit DN)
 c.threshold_fixed_dn=32768; % used only in fixed mode
 c.threshold_hist_bins=256; % IsoData histogram resolution (256 preserves earlier behavior)

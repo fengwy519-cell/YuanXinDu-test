@@ -2,6 +2,7 @@ function toolbox_selftest()
 % Synthetic tests only. No external data or path changes.
 check_scan();
 check_esf();
+check_seed_fallback();
 check_esf_scan();
 test_legacy_preprocessing();
 test_measurement_layout();
@@ -230,22 +231,58 @@ r=run_field_fusion(q,opt);
 assert(~fusion_review_allowed(r)&&~r.summary.ready&&isempty(r.fused));
 end
 
+function check_seed_fallback()
+% The middle frame moves beyond the binary shift gate, but is still usable.
+file=[tempname '.tif']; guard=onCleanup(@()delete(file));
+c=cfg_raw_measurement(); c.z_mm=0; c.nframe=3;
+[x,y]=meshgrid(1:160);
+P=table(80,80,38,'VariableNames',{'u','v','r'});
+F=table(ones(3,1),ones(3,1),zeros(3,1),(1:3)',false(3,1),false(3,1), ...
+ nan(3,1),nan(3,1),nan(3,1),'VariableNames', ...
+ {'fov','id','z','frame','ok','stat_keep','u','v','circle_rms_px'});
+u=[84 89 86];
+for k=1:3
+ I=uint16(5000+22000*(1+erf((hypot(x-u(k),y-80)-38)/sqrt(8))));
+ imwrite(I,file,'WriteMode','append','Compression','none');
+ B=binarize_raw_frame(I,c);
+ [uv,ok,~,~,err]=fit_mask_center(B,80,80,38,c,'outer');
+ F.u(k)=uv(1); F.v(k)=uv(2); F.ok(k)=ok; F.circle_rms_px(k)=err;
+end
+info=imfinfo(file);
+a=esf_layer(file,info,1,P,c);
+assert(isequal(a.seed_source,["frame";"layer_median";"frame"]));
+assert(abs(a.seed_u(2)-85)<.1&&all(a.ok)&&max(abs(a.u-u'))<.1);
+% Replay the historical two-stage path on identical measurements.
+q.config=c; q.frames=F;
+q.coverage=table(1,160,160,'VariableNames',{'fov','width_px','height_px'});
+t=table(1,1,80,80,38,'VariableNames',{'fov','id','u_ref','v_ref','radius_px'});
+old=locator_images(q,t,{file});
+assert(isequaln([old.esf_u old.esf_v old.esf_rms],[a.u a.v a.circle_rms_px]));
+c.mask_circle_rms_px=0;
+b=esf_layer(file,info,1,P,c);
+assert(all(b.seed_source=="reference"&b.seed_u==80&b.seed_v==80)&all(b.ok));
+% V1.1 review uses the fixed reference even without stored seeds.
+q.frames.ok=b.ok; q.frames.u=b.u; q.frames.v=b.v; q.frames.circle_rms_px=b.circle_rms_px;
+q.zstats=table(1,1,0,true,'VariableNames',{'fov','id','z','fit_used'});
+v=review_pattern_frame(q,t,1,1,file);
+assert(v.ok&&v.seed_source=="fixed"&&isequal(v.seed,[80 80]));
+end
+
 function check_esf_scan()
 % Two fields with three shared circles and two unique endpoints. The two
 % endpoint slopes are +/-0.1 px/mm, so their half difference is 0.65 mrad.
 root=tempname; mkdir(root); cleanup=onCleanup(@()rmdir(root,'s'));
-c=cfg_raw_measurement(); c.z_mm=2:-.5:-2; c.nframe=4;
-c.denoise_median_size=5;
-% A deliberately unusable legacy threshold must not gate ESF.
-c.threshold_method='fixed'; c.threshold_fixed_dn=0;
+c=cfg_raw_measurement(); c.z_mm=2.5:-.5:-2.5; c.nframe=4;
+c.denoise_median_size=5; c.batch2_preset=true;
+% Common drift is 6.5 px at the ends of the scan.
 [x,y]=meshgrid(1:512,1:420);
 for signX=[1 -1]
     file=fullfile(root,sprintf('X_%g.tif',.65*signX));
     for z=c.z_mm
-        u=256.5+100*signX;
+        u=256.5+100*signX+2.6*z;
         distance=min(hypot(x-u,y-82),hypot(x-u,y-338));
         distance=min(distance,hypot(x-u,y-210));
-        distance=min(distance,hypot(x-(256.5-signX*(130+.1*z)),y-210));
+        distance=min(distance,hypot(x-(256.5-signX*(130+.1*z)+2.6*z),y-210));
         image=uint16(5000+22000*(1+erf((distance-250/6.5)/(sqrt(2)*(1.5+.2*z^2)))));
         for frame=1:c.nframe
             imwrite(image,file,'WriteMode','append','Compression','none');
@@ -256,6 +293,11 @@ opt=cfg_single_fov(); opt.summary_plot=false;
 q=run_esf_scan(root,c,opt);
 assert(strcmp(q.config.method,'esf')&&all(q.single_fov.qualified==4));
 assert(~isfolder(fullfile(fileparts(fileparts(q.output)),'01_ImageOptimization')));
+assert(q.config.threshold_offset_dn==-500&&q.config.reference_offset_dn==0);
+a=q.frames(q.frames.fov==1&q.frames.id==1,:);
+assert(all(a.seed_source=="frame")&&max(abs(a.seed_u-q.detected{1}.u(1)-2.6*a.z))<.2);
+stats=readtable(fullfile(q.output,'Tables','SeedSummary.csv'));
+assert(height(stats)==22&&sum(stats.frame)==height(q.frames)&&sum(stats.esf_failed)==0);
 fc=cfg_field_fusion(); fc.cross.sensor_size_px=[512 420]; fc.plots=false; fc.draws=100;
 p=run_field_fusion(q,fc,true);
 assert(fusion_review_allowed(p)&&p.edges.n_fit==3);
@@ -264,6 +306,8 @@ r=run_field_fusion(q,fc,true);
 assert(r.summary.ready&&abs(r.summary.relative_xy_mrad-.65)<.03);
 v=review_pattern_frame(q,r.overlap_observations(1,:),2,3,q.raw_files{1});
 assert(v.direct&&v.ok&&v.page==7&&isfield(v,'gray')&&~isfield(v,'mask'));
+row=a(a.frame==3&a.z==c.z_mm(2),:);
+assert(v.seed_source=="frame"&&isequal(v.seed,[row.seed_u row.seed_v]));
 % Check that packaging an ESF solution needs no binary solution or TIFF.
 for f=1:numel(q.raw_files), delete(q.raw_files{f}); end
 fusion=fullfile(root,'fusion.mat'); save(fusion,'r');

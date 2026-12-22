@@ -143,12 +143,15 @@ end
 
 function cfg=setup_scan(folder)
 cfg=[];
-items={'220 页：11 个 Z，每个 20 帧，-2.5 至 +2.5 mm','90 页：9 个 Z，每个 10 帧，-2 至 +2 mm','330 页：11 个 Z，每个 30 帧，-2.5 至 +2.5 mm','自定义 Z 坐标和帧数'};
+items={'第二批实测 · 220 页（11 层 × 20 帧，沿用存档粗定位参数）', ...
+ '通用 220 页：11 个 Z，每个 20 帧，-2.5 至 +2.5 mm', ...
+ '90 页：9 个 Z，每个 10 帧，-2 至 +2 mm','330 页：11 个 Z，每个 30 帧，-2.5 至 +2.5 mm','自定义 Z 坐标和帧数'};
 [m,ok]=listdlg('Name','采集方案','PromptString','按实际采集记录选择，下一步可修改顺序', ...
- 'SelectionMode','single','ListString',items,'ListSize',[440 120]);
+ 'SelectionMode','single','ListString',items,'ListSize',[470 145]);
 if ~ok, return; end
-z={'-2.5 -2 -1.5 -1 -0.5 0 0.5 1 1.5 2 2.5','-2 -1.5 -1 -0.5 0 0.5 1 1.5 2','-2.5 -2 -1.5 -1 -0.5 0 0.5 1 1.5 2 2.5',''};
-nf={'20','10','30',''}; filters={'5','1','1','1'};
+z11='-2.5 -2 -1.5 -1 -0.5 0 0.5 1 1.5 2 2.5';
+z={z11,z11,'-2 -1.5 -1 -0.5 0 0.5 1 1.5 2',z11,''};
+nf={'20','20','10','30',''}; filters={'5','5','1','1','1'};
 values={z{m},nf{m},'6.5','-1 1','',filters{m}};
 while true
  values=inputdlg({'按采集顺序填写 Z 坐标 (mm)，以空格分隔','每个 Z 连续采集的帧数', ...
@@ -158,6 +161,7 @@ while true
  if isempty(values), return; end
  try
   candidate=scan_settings_from_text(values);
+  candidate.batch2_preset=(m==1);
   [paths,x,candidate]=scan_files(folder,candidate);
  catch err
   uiwait(errordlg(err.message,'请检查采集参数及文件命名','modal')); continue
@@ -166,6 +170,9 @@ while true
  msg=sprintf(['共 %d 个视场，X (mm) = %s\nZ (mm) = %s\n每个文件 %d 页，Z=0 为第 %d 至 %d 页。\n' ...
   '请核对视场数量及实际扫描顺序，页数不能验证顺序。'],numel(x),mat2str(x),mat2str(candidate.z_mm), ...
   numel(candidate.z_mm)*candidate.nframe,(k-1)*candidate.nframe+1,k*candidate.nframe);
+ if candidate.batch2_preset
+  msg=[msg sprintf('\n第二批实测预设：逐帧自动粗定位（IsoData −500 DN）')];
+ end
  answer=questdlg(msg,'核对采集顺序','开始 ESF 定位','修改参数','退出','开始 ESF 定位');
  if strcmp(answer,'开始 ESF 定位'), cfg=candidate; return; end
  if ~strcmp(answer,'修改参数'), return; end
