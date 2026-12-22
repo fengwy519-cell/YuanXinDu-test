@@ -59,11 +59,16 @@ else
  guides(2)=series(score,false);
  circle=chart([.522 .405 .453 .085],'frameRMS');
  plot(circle,G.frame,G.circle_rms_px,'o-','Color',blue,'MarkerSize',3);
- bad=G.circle_rms_px>d.circle_limit;
- plot(circle,G.frame(bad),G.circle_rms_px(bad),'x','Color',red,'MarkerSize',7);
- yline(circle,d.circle_limit,'--','Color',red,'Tag','circleLimit');
- ylim(circle,[0 1.15*max([.01;d.circle_limit;G.circle_rms_px(isfinite(G.circle_rms_px))])]);
- ylabel(circle,'RMS (px)'); title(circle,sprintf('单帧外圆 RMS · 限值 %g px',d.circle_limit),'FontSize',9);
+ if isempty(d.circle_limit)
+  ylim(circle,[0 1.15*max([.01;G.circle_rms_px(isfinite(G.circle_rms_px))])]);
+  ylabel(circle,'RMS (px)'); title(circle,'ESF 径向拟合残差','FontSize',9);
+ else
+  bad=G.circle_rms_px>d.circle_limit;
+  plot(circle,G.frame(bad),G.circle_rms_px(bad),'x','Color',red,'MarkerSize',7);
+  yline(circle,d.circle_limit,'--','Color',red,'Tag','circleLimit');
+  ylim(circle,[0 1.15*max([.01;d.circle_limit;G.circle_rms_px(isfinite(G.circle_rms_px))])]);
+  ylabel(circle,'RMS (px)'); title(circle,sprintf('单帧外圆 RMS · 限值 %g px',d.circle_limit),'FontSize',9);
+ end
  guides(3)=series(circle,true);
  txt=review_label(parent,[.018 .306 .968 .052],['横轴为帧号    红叉 超限    橙圈 共同跳动    绿圈 当前帧    ' key],'frameKey');
  set(txt,'TooltipString','合成偏移 = √(ΔU² + ΔV²)。判定用扣除公共运动后两轴绝对偏移与各自限值的最大比值。');
@@ -72,7 +77,7 @@ else
  data(:,11:12)=review_numbers(G.corrected_delta);
  data(:,13:14)=review_numbers([G.u G.v]); data(~G.recognized,13:14)={'—'};
  tableObj=review_table(parent,[.012 .006 .974 .295],data, ...
-  {'帧号','页码','ΔU px','ΔV px','合成 px','比值','圆 RMS px','帧状态','用于拟合','有补偿','筛选 ΔU','筛选 ΔV','原始 U','原始 V'}, ...
+  {'帧号','页码','ΔU px','ΔV px','合成 px','比值','径向 RMS px','帧状态','用于拟合','有补偿','筛选 ΔU','筛选 ΔV','原始 U','原始 V'}, ...
   [43 46 66 66 68 66 76 124 69 60 73 73 81 81],'frameTable');
  set(tableObj,'CellSelectionCallback',@tableClick);
  mark=@selectDetail;

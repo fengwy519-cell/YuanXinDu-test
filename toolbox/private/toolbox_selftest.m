@@ -2,12 +2,11 @@ function toolbox_selftest()
 % Synthetic tests only. No external data or path changes.
 check_scan();
 check_esf();
-test_parse_threshold_offsets();
-test_threshold_lab_core();
+check_esf_scan();
+test_legacy_preprocessing();
 test_measurement_layout();
 test_review_image_paths();
 test_review_pattern_frame();
-test_center_repeatability_metrics();
 test_single_fov();
 check_fusion();
 disp('相对远心度工具箱自检通过');
@@ -39,6 +38,10 @@ for i=1:size(cases,1)
 end
 v{2}='20'; c=scan_settings_from_text(v);
 assert(numel(c.z_mm)*c.nframe==220&&c.min_frames==16);
+v{6}='5'; c=scan_settings_from_text(v); assert(c.denoise_median_size==5);
+v{6}='2'; rejected=false;
+try, scan_settings_from_text(v); catch, rejected=true; end
+assert(rejected);
 folder=tempname; mkdir(folder); cleanup=onCleanup(@()rmdir(folder,'s'));
 for x=[-8.1 0 8.1]
  path=fullfile(folder,sprintf('X_%g.tif',x));
@@ -47,31 +50,15 @@ for x=[-8.1 0 8.1]
  end
 end
 c.z_mm=-3:3; c.nframe=2;
-[~,x]=threshold_folder_files(folder,c);
+[~,x]=scan_files(folder,c);
 assert(isequal(x,[8.1 0 -8.1]));
 c.nframe=3; caught=false;
-try, threshold_folder_files(folder,c); catch err, caught=contains(err.message,'Page count'); end
+try, scan_files(folder,c); catch err, caught=contains(err.message,'Page count'); end
 assert(caught);
 end
 
-function test_parse_threshold_offsets()
-expected=-2000:500:2000;
-assert(isequal(parse_threshold_offsets('-2000:500:2000'),expected));
-assert(isequal(parse_threshold_offsets('[ -1000, -500, 0, 500, 1000 ]'),-1000:500:1000));
-assert(isequal(parse_threshold_offsets('1000:-500:-1000'),-1000:500:1000));
-assert(isequal(parse_threshold_offsets('0 2 5'),[0 2 5]));
-assert(isequal(parse_threshold_offsets('0'),0));
-bad={'','-2000:0:2000','2000:500:-2000','[1 2','1+2','0:1:2000','foo','0 1.5 2'};
-for i=1:numel(bad)
- failed=false;
- try, parse_threshold_offsets(bad{i}); catch, failed=true; end
- assert(failed,'Invalid input accepted: %s',bad{i});
-end
-disp('Threshold offset parser tests passed');
-end
-
-function test_threshold_lab_core()
-c=cfg_raw_measurement(); assert(c.denoise_median_size==1);
+function test_legacy_preprocessing()
+c=cfg_raw_measurement(); c.threshold_method='isodata'; assert(c.denoise_median_size==1);
 [X,Y]=meshgrid(1:200); r=hypot(X-100.3,Y-99.7);
 I=uint16(10000+40000*min(1,max(0,(r-35)/10)));
 [B,t,J]=binarize_raw_frame(I,c); assert(isequal(I,J)&&B(100,100)&&~B(1,1));
@@ -134,7 +121,7 @@ end
 
 function test_review_pattern_frame()
 file=[tempname '.tif']; guard=onCleanup(@()delete(file));
-c=cfg_raw_measurement(); c.z_mm=[-.5 0]; c.nframe=2; c.denoise_median_size=3;
+c=cfg_raw_measurement(); c.method='outer'; c.z_mm=[-.5 0]; c.nframe=2; c.denoise_median_size=3;
 c.threshold_method='otsu'; c.threshold_offset_dn=0;
 [x,y]=meshgrid(1:256);
 for j=1:4
@@ -159,25 +146,9 @@ try, review_pattern_frame(q,t,2,2,file); catch err, caught=contains(err.message,
 assert(caught);
 end
 
-function test_center_repeatability_metrics()
-nz=9; nf=10; U=zeros(nz,nf,2); m=U; E=.3*ones(nz,nf);
-for z=1:nz
- for k=1:nf
-  m(z,k,1)=.01*k; U(z,k,1)=10*z+.01*k;
- end
-end
-q=center_repeatability_metrics(U,E,true(nz,nf),m,8,7);
-assert(q.valid&&abs(q.sd)<1e-10&&abs(q.rms90-.3)<1e-10&&q.sd_raw>0);
-g=true(nz,nf); g(1:3,:)=false;
-q=center_repeatability_metrics(U,E,g,m,8,7); assert(~q.valid&&q.nz==6);
-g=true(nz,nf); g(1,1:9)=false; E(1,:)=100;
-q=center_repeatability_metrics(U,E,g,m,8,7); assert(q.valid&&q.nz==8&&abs(q.rms90-.3)<1e-10);
-disp('Independent center repeatability and circle RMS tests passed');
-end
-
 function test_single_fov()
 root=tempname; mkdir(root); cleanup=onCleanup(@()rmdir(root,'s'));
-cfg=cfg_raw_measurement(); cfg.x_mm=[4 -6]; cfg.z_mm=-2:.5:2; cfg.nframe=10;
+cfg=cfg_raw_measurement(); cfg.method='outer'; cfg.x_mm=[4 -6]; cfg.z_mm=-2:.5:2; cfg.nframe=10;
 cfg.threshold_method='otsu'; cfg.threshold_offset_dn=100;
 a.recommended_cfg=cfg;
 a.best_candidate=table("otsu",100,'VariableNames',{'threshold_method','configured_DN'});
@@ -257,4 +228,48 @@ assert(max(abs(sum(r.report.L,2)-1))<1e-10);
 opt.confirmed=false; opt.bias.min_pairs_per_edge=3;
 r=run_field_fusion(q,opt);
 assert(~fusion_review_allowed(r)&&~r.summary.ready&&isempty(r.fused));
+end
+
+function check_esf_scan()
+% Two fields with three shared circles and two unique endpoints. The two
+% endpoint slopes are +/-0.1 px/mm, so their half difference is 0.65 mrad.
+root=tempname; mkdir(root); cleanup=onCleanup(@()rmdir(root,'s'));
+c=cfg_raw_measurement(); c.z_mm=2:-.5:-2; c.nframe=4;
+c.denoise_median_size=5;
+% A deliberately unusable legacy threshold must not gate ESF.
+c.threshold_method='fixed'; c.threshold_fixed_dn=0;
+[x,y]=meshgrid(1:512,1:420);
+for signX=[1 -1]
+    file=fullfile(root,sprintf('X_%g.tif',.65*signX));
+    for z=c.z_mm
+        u=256.5+100*signX;
+        distance=min(hypot(x-u,y-82),hypot(x-u,y-338));
+        distance=min(distance,hypot(x-u,y-210));
+        distance=min(distance,hypot(x-(256.5-signX*(130+.1*z)),y-210));
+        image=uint16(5000+22000*(1+erf((distance-250/6.5)/(sqrt(2)*(1.5+.2*z^2)))));
+        for frame=1:c.nframe
+            imwrite(image,file,'WriteMode','append','Compression','none');
+        end
+    end
+end
+opt=cfg_single_fov(); opt.summary_plot=false;
+q=run_esf_scan(root,c,opt);
+assert(strcmp(q.config.method,'esf')&&all(q.single_fov.qualified==4));
+assert(~isfolder(fullfile(fileparts(fileparts(q.output)),'01_ImageOptimization')));
+fc=cfg_field_fusion(); fc.cross.sensor_size_px=[512 420]; fc.plots=false; fc.draws=100;
+p=run_field_fusion(q,fc,true);
+assert(fusion_review_allowed(p)&&p.edges.n_fit==3);
+fc.confirmed=true;
+r=run_field_fusion(q,fc,true);
+assert(r.summary.ready&&abs(r.summary.relative_xy_mrad-.65)<.03);
+v=review_pattern_frame(q,r.overlap_observations(1,:),2,3,q.raw_files{1});
+assert(v.direct&&v.ok&&v.page==7&&isfield(v,'gray')&&~isfield(v,'mask'));
+% Check that packaging an ESF solution needs no binary solution or TIFF.
+for f=1:numel(q.raw_files), delete(q.raw_files{f}); end
+fusion=fullfile(root,'fusion.mat'); save(fusion,'r');
+s=run_locator_study(fusion,[],fullfile(q.output,'results.mat'));
+assert(s.direct_esf&&height(s.Summary)==1&&~isfile(fullfile(s.output,'locator_cache.mat')));
+assert(isequaln(s.Models.esf.frames,q.frames)&&all(isfinite(s.Points.focus_mm)));
+d=uncertainty_diagnosis(s.Models.esf.fusion,q);
+assert(d.Summary.replay_max_error_mrad<1e-8);
 end

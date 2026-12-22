@@ -1,16 +1,13 @@
 function [B,t,J,t0]=binarize_raw_frame(I,c)
 % Dark pattern in the native grayscale image; mask foreground is true.
 % No resize, erosion, dilation or per-frame min-max contrast stretching.
-assert(isa(I,'uint16')&&ismatrix(I),'Expected native uint16 grayscale');
-n=c.denoise_median_size;
-assert(isscalar(n)&&n>=1&&mod(n,2)==1,'Median size must be positive odd');
+J=esf_grayscale(I,c);
 if ~isfield(c,'threshold_offset_dn'), c.threshold_offset_dn=0; end
 if ~isfield(c,'threshold_fixed_dn'), c.threshold_fixed_dn=32768; end
 if ~isfield(c,'threshold_hist_bins'), c.threshold_hist_bins=256; end
 assert(isscalar(c.threshold_offset_dn)&&isfinite(c.threshold_offset_dn),'Invalid threshold offset');
 assert(isscalar(c.threshold_fixed_dn)&&isfinite(c.threshold_fixed_dn)&&c.threshold_fixed_dn>=0&&c.threshold_fixed_dn<=65535,'Invalid fixed threshold');
 assert(ismember(c.threshold_hist_bins,[256 1024 4096 65536]),'Unsupported IsoData histogram resolution');
-J=I; if n>1, J=medfilt2(I,[n n],'symmetric'); end
 if min(J(:))==max(J(:)), B=false(size(J)); t=NaN; t0=NaN; return; end
 switch lower(c.threshold_method)
  case 'fixed'

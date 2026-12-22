@@ -23,6 +23,7 @@ corrected=raw-shift;
 F.raw_delta=center_groups(raw,nf,nz);
 F.corrected_delta=center_groups(corrected,nf,nz);
 d.c=q.refine_config; d.circle_limit=q.config.mask_circle_rms_px;
+if strcmp(q.config.method,'esf'), d.circle_limit=[]; end
 d.mean=[Z.u Z.v];
 [F,Z]=explain_frames(F,Z,corrected,d.c,nf);
 Z=explain_positions(Z,d.mean,d.c,q.config);

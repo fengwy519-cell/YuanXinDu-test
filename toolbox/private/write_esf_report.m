@@ -27,7 +27,11 @@ for k=1:min(8,height(W))
  put(ax,.55,.65-.044*k,sprintf('%d    F%d/ID%d  与  F%d/ID%d       %.2f%%', ...
   k,a.fov_a,a.id_a,a.fov_b,a.id_b,100*a.fraction),12);
 end
-put(ax,.035,.243,'参考面与共同点对照（mrad）',14);
+if d.direct_esf
+ put(ax,.035,.243,'ESF 参考面敏感性（mrad）',14);
+else
+ put(ax,.035,.243,'参考面与共同点对照（mrad）',14);
+end
 put(ax,.035,.194,sprintf('二次轨迹导数    零面 %.4f     场间焦移 %.4f     局部最锐面 %.4f    （NaN 表示未通过）',R.T_mrad),12);
 for j=1:height(d.Comparison)
  put(ax,.035,.194-.048*j,control(d.Comparison(j,:)),11);
@@ -123,7 +127,11 @@ for j=find(ismember(A.method,["二值外圆","ESF","M0 原算法","M6c 独立半
  a=A(j,:);
  fprintf(fid,'<tr><td>%s</td><td>%d</td><td>%.4f</td><td>%.4f</td><td>%s</td></tr>',char(a.method),a.points,a.T,a.U,char(a.worst));
 end
-fprintf(fid,'</table><p>各方法独立筛选，结果同时受定位和有效覆盖影响。以下对照按方法分别取与 ESF 共同的帧和层，保留双方通过的同一批 ESF 代表点及共同配对。</p>');
+if d.direct_esf
+ fprintf(fid,'</table><p>零位自动识别参考图案，逐帧在灰度图上进行 ESF 拟合。中值滤波窗口为 %d（1 表示关闭）。</p>',d.config.denoise_median_size);
+else
+ fprintf(fid,'</table><p>各方法独立筛选，结果同时受定位和有效覆盖影响。以下对照按方法分别取与 ESF 共同的帧和层，保留双方通过的同一批 ESF 代表点及共同配对。</p>');
+end
 for j=1:height(d.Comparison), fprintf(fid,'<p>%s</p>',escapehtml(control(d.Comparison(j,:)))); end
 for j=1:numel(d.notes), fprintf(fid,'<p>%s</p>',escapehtml(d.notes(j))); end
 fprintf(fid,'<h2>场间焦移对照</h2><p>以 F%d 的 Z = 0 为锚点，沿相邻视场累加同名图案的最锐位置差。在指定参考面求二次轨迹导数，重算偏置与 T。该对照不改变全窗直线结果。</p>',R.reference_fov(1));

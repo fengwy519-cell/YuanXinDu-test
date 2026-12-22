@@ -1,6 +1,7 @@
 function s=run_locator_study(file,rawdir,results)
-% Reread raw images or reuse a saved ESF cache.
-s=[];
+% Direct ESF scans already contain the fitted frame coordinates. Only legacy
+% binary fusion records need the original images and a second independent fit.
+s=[]; direct=false;
 if nargin<2, rawdir=''; end
 [ok,info]=fileattrib(char(file)); assert(ok,'找不到输入'); file=info.Name;
 [folder,name]=fileparts(file);
@@ -25,22 +26,40 @@ else
  end
  a=load(results,'results'); q=a.results;
  validate_scan(q,r);
- paths=review_image_paths(q,base,rawdir);
- if ~all(cellfun(@isfile,paths))
-  folder=uigetdir(base,'选择 X_*.tif 所在目录'); if isequal(folder,0), return; end
-  paths=review_image_paths(q,base,folder);
+ direct=strcmp(q.config.method,'esf');
+ if direct
+  A=q.frames;
+  source=struct('fusion',file,'results',results);
+ else
+  paths=review_image_paths(q,base,rawdir);
+  if ~all(cellfun(@isfile,paths))
+   folder=uigetdir(base,'选择 X_*.tif 所在目录'); if isequal(folder,0), return; end
+   paths=review_image_paths(q,base,folder);
+  end
+  assert(all(cellfun(@isfile,paths)),'缺少对应的 X_*.tif');
+  source=struct('fusion',file,'results',results,'paths',{paths});
+  A=locator_images(q,r.overlap_observations,paths);
  end
- assert(all(cellfun(@isfile,paths)),'缺少对应的 X_*.tif');
- source=struct('fusion',file,'results',results,'paths',{paths});
- A=locator_images(q,r.overlap_observations,paths);
 end
 out=measurement_run_dir(base,'08_LocatorStudy','Run');
-save(fullfile(out,'locator_cache.mat'),'q','r','A','source','base','-v7.3');
-fprintf('逐帧定位缓存  %s\n',out);
 s=struct('output',out,'source',source,'version','0.9.10','seed',r.report.seed, ...
  'draws',numel(r.report.draws_mrad));
 s.Points=focus_points(A,q,r);
-[s.Summary,s.Quality,s.Seams,s.Models]=solve_esf(A,q,r);
+if direct
+ s.direct_esf=true;
+ s.Models.esf=struct('fusion',r,'frames',q.frames,'zstats',q.zstats);
+ s.Quality=q.patterns; s.Quality.method=repmat("esf",height(q.patterns),1);
+ s.Seams=r.edges; s.Seams.method=repmat("esf",height(r.edges),1);
+ h=r.report.summary;
+ worst=compose("F%d/%d  F%d/%d",h.fov_a,h.id_a,h.fov_b,h.id_b);
+ s.Summary=table("ESF",true,sum(q.zstats.n(q.zstats.fit_used)),nnz(q.patterns.ok), ...
+  height(r.report.points),min(r.edges.n_fit),h.relative_xy_mrad,h.U_cond_k2_mrad,worst,"通过", ...
+  'VariableNames',{'method','valid','frames','qualified','points','min_pairs','T','U','worst','reason'});
+else
+ save(fullfile(out,'locator_cache.mat'),'q','r','A','source','base','-v7.3');
+ fprintf('逐帧定位缓存  %s\n',out);
+ [s.Summary,s.Quality,s.Seams,s.Models]=solve_esf(A,q,r);
+end
 save(fullfile(out,'locator.mat'),'s','-v7.3');
 for name={'Summary','Quality','Seams','Points'}
  v=s.(name{1});
@@ -50,7 +69,7 @@ disp(s.Summary);
 end
 
 function P=focus_points(A,q,r)
-% Width statistics use the retained baseline frames, as in the full workflow.
+% Width statistics use the retained frames, as in the full workflow.
 P=r.overlap_observations(:,{'obs','fov','id','type','x','y','ok'});
 Z=q.zstats; [ok,j]=ismember([A.fov A.id A.z],[Z.fov Z.id Z.z],'rows'); assert(all(ok));
 widths=nan(height(Z),1);

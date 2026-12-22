@@ -1,4 +1,4 @@
-function [paths,x,c]=threshold_folder_files(folder,c)
+function [paths,x,c]=scan_files(folder,c)
 % Discover all X_<coordinate>.tif files, sorted descending X. No subset.
 assert(isfolder(folder),'Select a raw image folder');
 a=dir(folder); paths={}; x=[];

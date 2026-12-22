@@ -1,6 +1,6 @@
-function [center,widths]=locator_frame(I,seed,r)
+function [center,widths,radius]=locator_frame(I,seed,r)
 % Subpixel ESF centre, radial RMS, and four directional 20-80% widths.
-center=nan(1,3); widths=nan(1,4);
+radius=NaN; center=nan(1,3); widths=nan(1,4);
 a=edge_profile(I,seed,r);
 if isempty(a)||nnz(a.good)<54, return; end
 t=a.t; p=a.p; l=a.l; h=a.h;
@@ -15,6 +15,7 @@ k=valid&circshift(valid,36);
 if nnz(k)<54, return; end
 X=[ones(nnz(k),1) a.dirs(k,:)]; d=y(k);
 b=X\d;
+radius=r+b(1);
 center=[seed+b(2:3)' sqrt(mean((d-X*b).^2))];
 end
 

@@ -239,7 +239,12 @@ set(fig,'Visible','on'); refreshView();
    set(msg,'TooltipString',path);
    if ~strcmp(lastFile,path), info=imfinfo(path); lastFile=path; end
    v=review_pattern_frame(q,t,get(zpick,'Value'),get(frame,'Value'),path,info);
-   imagesc(raw,v.x,v.y,v.raw); imagesc(mask,v.x,v.y,~v.mask,[0 1]);
+   imagesc(raw,v.x,v.y,v.raw);
+   if v.direct
+    imagesc(mask,v.x,v.y,v.gray); caption='ESF 采样灰度图';
+   else
+    imagesc(mask,v.x,v.y,~v.mask,[0 1]); caption=sprintf('二值图 · %.1f DN',v.threshold);
+   end
    for ax=[raw mask]
     colormap(ax,gray(256)); axis(ax,'image'); axis(ax,'off'); hold(ax,'on');
     if v.ok&&get(overlay,'Value')
@@ -248,7 +253,7 @@ set(fig,'Visible','on'); refreshView();
      plot(ax,v.uv(1),v.uv(2),'+','Color',[1 .35 .1],'MarkerSize',10);
     end
    end
-   title(raw,sprintf('原图 · 第 %d 页',v.page)); title(mask,sprintf('二值图 · %.1f DN',v.threshold));
+   title(raw,sprintf('原图 · 第 %d 页',v.page)); title(mask,caption);
    set(msg,'ForegroundColor',ink,'String',frameDescription(v,c));
   catch err
    set(msg,'String',err.message,'ForegroundColor',[.76 .19 .08]);
@@ -319,6 +324,7 @@ end
 function text=frameDescription(v,c)
 if ~v.stored_ok
  switch string(v.reason)
+  case "esf_failed", why='ESF 有效对径采样不足';
   case "no_component", why='没有找到完整的连通区域';
   case "boundary_component", why='图案接触图像边缘';
   case "component_geometry", why='位置、半径或圆度不符合要求';
@@ -337,7 +343,11 @@ if ~v.stored_ok
 else
  state='参与单场拟合';
  if ~v.kept, state='帧未保留，原因见逐帧定位'; elseif ~v.fit, state='帧保留，该 Z 未拟合'; end
- text=sprintf('%s    中值窗口 %d    外圆 RMS %.4g px\n%s', ...
-  char(c.threshold_method),c.denoise_median_size,v.rms,state);
+ if v.direct
+  text=sprintf('ESF    中值窗口 %d    径向残差 RMS %.4g px\n%s',c.denoise_median_size,v.rms,state);
+ else
+  text=sprintf('%s    中值窗口 %d    外圆 RMS %.4g px\n%s', ...
+   char(c.threshold_method),c.denoise_median_size,v.rms,state);
+ end
 end
 end
