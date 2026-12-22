@@ -1,9 +1,3 @@
-.claude/
-output/
-
-# Octave 会话工作区转储 (会话崩溃/退出时生成的临时文件)
-octave-workspace
-
-# Python 字节码缓存
-__pycache__/
-*.pyc
+*.mltbx
+*.asv
+Results/

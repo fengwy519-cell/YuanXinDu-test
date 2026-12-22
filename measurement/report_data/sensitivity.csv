@@ -1,5 +1,0 @@
-test,n,scope,T_min_mrad,T_max_mrad,rms_change_mrad,max_abs_change_mrad,remark
-omit_one,29,global,,,,0.0313,F2/F3
-omit_one_per_seam,10800,fixed_F3_13_F7_15,,,0.0200,,
-omit_one_per_seam,10800,global,0.3680,0.4860,0.0258,,
-swap_one,29,global,,,,0.0164,F2/4 to F1/6 (+0.0164)

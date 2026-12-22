@@ -1,4 +1,0 @@
-method,full_line_mrad,derivative_z0_mrad,derivative_field_offset_mrad,derivative_local_focus_mrad,derivative_focus_minus_0p1mm_mrad,derivative_focus_plus_0p1mm_mrad
-M0,1.1992,0.9188,,0.4129,0.4610,0.4791
-M6c,0.5890,0.5942,,0.4511,0.4236,0.4814
-ESF,0.4191,0.4336,0.4148,0.4063,0.4192,0.4087

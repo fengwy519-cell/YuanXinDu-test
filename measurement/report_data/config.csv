@@ -1,2 +1,0 @@
-version,T_mrad,u_mrad,U_k2_mrad,mean_x_mrad,mean_y_mrad,draws,seed,replay_max_error_mrad,reference_fov,pixel_um,nframe,R,denoise_median_size,threshold_method,threshold_offset_dn,threshold_fixed_dn_inactive,min_frames,min_z,max_resid_px,max_frame_sd_px,max_residual_U_mrad,z_mm
-0.9.10,0.41914259,0.05875695,0.11751391,-16.8953576,-1.4009718,5000,519,0,3,6.5,20,[-1 0;0 1],5,isodata,-500,32768,16,7,0.25,0.1,1,[-2.5 -2 -1.5 -1 -0.5 0 0.5 1 1.5 2 2.5]

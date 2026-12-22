@@ -1,0 +1,260 @@
+function toolbox_selftest()
+% Synthetic tests only. No external data or path changes.
+check_scan();
+check_esf();
+test_parse_threshold_offsets();
+test_threshold_lab_core();
+test_measurement_layout();
+test_review_image_paths();
+test_review_pattern_frame();
+test_center_repeatability_metrics();
+test_single_fov();
+check_fusion();
+disp('相对远心度工具箱自检通过');
+end
+
+function check_esf()
+[x,y]=meshgrid(-100:100); r=hypot(x-.35,y+.25);
+I=uint16(1000+(20000+3000*y./max(1,r)).*.5.*(1+erf((r-50)/sqrt(8))));
+[c,w]=locator_frame(I,[101 101],50);
+assert(hypot(c(1)-101.35,c(2)-100.75)<.14&&all(isfinite(w)));
+assert(all(isnan(locator_frame(zeros(size(I),'uint16'),[101 101],50))));
+t=table([0;3;1],[0;4;1],'VariableNames',{'tx','ty'});
+s=calc_relative_theta(t);
+assert(s.xy==2.5&&isequal(s.pair,[1 2]));
+assert(abs(locator_focus((-2:2)',2+((-2:2)'-.1).^2)-.1)<1e-9);
+end
+
+function check_scan()
+v={'-2 -1.5 -1 -0.5 0 0.5 1 1.5 2','10','6.5','-1 1',''};
+c=scan_settings_from_text(v);
+assert(isequal(c.z_mm,-2:.5:2)&&c.nframe==10&&c.min_frames==8&&isequal(c.R,diag([-1 1])));
+v{1}='2.5 2 1.5 1 0.5 0 -0.5 -1 -1.5 -2 -2.5'; v{2}='30';
+c=scan_settings_from_text(v); assert(isequal(c.z_mm,2.5:-.5:-2.5)&&c.min_frames==24);
+cases={1,'1 2 3 4 5 6 7';1,'0 0 1 2 3 4 5';1,'-2:.5:2';2,'2.5';3,'NaN';4,'1 0'};
+for i=1:size(cases,1)
+ a=v; a{cases{i,1}}=cases{i,2}; rejected=false;
+ try, scan_settings_from_text(a); catch, rejected=true; end
+ assert(rejected);
+end
+v{2}='20'; c=scan_settings_from_text(v);
+assert(numel(c.z_mm)*c.nframe==220&&c.min_frames==16);
+folder=tempname; mkdir(folder); cleanup=onCleanup(@()rmdir(folder,'s'));
+for x=[-8.1 0 8.1]
+ path=fullfile(folder,sprintf('X_%g.tif',x));
+ for page=1:14
+  imwrite(uint16(ones(8)*page),path,'WriteMode','append','Compression','none');
+ end
+end
+c.z_mm=-3:3; c.nframe=2;
+[~,x]=threshold_folder_files(folder,c);
+assert(isequal(x,[8.1 0 -8.1]));
+c.nframe=3; caught=false;
+try, threshold_folder_files(folder,c); catch err, caught=contains(err.message,'Page count'); end
+assert(caught);
+end
+
+function test_parse_threshold_offsets()
+expected=-2000:500:2000;
+assert(isequal(parse_threshold_offsets('-2000:500:2000'),expected));
+assert(isequal(parse_threshold_offsets('[ -1000, -500, 0, 500, 1000 ]'),-1000:500:1000));
+assert(isequal(parse_threshold_offsets('1000:-500:-1000'),-1000:500:1000));
+assert(isequal(parse_threshold_offsets('0 2 5'),[0 2 5]));
+assert(isequal(parse_threshold_offsets('0'),0));
+bad={'','-2000:0:2000','2000:500:-2000','[1 2','1+2','0:1:2000','foo','0 1.5 2'};
+for i=1:numel(bad)
+ failed=false;
+ try, parse_threshold_offsets(bad{i}); catch, failed=true; end
+ assert(failed,'Invalid input accepted: %s',bad{i});
+end
+disp('Threshold offset parser tests passed');
+end
+
+function test_threshold_lab_core()
+c=cfg_raw_measurement(); assert(c.denoise_median_size==1);
+[X,Y]=meshgrid(1:200); r=hypot(X-100.3,Y-99.7);
+I=uint16(10000+40000*min(1,max(0,(r-35)/10)));
+[B,t,J]=binarize_raw_frame(I,c); assert(isequal(I,J)&&B(100,100)&&~B(1,1));
+c.threshold_offset_dn=1000; [B2,t2]=binarize_raw_frame(I,c); assert(t2>t&&nnz(B2)>=nnz(B));
+c.threshold_method='fixed'; c.threshold_fixed_dn=25000; [B3,t3]=binarize_raw_frame(I,c); assert(t3==25000&&isequal(B3,I<=25000));
+[uv,ok]=fit_mask_center(B3,100.3,99.7,39,c,'outer'); assert(ok&&norm(uv-[100.3 99.7])<.2);
+disp('Threshold core tests passed');
+end
+
+function test_measurement_layout()
+root=tempname; mkdir(root); guard=onCleanup(@()rmdir(root,'s'));
+[~,info]=fileattrib(root); root=info.Name;
+stage=fullfile(root,'01_ImageOptimization'); mkdir(stage);
+folder=fullfile(stage,'Studies','FOV01'); mkdir(folder);
+file=fullfile(folder,'outer_study.mat'); marker=1; save(file,'marker');
+rerank=fullfile(stage,'ReRank_01'); mkdir(rerank);
+paths=resolve_outer_studies({'D:\old\Studies\FOV01\outer_study.mat'},rerank);
+assert(strcmp(paths{1},file));
+assert(strcmp(measurement_project_root(rerank),root));
+a=measurement_run_dir(root,'02_SingleFOV','Run');
+b=measurement_run_dir(root,'02_SingleFOV','Run');
+assert(~strcmp(a,b)&&isfolder(a)&&isfolder(b));
+assert(strcmp(measurement_project_root(a),root));
+other=fullfile(root,'other','Studies','FOV01'); mkdir(other);
+copyfile(file,fullfile(other,'outer_study.mat'));
+delete(file); failed=false;
+try, resolve_outer_studies({fullfile(other,'outer_study.mat')},stage);
+catch err, failed=contains(err.message,'Missing local study'); end
+assert(failed,'Must not mix in a stale external run');
+end
+
+function test_review_image_paths()
+folder=tempname; mkdir(folder); cleanup=onCleanup(@()rmdir(folder,'s'));
+root=fullfile(folder,'Results','project');
+opt=fullfile(root,'01_ImageOptimization'); mkdir(opt);
+src=fullfile(folder,'raw,图像'); mkdir(src);
+q.config.x_mm=[4.5 -5.5 0 8 9];
+names=arrayfun(@(x)sprintf('X_%g.tif',x),q.config.x_mm,'UniformOutput',false);
+files=cellfun(@(n)fullfile(src,n),names,'UniformOutput',false);
+for i=1:numel(names), imwrite(uint16(ones(2)),files{i}); end
+local=fullfile(folder,names{1}); copyfile(files{1},local);
+q.raw_files={files{1},files{2}};
+csv=fullfile(opt,'FOV_Manifest.csv');
+fid=fopen(csv,'wt','n','UTF-8');
+fprintf(fid,'%s视场 编号,位置 X,原图路径,外圆结果\n',char(65279));
+fprintf(fid,'3,0,"%s",study.mat\n',files{3});
+fprintf(fid,'4,8,missing.tif,study.mat\n');
+fprintf(fid,'5,9,"%s",study.mat\n',files{1});
+fclose(fid);
+d=fullfile(opt,'Studies','F4'); mkdir(d);
+r.config.x_mm=8; r.source_file=files{4}; save(fullfile(d,'outer_study.mat'),'r');
+q.study_paths={'','','',fullfile('old','Studies','F4','outer_study.mat')};
+p=review_image_paths(q,root);
+assert(strcmp(p{1},local)&&strcmp(p{2},files{2})&&strcmp(p{3},files{3}));
+assert(strcmp(p{4},files{4})&&isempty(p{5}));
+manual=review_image_paths(q,root,src); assert(isequal(manual,files(:)));
+q=rmfield(q,'raw_files'); delete(csv);
+p=review_image_paths(q,root); assert(strcmp(p{1},local)&&isempty(p{2})&&strcmp(p{4},files{4}));
+end
+
+function test_review_pattern_frame()
+file=[tempname '.tif']; guard=onCleanup(@()delete(file));
+c=cfg_raw_measurement(); c.z_mm=[-.5 0]; c.nframe=2; c.denoise_median_size=3;
+c.threshold_method='otsu'; c.threshold_offset_dn=0;
+[x,y]=meshgrid(1:256);
+for j=1:4
+ I=uint16(54000*ones(size(x))); I(hypot(x-127-j,y-128)<=25)=1200;
+ I(128,128)=65000;
+ imwrite(I,file,'WriteMode','append','Compression','none');
+end
+q.config=c;
+q.coverage=table(1,256,256,'VariableNames',{'fov','width_px','height_px'});
+t=table(1,1,128,128,25,'VariableNames',{'fov','id','u_ref','v_ref','radius_px'});
+[B,dn]=binarize_raw_frame(I,c);
+[uv,ok,~,~,rms]=fit_mask_center(B,128,128,25,c,'outer'); assert(ok);
+q.frames=table(1,1,0,2,uv(1),uv(2),ok,rms,true,'VariableNames', ...
+ {'fov','id','z','frame','u','v','ok','circle_rms_px','stat_keep'});
+q.zstats=table(1,1,0,true,'VariableNames',{'fov','id','z','fit_used'});
+v=review_pattern_frame(q,t,2,2,file);
+assert(v.page==4&&v.fit&&v.kept&&v.ok&&v.threshold==dn);
+assert(isequal(v.raw,I(v.y,v.x))&&isequal(v.mask,B(v.y,v.x)));
+assert(v.raw(v.y==128,v.x==128)==65000&&v.mask(v.y==128,v.x==128));
+q.frames.u=0; caught=false;
+try, review_pattern_frame(q,t,2,2,file); catch err, caught=contains(err.message,'残差'); end
+assert(caught);
+end
+
+function test_center_repeatability_metrics()
+nz=9; nf=10; U=zeros(nz,nf,2); m=U; E=.3*ones(nz,nf);
+for z=1:nz
+ for k=1:nf
+  m(z,k,1)=.01*k; U(z,k,1)=10*z+.01*k;
+ end
+end
+q=center_repeatability_metrics(U,E,true(nz,nf),m,8,7);
+assert(q.valid&&abs(q.sd)<1e-10&&abs(q.rms90-.3)<1e-10&&q.sd_raw>0);
+g=true(nz,nf); g(1:3,:)=false;
+q=center_repeatability_metrics(U,E,g,m,8,7); assert(~q.valid&&q.nz==6);
+g=true(nz,nf); g(1,1:9)=false; E(1,:)=100;
+q=center_repeatability_metrics(U,E,g,m,8,7); assert(q.valid&&q.nz==8&&abs(q.rms90-.3)<1e-10);
+disp('Independent center repeatability and circle RMS tests passed');
+end
+
+function test_single_fov()
+root=tempname; mkdir(root); cleanup=onCleanup(@()rmdir(root,'s'));
+cfg=cfg_raw_measurement(); cfg.x_mm=[4 -6]; cfg.z_mm=-2:.5:2; cfg.nframe=10;
+cfg.threshold_method='otsu'; cfg.threshold_offset_dn=100;
+a.recommended_cfg=cfg;
+a.best_candidate=table("otsu",100,'VariableNames',{'threshold_method','configured_DN'});
+r.reference=table((1:4)',repmat("A1",4,1),(300:300:1200)',400*ones(4,1),30*ones(4,1), ...
+ 'VariableNames',{'id','type','u','v','r'});
+r.image_size=[800 2048]; r.variants=table(["otsu";"otsu"],[0;100],'VariableNames',{'threshold_method','delta_DN'});
+r.centers=nan(4,9,10,2,2); r.ok=true(4,9,10,2);
+r.thresholds=20000*ones(9,10,2); r.circle_rms=.2*ones(4,9,10,2);
+r.arc=360*ones(4,9,10,2); r.arc(1,1,1,2)=270;
+r.motion_ok=false(9,10);
+for f=1:2
+ r.config=cfg; r.config.x_mm=cfg.x_mm(f); r.config.threshold_offset_dn=0;
+ r.centers(:,:,:,2,1)=repmat(r.reference.u+(0:3)'*.1*cfg.z_mm,1,1,10);
+ r.centers(:,:,:,2,2)=400;
+ r.centers(:,5,3,2,1)=r.centers(:,5,3,2,1)+.15;
+ r.centers(2,2,7,2,2)=401;
+ if f==1
+  r.centers(3,4,:,2,2)=400.4;
+ else
+  r.centers(:,4,:,2,2)=400.4;
+ end
+ studies{f}=fullfile(root,sprintf('study%d.mat',f)); save(studies{f},'r');
+end
+save(fullfile(root,'study_manifest.mat'),'studies');
+file=fullfile(root,'center_quality.mat'); save(file,'a');
+c=cfg_single_fov(); c.summary_plot=false;
+q=run_single_fov(file,c); S=q.single_fov; Z=q.zstats;
+assert(all(S.common_frames==1)&all(S.local_flags==1));
+assert(all(S.common_z_count==[0;1]));
+assert(all(q.frames.stat_keep(q.frames.common_frame)));
+assert(nnz(~q.frames.ok)==2);
+assert(~Z.fit_used(Z.fov==1&Z.id==3&Z.z==-.5));
+assert(all(Z.fit_used(Z.fov==2&Z.z==-.5)));
+d=pattern_quality_data(q,2,3);
+assert(d.Z.common(4)&&d.Z.fit_used(4)&&d.Z.state(4)=="共同异常保留");
+assert(d.nf==10&&d.nz==9&&d.F.in_fit(43));
+assert(abs(S.rel_xy_mrad(1)-500*atan(.3*cfg.pixel_um/1000))<1e-8);
+assert(S.U_pair_residual_k2_mrad(1)<1e-8&&isnan(q.relative.xy));
+assert(isfile(fullfile(q.output,'Summary.csv'))&&isfile(fullfile(q.output,'results.mat')));
+a.recommended_cfg=[]; save(file,'a'); failed=false;
+try, run_single_fov(file,c); catch e, failed=contains(e.message,'No recommended'); end
+assert(failed);
+end
+
+function check_fusion()
+
+% Synthetic two FOVs, signed X mapping, known duplicate points and 0.04mm jitter.
+c=cfg_cross_fov(); c.export_excel=false; c.export_plots=false;
+q.config=cfg_raw_measurement(); q.config.z_mm=-2:.5:2; q.config.nframe=10; q.config.min_frames=8; q.config.x_mm=[4.5 -5.5]; q.config.R=c.R; q.config.method='outer';
+p=.0065; W=2048; H=800; q.output=tempname; mkdir(q.output); guard=onCleanup(@()rmdir(q.output,'s'));
+q.coverage=table((1:2)',repmat(W,2,1),repmat(H,2,1),'VariableNames',{'fov','width_px','height_px'});
+Z=table(); xs={[0 1 5],[0 1 -8]};
+for f=1:2
+ x=xs{f}'; u=(W+1)/2+(q.config.x_mm(f)-x+(f-1)*.04)/p; v=repmat((H+1)/2,3,1);
+ q.detected{f}=table(u,v,repmat(38,3,1),repmat("A2",3,1),(1:3)','VariableNames',{'u','v','r','type','id'});
+ for k=1:3
+  z=q.config.z_mm(:); m=numel(z); slope=-(.1*x(k)+2*(f==1))/6.5;
+  Z=[Z;table(repmat(f,m,1),repmat(k,m,1),z,repmat(10,m,1),u(k)+slope*z,v(k)+0*z,repmat(.02,m,1),repmat(.02,m,1),'VariableNames',{'fov','id','z','n','u','v','sd_u','sd_v'})];
+ end
+end
+Z.fit_used=Z.z~=0; q.zstats=Z;
+q.single_fov_version='0.7.3'; q.refine_config=cfg_refine_measurement(); q.refine_config.min_frames=8;
+base=run_cross_fov(q,c); q.patterns=base.observations;
+q.patterns.review_z=false(height(q.patterns),1);
+opt=cfg_field_fusion(); opt.plots=false;
+r=run_field_fusion(q,opt);
+assert(isempty(r.final_output)&&~isfolder(fullfile(q.output,'04_FinalResults')));
+assert(fusion_review_allowed(r));
+
+assert(~r.summary.ready&&isempty(r.fused)&&isnan(r.summary.relative_xy_mrad));
+assert(all(isfinite(r.pair_zstats.delta_x_px))&&all(r.pairs.n_common_z==8));
+assert(abs(r.edges.bias_x-2)<1e-4&&r.edges.usable);
+opt.confirmed=true; r=run_field_fusion(q,opt,true);
+assert(r.summary.ready&&height(r.fused)==4&&abs(r.summary.relative_xy_mrad-.65)<1e-4);
+assert(r.report.summary.U_cond_k2_mrad<1e-8&&height(r.report.worst)==2);
+assert(max(abs(sum(r.report.L,2)-1))<1e-10);
+opt.confirmed=false; opt.bias.min_pairs_per_edge=3;
+r=run_field_fusion(q,opt);
+assert(~fusion_review_allowed(r)&&~r.summary.ready&&isempty(r.fused));
+end
