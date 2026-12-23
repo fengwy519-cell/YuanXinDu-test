@@ -34,7 +34,7 @@ if S.review_seams>0, S.result="单次扫描条件评定，接缝待复核"; end
 d.Summary=S; d.Points=P; d.Observations=T; d.Bias=r.bias;
 d.Methods=s.Summary; d.Quality=s.Quality; d.Zstats=q.zstats;
 d.Seams.max_support_shift_mrad=r.edges.max_support_shift_mrad;
-d.version='0.9.10'; d.toolbox_version='1.3.0'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
+d.version='0.9.10'; d.toolbox_version='1.3.1'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
 d.extent_z=q.config.z_mm(:);
 [d.FocusPairs,d.FocusOffsets,d.Reference]=focus_test(r,q,s.Points);
 folder=fileparts(file); [base,stage]=fileparts(fileparts(folder));

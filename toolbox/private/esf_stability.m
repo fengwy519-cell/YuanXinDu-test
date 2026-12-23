@@ -10,6 +10,8 @@ src=fullfile(root,'02_SingleFOV',tag,'results.mat');
 if ~isfile(src), src=fullfile(r.source_dir,'results.mat'); end
 assert(isfile(src),'请保留与 fusion.mat 对应的单场 results.mat');
 b=load(src,'results'); saved=b.results; validate_scan(saved,r);
+assert(all(ismember({'seed_u','seed_v'},saved.frames.Properties.VariableNames)), ...
+ '单场记录缺少逐帧初值，请选择配套的 V1.2 或更新版本的确认记录');
 paths=review_image_paths(saved,root);
 if all(cellfun(@isfile,paths))
  folder=fileparts(paths{1});
@@ -53,7 +55,13 @@ for j=1:numel(offsets)
    'valid','status','T_mrad','U_k2_mrad'});
   row.fallback=nnz(q.frames.seed_source~="frame");
   row.nonconverged=0;
-  if mode==2, row.nonconverged=nnz(F.esf_status=="not_converged"); end
+  row.first_failed=nnz(~first.frames.ok);
+  row.outside_window=0; row.later_fit_failed=0;
+  if mode==2
+   row.nonconverged=nnz(F.esf_status=="not_converged");
+   row.outside_window=nnz(F.esf_status=="outside_window");
+   row.later_fit_failed=nnz(first.frames.ok&F.esf_status=="esf_failed");
+  end
   if row.valid
    row.T_mrad=h.summary.relative_xy_mrad; row.U_k2_mrad=h.report.summary.U_cond_k2_mrad;
   end
@@ -115,7 +123,8 @@ for key={'tx','ty','rms_u','rms_v','u_random_sensor_x','u_random_sensor_y','nz'}
  m.patterns.(key{1})=nan(height(m.patterns),1);
 end
 m.patterns.ok=false(height(m.patterns),1);
-F=q.frames; base=F(:,{'fov','id','z','frame'});
+% Both replay modes must retain the sampling origins for the raw-image check.
+F=q.frames; base=F(:,{'fov','id','z','frame','seed_u','seed_v'});
 base.u=F.first_u; base.v=F.first_v; base.circle_rms_px=F.first_rms_px;
 base.ok=all(isfinite([base.u base.v base.circle_rms_px]),2);
 m.frames=table(); c=m.config;

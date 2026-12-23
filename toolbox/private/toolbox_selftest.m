@@ -344,6 +344,21 @@ assert(all(audit.spread.shared_frames==height(q.frames))&&isfile(fullfile(audit.
 c.batch2_preset=true; old=run_esf_scan(root,c,opt);
 assert(old.config.esf_passes==1&&old.config.threshold_offset_dn==-500);
 assert(all(old.frames.esf_status=="single")&&isequal(old.frames.u,old.frames.first_u));
+% Exercise V1.2 audit replay without iteration metadata.
+results=old;
+results.config=rmfield(results.config,{'esf_passes','esf_tol_px'});
+results.config.acquisition_toolbox_version='1.2.0';
+results.frames=removevars(results.frames,{'first_u','first_v','first_rms_px', ...
+ 'esf_passes','last_step_px','valid_rays','esf_status'});
+save(fullfile(old.output,'results.mat'),'results');
+baseline=r;
+r=run_field_fusion(results,fc,true);
+folder=measurement_run_dir(measurement_project_root(old.output),'03_FieldFusion','Confirm');
+file=fullfile(folder,'fusion.mat'); save(file,'r');
+legacy=esf_stability(file);
+assert(height(legacy.summary)==6&&legacy.summary.offset_dn(1)==-500);
+assert(abs(legacy.summary.T_mrad(1)-r.summary.relative_xy_mrad)<1e-8);
+r=baseline;
 % Check that packaging an ESF solution needs no binary solution or TIFF.
 for f=1:numel(q.raw_files), delete(q.raw_files{f}); end
 fusion=fullfile(root,'fusion.mat'); save(fusion,'r');
