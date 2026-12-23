@@ -2,13 +2,15 @@
 
 从多视场 Z 扫描图像解算二维相对远心度，输出最大倾角差点对、单次扫描条件不确定度及可打印的 HTML 报告。适用于透射照明、亮背景暗圆标靶、相机沿像方 Z 轴移动、视场沿 X 方向重叠拼接的实验。
 
-[开发日志与第二批收敛试验](DEVELOPMENT_LOG.md)
+[开发日志与第二批验证数据](DEVELOPMENT_LOG.md) · [日常解算版](https://github.com/fengwy519-cell/YuanXinDu-test/tree/toolbox)
+
+本目录保留完整验证流程。第二批 0 DN 独立解算得到 80 点、32 对，T = 0.403750 mrad，U(k=2) = 0.122124 mrad。三档迭代 ESF 的最大差点对均为 F1/ID8 与 F5/ID5。
 
 **V1.4.1 新实验默认使用自动迭代 ESF**。第二批七视场数据选“新实验 → 220 页 · 自动迭代 ESF”。要复现已核对的历史结果，选“220 页 · 复现 V1.2 第二批”。从 MAT 续算会保留存档定位结果。若已有 V1.2 的确认记录，可直接做[阈值稳定性检查](#阈值稳定性检查)，省去手动重复运行。
 
 ## 启动
 
-需要 MATLAB 桌面环境和 Image Processing Toolbox。下载本分支，将当前目录切换到包含本文件的文件夹，运行
+需要 MATLAB 桌面环境和 Image Processing Toolbox。将当前目录切换到主分支的 `esf/` 文件夹，运行
 
 ```matlab
 addpath(fullfile(pwd,'toolbox'))

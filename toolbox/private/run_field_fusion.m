@@ -110,4 +110,3 @@ end
 disp(S); disp(E(:,{'fov_a','fov_b','n_fit','bias_x','bias_y','step_mrad','shape_rel_xy','usable'}));
 fprintf('Fusion output: %s\n',out);
 end
-
