@@ -5,7 +5,7 @@ if nargin<3, options=cfg_single_fov(); end
 [paths,x,cfg]=scan_files(folder,cfg);
 cfg.method='esf';
 cfg.esf_seed_mode='frame_outer';
-cfg.acquisition_toolbox_version='1.4.0';
+cfg.acquisition_toolbox_version='1.4.1';
 cfg.threshold_method='isodata';
 cfg.reference_offset_dn=0;
 if cfg.batch2_preset

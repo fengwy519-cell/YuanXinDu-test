@@ -41,7 +41,7 @@ end
 offsets=[0 -500 500]; original=r.acquisition.threshold_offset_dn;
 assert(ismember(original,offsets),'存档偏置不在对照范围');
 offsets=[original setdiff(offsets,original,'stable')];
-models=cell(6,1); S=table(); details=table();
+anchor=[]; layers=table(); models=cell(6,1); S=table(); details=table();
 for j=1:numel(offsets)
  c.threshold_offset_dn=offsets(j);
  fprintf('稳定性检查 %d/3  IsoData %+.0f DN\n',j,c.threshold_offset_dn);
@@ -79,11 +79,30 @@ for j=1:numel(offsets)
    row.outside_window=nnz(F.esf_status=="outside_window");
    row.later_fit_failed=nnz(first.frames.ok&F.esf_status=="esf_failed");
   end
+  row.worst_pair="未通过";
+  row.median_span_mm=median(P.z_span_mm(P.ok),'omitnan');
+  row.full_span=nnz(P.ok&P.z_span_mm>=max(c.z_mm)-min(c.z_mm)-1e-9);
+  if mode==2
+   if offsets(j)==0&&row.valid, anchor=h; end
+   [g,z_mm]=findgroups(F.z);
+   count=@(x) splitapply(@sum,double(x),g);
+   [found,iz]=ismember([F.fov F.id F.z],[m.zstats.fov m.zstats.id m.zstats.z],'rows');
+   assert(all(found));
+   used=F.stat_keep&m.zstats.fit_used(iz);
+   L=table(repmat(offsets(j),numel(z_mm),1),z_mm,count(true(height(F),1)), ...
+    count(F.ok),count(F.ok&F.esf_passes>3),count(used),count(F.esf_status=="not_converged"), ...
+    'VariableNames',{'offset_dn','z_mm','frames','located','recovered_after_3','fit_frames','nonconverged'});
+   layers=[layers;L]; %#ok<AGROW>
+  end
   if row.valid
+   w=h.report.summary;
+   row.worst_pair=compose("F%d/ID%d - F%d/ID%d",w.fov_a,w.id_a,w.fov_b,w.id_b);
    row.T_mrad=h.summary.relative_xy_mrad; row.U_k2_mrad=h.report.summary.U_cond_k2_mrad;
   end
   S=[S;row]; %#ok<AGROW>
   detail=P(:,{'fov','id','ok','qc_reason','nz','tx','ty','rms_u','rms_v'});
+  detail.representative=ismember([P.fov P.id],[h.candidate.fov h.candidate.id],'rows');
+  detail.z_span_mm=P.z_span_mm;
   detail.method=repmat(name,height(P),1); detail.offset_dn=repmat(offsets(j),height(P),1);
   details=[details;detail]; %#ok<AGROW>
   models{height(S)}=struct('frames',F,'zstats',m.zstats,'patterns',P,'support',h.pairs.sufficient);
@@ -110,13 +129,35 @@ for name=["single" "iterative"]
  end
  spread=[spread;row]; %#ok<AGROW>
 end
+% Remove the single-pass mask from the final three-offset comparison.
+ix=find(S.method=="iterative");
+[~,ord]=sort(S.offset_dn(ix)); ix=ix(ord);
+iterative=S(ix,:); shared=table();
+if ~isempty(anchor)
+ [iterative,shared]=fixed_support(iterative,models(ix),anchor,saved);
+else
+ iterative.common_T(:)=NaN; iterative.common_U_k2(:)=NaN;
+ iterative.common_points(:)=0; iterative.common_links(:)=0;
+ iterative.common_status(:)="零偏置融合未通过";
+end
+iterative.changed_patterns=zeros(3,1); iterative.changed_links=zeros(3,1);
+for j=1:3
+ m=models{ix(j)}; base=models{ix(2)};
+ iterative.changed_patterns(j,1)=nnz(m.patterns.ok~=base.patterns.ok);
+ iterative.changed_links(j,1)=nnz(m.support~=base.support);
+end
 out=measurement_run_dir(root,'10_ESFStability','Run');
 a=struct('output',out,'source',file,'summary',S,'spread',spread,'common',common, ...
  'patterns',details,'tolerance_px',c.esf_tol_px,'max_passes',c.esf_passes,'draws',r.config.draws,'seed',r.config.seed);
+a.iterative=iterative; a.layers=layers; a.shared=shared;
+a.report=fullfile(out,'Validation.html');
 save(fullfile(out,'stability.mat'),'a');
-for key={'summary','spread','common','patterns'}
+for key={'summary','spread','common','patterns','iterative','layers','shared'}
+ if width(a.(key{1}))==0, continue; end
  writetable(a.(key{1}),fullfile(out,[key{1} '.csv']),'Encoding','UTF-8');
 end
+write_validation(a);
+fprintf('阈值核验报告  %s\n',a.report);
 disp(S); disp(spread);
 fprintf('三个偏置的极差（单次 → 迭代，单位 mrad）\n');
 fprintf('独立筛选  T %.5g → %.5g，U %.5g → %.5g\n',spread.T_span_mrad,spread.U_span_mrad);
