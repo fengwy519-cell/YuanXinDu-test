@@ -12,6 +12,7 @@ c.method='esf';
 c.R=diag([-1 1]); c.same_y_crop_confirmed=true;
 c.denoise_median_size=1; % off by default; 3 enables 3x3 median
 c.batch2_preset=false;
+c.esf_passes=3; c.esf_tol_px=.001;
 c.threshold_method='isodata'; % automatic reference and frame detection
 c.reference_offset_dn=0;
 c.threshold_offset_dn=0; % additive offset to automatic threshold (native 16-bit DN)

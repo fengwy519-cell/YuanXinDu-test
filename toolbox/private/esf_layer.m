@@ -4,6 +4,7 @@ function data=esf_layer(file,info,j,P,c)
 np=height(P); nf=c.nframe; n=np*nf;
 seeds=nan(n,2); source=repmat("frame",n,1);
 centers=nan(n,3); widths=nan(n,4);
+first=nan(n,3); passes=zeros(n,1); step=nan(n,1); rays=zeros(n,1); status=strings(n,1);
 reason=strings(n,1); threshold=nan(n,1);
 pages=(j-1)*nf+(1:nf);
 for k=1:nf
@@ -20,7 +21,7 @@ for k=1:nf
         reason(row)=string(why);
         if ~ok||~all(isfinite(uv))||~isfinite(err), continue; end
         seeds(row,:)=uv;
-        [centers(row,:),widths(row,:)]=locator_frame(gray,uv,P.r(i));
+        measure(gray,row,i);
     end
 end
 % Wait until all frames of this Z are available. Do not let estimates from
@@ -45,7 +46,7 @@ for k=find(any(reshape(missing,np,nf),1))
     for i=1:np
         row=(k-1)*np+i;
         if missing(row)
-            [centers(row,:),widths(row,:)]=locator_frame(gray,seeds(row,:),P.r(i));
+            measure(gray,row,i);
         end
     end
 end
@@ -53,4 +54,13 @@ data=table(centers(:,1),centers(:,2),all(isfinite(centers),2),centers(:,3), ...
     widths(:,1),widths(:,2),widths(:,3),widths(:,4),seeds(:,1),seeds(:,2), ...
     source,reason,threshold,'VariableNames',{'u','v','ok','circle_rms_px', ...
     'wr','wb','wl','wt','seed_u','seed_v','seed_source','coarse_reason','coarse_dn'});
+data.first_u=first(:,1); data.first_v=first(:,2); data.first_rms_px=first(:,3);
+data.esf_passes=passes; data.last_step_px=step; data.valid_rays=rays; data.esf_status=status;
+
+    function measure(image,idx,pattern)
+        [pos,wd,~,d]=esf_recenter(image,seeds(idx,:),P.r(pattern),c);
+        centers(idx,:)=pos; widths(idx,:)=wd;
+        first(idx,:)=d.first; passes(idx)=d.passes; step(idx)=d.step;
+        rays(idx)=d.rays; status(idx)=d.status;
+    end
 end

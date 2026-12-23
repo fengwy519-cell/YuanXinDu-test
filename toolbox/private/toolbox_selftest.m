@@ -3,6 +3,7 @@ function toolbox_selftest()
 check_scan();
 check_esf();
 check_seed_fallback();
+check_recenter();
 check_esf_scan();
 test_legacy_preprocessing();
 test_measurement_layout();
@@ -231,6 +232,25 @@ r=run_field_fusion(q,opt);
 assert(~fusion_review_allowed(r)&&~r.summary.ready&&isempty(r.fused));
 end
 
+function check_recenter()
+c=cfg_raw_measurement(); [x,y]=meshgrid(1:180);
+truth=[90.37 89.72]; r=38;
+I=uint16(2000+23000*(1+erf((hypot(x-truth(1),y-truth(2))-r)/sqrt(8))));
+seed=[84 90];
+[pos,~,~,d]=esf_recenter(I,seed,r,c);
+assert(d.status=="converged"&&d.passes>=2&&d.passes<=3&&d.step<=c.esf_tol_px);
+assert(d.rays>=54&&norm(pos(1:2)-truth)<.03&&isequal(d.first,locator_frame(I,seed,r)));
+other=esf_recenter(I,[94 88],r,c);
+assert(norm(other(1:2)-pos(1:2))<.001);
+[bad,~,~,d]=esf_recenter(zeros(size(I),'uint16'),seed,r,c);
+assert(all(isnan(bad))&&d.status=="esf_failed");
+c.esf_tol_px=1e-15;
+[bad,~,~,d]=esf_recenter(I,seed,r,c);
+assert(all(isnan(bad))&&d.status=="not_converged"&&d.passes==3);
+legacy=rmfield(c,{'esf_passes','esf_tol_px'});
+assert(isequal(esf_recenter(I,seed,r,legacy),locator_frame(I,seed,r)));
+end
+
 function check_seed_fallback()
 % The middle frame moves beyond the binary shift gate, but is still usable.
 file=[tempname '.tif']; guard=onCleanup(@()delete(file));
@@ -249,6 +269,9 @@ for k=1:3
  F.u(k)=uv(1); F.v(k)=uv(2); F.ok(k)=ok; F.circle_rms_px(k)=err;
 end
 info=imfinfo(file);
+iter=esf_layer(file,info,1,P,c);
+assert(iter.seed_source(2)=="layer_median"&&all(iter.esf_status=="converged"));
+c.esf_passes=1;
 a=esf_layer(file,info,1,P,c);
 assert(isequal(a.seed_source,["frame";"layer_median";"frame"]));
 assert(abs(a.seed_u(2)-85)<.1&&all(a.ok)&&max(abs(a.u-u'))<.1);
@@ -273,7 +296,7 @@ function check_esf_scan()
 % endpoint slopes are +/-0.1 px/mm, so their half difference is 0.65 mrad.
 root=tempname; mkdir(root); cleanup=onCleanup(@()rmdir(root,'s'));
 c=cfg_raw_measurement(); c.z_mm=2.5:-.5:-2.5; c.nframe=4;
-c.denoise_median_size=5; c.batch2_preset=true;
+c.denoise_median_size=5;
 % Common drift is 6.5 px at the ends of the scan.
 [x,y]=meshgrid(1:512,1:420);
 for signX=[1 -1]
@@ -293,7 +316,8 @@ opt=cfg_single_fov(); opt.summary_plot=false;
 q=run_esf_scan(root,c,opt);
 assert(strcmp(q.config.method,'esf')&&all(q.single_fov.qualified==4));
 assert(~isfolder(fullfile(fileparts(fileparts(q.output)),'01_ImageOptimization')));
-assert(q.config.threshold_offset_dn==-500&&q.config.reference_offset_dn==0);
+assert(q.config.threshold_offset_dn==0&&q.config.reference_offset_dn==0);
+assert(all(q.frames.esf_status=="converged"&q.frames.last_step_px<=c.esf_tol_px));
 a=q.frames(q.frames.fov==1&q.frames.id==1,:);
 assert(all(a.seed_source=="frame")&&max(abs(a.seed_u-q.detected{1}.u(1)-2.6*a.z))<.2);
 stats=readtable(fullfile(q.output,'Tables','SeedSummary.csv'));
@@ -308,6 +332,18 @@ v=review_pattern_frame(q,r.overlap_observations(1,:),2,3,q.raw_files{1});
 assert(v.direct&&v.ok&&v.page==7&&isfield(v,'gray')&&~isfield(v,'mask'));
 row=a(a.frame==3&a.z==c.z_mm(2),:);
 assert(v.seed_source=="frame"&&isequal(v.seed,[row.seed_u row.seed_v]));
+% Reuse the confirmed geometry. All six runs must reproduce the known
+% result without dropping any synthetic measurements.
+folder=measurement_run_dir(measurement_project_root(q.output),'03_FieldFusion','Confirm');
+file=fullfile(folder,'fusion.mat'); save(file,'r');
+audit=esf_stability(file); S=audit.summary;
+assert(height(S)==6&&all(S.valid)&&all(S.common_points==5& S.common_links==3));
+assert(all(abs(S.T_mrad-.65)<.03)&&all(abs(S.common_T-S.T_mrad)<1e-8));
+assert(all(abs(S.common_U_k2-S.U_k2_mrad)<1e-8));
+assert(all(audit.spread.shared_frames==height(q.frames))&&isfile(fullfile(audit.output,'spread.csv')));
+c.batch2_preset=true; old=run_esf_scan(root,c,opt);
+assert(old.config.esf_passes==1&&old.config.threshold_offset_dn==-500);
+assert(all(old.frames.esf_status=="single")&&isequal(old.frames.u,old.frames.first_u));
 % Check that packaging an ESF solution needs no binary solution or TIFF.
 for f=1:numel(q.raw_files), delete(q.raw_files{f}); end
 fusion=fullfile(root,'fusion.mat'); save(fusion,'r');

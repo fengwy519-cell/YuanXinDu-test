@@ -5,12 +5,11 @@ if nargin<3, options=cfg_single_fov(); end
 [paths,x,cfg]=scan_files(folder,cfg);
 cfg.method='esf';
 cfg.esf_seed_mode='frame_outer';
-cfg.acquisition_toolbox_version='1.2.0';
+cfg.acquisition_toolbox_version='1.3.0';
 cfg.threshold_method='isodata';
 cfg.reference_offset_dn=0;
-cfg.threshold_offset_dn=0;
-if isfield(cfg,'batch2_preset') && cfg.batch2_preset
-    cfg.threshold_offset_dn=-500;
+if cfg.batch2_preset
+    cfg.threshold_offset_dn=-500; cfg.esf_passes=1; % V1.2 replay
 end
 z=cfg.z_mm(:); nz=numel(z); nf=cfg.nframe;
 options.min_frames=ceil(.8*nf);
@@ -56,6 +55,12 @@ count=@(flag) splitapply(@sum,double(flag),group);
 stats=table(fov,layer,count(F.seed_source=="frame"),count(F.seed_source=="layer_median"), ...
     count(F.seed_source=="reference"),count(F.ok),count(~F.ok), ...
     'VariableNames',{'fov','z_mm','frame','layer_median','reference','esf_ok','esf_failed'});
+stats.converged=count(F.esf_status=="converged");
+stats.not_converged=count(F.esf_status=="not_converged");
+stats.outside_window=count(F.esf_status=="outside_window");
+stats.insufficient_rays=count(F.esf_status=="esf_failed");
+stats.first_ok=count(isfinite(F.first_u)&isfinite(F.first_v));
+stats.mean_passes=splitapply(@mean,F.esf_passes,group);
 writetable(stats,fullfile(out,'Tables','SeedSummary.csv'));
 fprintf('ESF 逐帧粗定位 %d，同层中位数 %d，零位回退 %d，ESF 失败 %d（图案帧）\n', ...
     sum(stats.frame),sum(stats.layer_median),sum(stats.reference),sum(stats.esf_failed));

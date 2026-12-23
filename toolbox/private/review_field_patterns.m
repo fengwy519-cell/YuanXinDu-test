@@ -330,6 +330,8 @@ end
 function text=frameDescription(v,c)
 if ~v.stored_ok
  switch string(v.reason)
+  case "not_converged", why='ESF 已达到迭代上限，圆心未收敛';
+  case "outside_window", why='ESF 圆心超出初始搜索范围';
   case "esf_failed", why='ESF 有效对径采样不足';
   case "no_component", why='没有找到完整的连通区域';
   case "boundary_component", why='图案接触图像边缘';
@@ -350,7 +352,8 @@ else
  state='参与单场拟合';
  if ~v.kept, state='帧未保留，原因见逐帧定位'; elseif ~v.fit, state='帧保留，该 Z 未拟合'; end
  if v.direct
-  text=sprintf('ESF    中值窗口 %d    径向残差 RMS %.4g px\n%s',c.denoise_median_size,v.rms,state);
+  text=sprintf('ESF %d 轮 · %d 条径线 · RMS %.4g px\n%s · 末轮修正 %.4g px', ...
+   v.diagnostics.passes,v.diagnostics.rays,v.rms,state,v.diagnostics.step);
  else
   text=sprintf('%s    中值窗口 %d    外圆 RMS %.4g px\n%s', ...
    char(c.threshold_method),c.denoise_median_size,v.rms,state);

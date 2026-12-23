@@ -2,7 +2,7 @@
 
 从多视场 Z 扫描图像解算二维相对远心度，输出最大倾角差点对、单次扫描条件不确定度及可打印的 HTML 报告。适用于透射照明、亮背景暗圆标靶、相机沿像方 Z 轴移动、视场沿 X 方向重叠拼接的实验。
 
-**重算第二批七视场数据**时，请从原始 TIFF 选择“新实验 → 第二批实测 · 220 页”。从 1.1 版 MAT 文件继续解算会沿用已保存的固定零位定位结果。新版会单独创建结果目录。
+**V1.3 新实验默认使用自动迭代 ESF**。第二批七视场数据选“新实验 → 220 页 · 自动迭代 ESF”。要复现已核对的历史结果，选“220 页 · 复现 V1.2 第二批”。从 MAT 续算会保留存档定位结果。若已有 V1.2 的确认记录，可直接做[阈值稳定性检查](#阈值稳定性检查)，省去手动重复运行。
 
 ## 启动
 
@@ -27,15 +27,35 @@ s = telecentricity();
 
 两种 220 页预设均为 −2.5 至 +2.5 mm，步长 0.5 mm，每层 20 帧，零位第 101–120 页。默认像元 6.5 μm，方向 `-1 1`。中值滤波窗口可选 1（关闭）、3 或 5。默认标靶外半径 500、250 μm，像方 NA 为 0.033。更换标靶时请核对[识别参数](toolbox/private/cfg_raw_measurement.m)。
 
-| 预设 | 默认中值滤波 | 逐帧粗定位 |
-| --- | --- | --- |
-| 第二批实测 · 220 页 | 5 × 5 | 每帧 IsoData 自动阈值减 500 DN，沿用[该批存档参数](https://github.com/fengwy519-cell/YuanXinDu-test/blob/main/measurement/report_data/config.csv) |
-| 通用 220 页 | 5 × 5 | 每帧 IsoData 自动阈值 |
-| 90 页、330 页、自定义 | 关闭 | 每帧 IsoData 自动阈值 |
+| 预设 | 默认中值滤波 | 逐帧粗定位 | ESF |
+| --- | --- | --- | --- |
+| 220 页 · 自动迭代 | 5 × 5 | 每帧 IsoData 自动阈值 | 最多 3 轮 |
+| 90 页、330 页、自定义 | 关闭 | 每帧 IsoData 自动阈值 | 最多 3 轮 |
+| 220 页 · 复现 V1.2 第二批 | 5 × 5 | 自动阈值减 500 DN，沿用[存档参数](https://github.com/fengwy519-cell/YuanXinDu-test/blob/main/measurement/report_data/config.csv) | 单次 |
 
 所有预设在建立零位参考图案时使用 IsoData 零偏置。第二批存档只记录了最终粗定位参数，最初建立参考图案时的偏置沿用原程序默认值。逐帧拟合保持参考半径不变。某帧粗定位失败时，先用同一视场、同一图案在该 Z 层的有效外圆圆心中位数。整层均失败时，回退到该图案的零位圆心。两种情况都继续尝试 ESF。
 
-### 核对第二批结果
+每轮以最新圆心从同一幅已预处理的灰度图重新采样，保持零位参考半径不变。保留至少 54 条对径有效的径线，圆心修正量 ≤ 0.001 px 即停止。该值是数值停止条件，不能用作定位精度。相对初始圆心的净位移超过采样半宽的 80%、径线不足或达到 3 轮仍未收敛时，记录失败，保留首轮诊断，最终圆心置空。单次复现模式沿用原筛选逻辑。
+
+在 `02_SingleFOV/Run_*/Tables/frames.csv` 中，`first_u`、`first_v` 为首轮圆心，`esf_passes` 为实际轮数，`last_step_px` 为末轮修正量，`valid_rays` 为末轮有效径线数。`esf_status` 分别记录收敛、单次、未收敛、超出初始窗口和径线不足（`converged`、`single`、`not_converged`、`outside_window`、`esf_failed`）。按视场及 Z 层统计见同目录 `SeedSummary.csv`。
+
+## 阈值稳定性检查
+
+此项为可选诊断。主菜单选择“阈值稳定性检查”，打开 V1.2 或 V1.3 正式确认的 `03_FieldFusion/Confirm_*/fusion.mat`，保留配套的 `02_SingleFOV/Run_*/results.mat` 和原始 TIFF。已完成多视场解算时也可直接运行
+
+```matlab
+a = telecentricity('audit',s.fusion_file);
+disp(a.spread)
+```
+
+程序先核对原记录，再比较 IsoData −500、0、+500 DN 下的单次和迭代 ESF。每个偏置重新读取整批原图一次，单次方案复用首轮拟合并独立重做质量筛选。三档偏置只用于逐帧粗定位，零位参考图案、半径、配对身份和模拟设置保持一致。结果另存于 `10_ESFStability/Run_*/`，不改正式报告，不自动挑选偏置。
+
+1. 先看 `spread.csv`。每种方法应有 3 次有效结果。`T_span_mrad`、`U_span_mrad` 为三个偏置下最大值与最小值之差。`frame_p95_px` 和 `frame_max_px` 统计六组均能定位的图案帧中，每帧三个初值结果两两距离最大值的 P95 和最大值。
+2. 再看 `summary.csv` 的合格观测数、配对数、代表点数及未收敛数。若结果变化范围缩小，同时大量图案退出，须检查实际覆盖。用 `patterns.csv` 定位各组的失效图案、跨 Z 拟合残差和倾角。
+3. 对照 `common_T`、`common_U_k2`（mrad）及其极差。程序取六组共同保留的帧和有效层，固定原确认记录中仍合格的代表点和共同配对，重新计算倾角、场间偏置及条件不确定度。身份见 `common.csv`。若共同数据不足或未通过门限，查看 `common_status`。任一组缺失时对应极差为 NaN，不能据此判断稳定。
+4. 若共同集合的差异很小，独立筛选的差异仍大，优先排查筛选、回退与代表点切换。若原图复算或图案身份不一致，程序会停止。三档对照只衡量本批次的初值敏感性，测量准确度另见[后续靶面倾斜仿真计划](TILT_VALIDATION.md)。
+
+### 核对第二批历史结果（V1.2 单次模式）
 
 按计算顺序比较[历史单场记录](https://github.com/fengwy519-cell/YuanXinDu-test/blob/main/measurement/report_data/fields.csv)和[接缝记录](https://github.com/fengwy519-cell/YuanXinDu-test/blob/main/measurement/report_data/seams.csv)，可找到差异最先出现的环节。以下数值仅用于核对。
 
@@ -87,6 +107,6 @@ telecentricity('selftest')
 file = build_toolbox();  % 可选，在分支根目录运行，MATLAB R2023a 或更新版本
 ```
 
-自检使用临时合成数据检查采集设置、TIFF 排序与页数、ESF 定位、单场筛选和跨场融合，覆盖初值回退、与旧版逐帧定位对照、带 ±6.5 px 公共位移的双视场算例（约 0.65 mrad）及移除原图后的定位记录复算。打包脚本在根目录生成 `CameraTelecentricity.mltbx`，安装后直接运行 `telecentricity`。
+自检使用临时合成数据检查采集设置、TIFF 排序与页数、ESF 定位、单场筛选和跨场融合，覆盖多初值收敛、失败处理、六组稳定性对照、初值回退、与旧版逐帧定位对照、带 ±6.5 px 公共位移的双视场算例（约 0.65 mrad）及移除原图后的定位记录复算。打包脚本在根目录生成 `CameraTelecentricity.mltbx`，安装后直接运行 `telecentricity`。
 
 本分支取自 [main 的 V0.9.10 实测流程](https://github.com/fengwy519-cell/YuanXinDu-test/tree/e408bf538b119b26ed930f792a39b4a25080b567/measurement)，沿用原目录编号和计算记录格式，以便读取既有结果。实验前仿真、定位方法对比、专项诊断及历史报告保留在 [main](https://github.com/fengwy519-cell/YuanXinDu-test/tree/main)。

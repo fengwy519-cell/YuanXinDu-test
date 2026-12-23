@@ -1,19 +1,27 @@
-function session=telecentricity(input)
+function session=telecentricity(input,fusionFile)
 %TELECENTRICITY  相机法全视场相对远心度测量。
 %   s = telecentricity()            新建实验、继续计算或复核图案。
 %   s = telecentricity(folder)      从 X_*.tif 目录开始，交互设置采集参数。
 %   s = telecentricity(file)        传入 center_quality.mat、results.mat、
 %                                  fusion.mat、locator_cache.mat 或 locator.mat。
+%   a = telecentricity('audit',s.fusion_file)  比较三个粗定位偏置及两种 ESF 方案。
 %   telecentricity('selftest')      使用合成数据检查本工具箱。
 %   s.report 为最终 HTML 路径。取消、单场或未通过核验时此字段为空。
 session=struct('quality_file','','results_file','','preview_dir','', ...
     'fusion_file','','fusion_dir','','outer_dir','','locator_file','','report','','summary',table());
+if nargin==2
+    assert(isequal(string(input),"audit"),'第二个参数仅供阈值稳定性检查使用');
+    session=esf_stability(fusionFile);
+    if ~isempty(session), show_dir(session.output); end
+    return
+end
 if nargin==0
     options={'新实验  |  从原始 TIFF 解算至 ESF 报告', ...
         '继续解算  |  选择已保存的 MAT 文件', ...
-        '图案复核  |  查看逐帧定位、轨迹与图案取舍'};
+        '图案复核  |  查看逐帧定位、轨迹与图案取舍', ...
+        '阈值稳定性检查  |  比较单次和迭代 ESF（需原图）'};
     [mode,ok]=listdlg('Name','相对远心度测量','PromptString','选择操作', ...
-        'ListString',options,'SelectionMode','single','ListSize',[430 100], ...
+        'ListString',options,'SelectionMode','single','ListSize',[450 130], ...
         'OKString','开始','CancelString','取消');
     if ~ok, return; end
     switch mode
@@ -25,6 +33,12 @@ if nargin==0
                 '选择单场、确认融合、ESF 定位记录或旧版缓存');
             if isequal(name,0), return; end
             input=fullfile(folder,name);
+        case 4
+            [name,folder]=uigetfile('fusion.mat','选择 V1.2 或更新版本的 Confirm_*/fusion.mat');
+            if isequal(name,0), return; end
+            session=esf_stability(fullfile(folder,name));
+            if ~isempty(session), show_dir(session.output); end
+            return
         case 3
             review_field_patterns();
             return
@@ -143,8 +157,8 @@ end
 
 function cfg=setup_scan(folder)
 cfg=[];
-items={'第二批实测 · 220 页（11 层 × 20 帧，沿用存档粗定位参数）', ...
- '通用 220 页：11 个 Z，每个 20 帧，-2.5 至 +2.5 mm', ...
+items={'220 页 · 自动迭代 ESF（11 层 × 20 帧，含第二批实测）', ...
+ '220 页 · 复现 V1.2 第二批（单次 ESF，IsoData −500 DN）', ...
  '90 页：9 个 Z，每个 10 帧，-2 至 +2 mm','330 页：11 个 Z，每个 30 帧，-2.5 至 +2.5 mm','自定义 Z 坐标和帧数'};
 [m,ok]=listdlg('Name','采集方案','PromptString','按实际采集记录选择，下一步可修改顺序', ...
  'SelectionMode','single','ListString',items,'ListSize',[470 145]);
@@ -161,7 +175,7 @@ while true
  if isempty(values), return; end
  try
   candidate=scan_settings_from_text(values);
-  candidate.batch2_preset=(m==1);
+  candidate.batch2_preset=(m==2);
   [paths,x,candidate]=scan_files(folder,candidate);
  catch err
   uiwait(errordlg(err.message,'请检查采集参数及文件命名','modal')); continue
@@ -171,7 +185,10 @@ while true
   '请核对视场数量及实际扫描顺序，页数不能验证顺序。'],numel(x),mat2str(x),mat2str(candidate.z_mm), ...
   numel(candidate.z_mm)*candidate.nframe,(k-1)*candidate.nframe+1,k*candidate.nframe);
  if candidate.batch2_preset
-  msg=[msg sprintf('\n第二批实测预设：逐帧自动粗定位（IsoData −500 DN）')];
+  msg=[msg sprintf('\n复现第二批：单次 ESF，IsoData −500 DN')];
+ else
+  msg=[msg sprintf('\n自动定位：IsoData +0 DN，ESF 最多 %d 轮，收敛限 %.4g px', ...
+   candidate.esf_passes,candidate.esf_tol_px)];
  end
  answer=questdlg(msg,'核对采集顺序','开始 ESF 定位','修改参数','退出','开始 ESF 定位');
  if strcmp(answer,'开始 ESF 定位'), cfg=candidate; return; end

@@ -20,9 +20,12 @@ if direct
   seed=[row.seed_u row.seed_v]; source=row.seed_source;
   assert(all(isfinite(seed)),'ESF 采样初值无效');
  end
- [center,~,rad]=locator_frame(J,seed,t.radius_px);
+ [center,~,rad,d]=esf_recenter(J,seed,t.radius_px,c);
+ if ismember('esf_status',row.Properties.VariableNames)
+  assert(d.status==row.esf_status&&d.passes==row.esf_passes,'ESF 迭代状态与存档不符');
+ end
  uv=center(1:2); rms=center(3); ok=all(isfinite(center));
- why='esf_failed'; if ok, why='ok'; end
+ why=char(d.status); if ok, why='ok'; end
 else
  [B,dn]=binarize_raw_frame(I,c);
  [uv,ok,why,rad,rms]=fit_mask_center(B,t.u_ref,t.v_ref,t.radius_px,c,'outer');
@@ -40,7 +43,7 @@ v=struct('raw',I(y,x),'x',x,'y',y,'page',page,'direct',direct, ...
  'uv',uv,'radius',rad,'ok',ok,'rms',rms,'reason',why,'stored_ok',row.ok, ...
  'kept',row.stat_keep,'fit',any(fit));
 if direct
- v.gray=J(y,x); v.seed=seed; v.seed_source=source;
+ v.diagnostics=d; v.gray=J(y,x); v.seed=seed; v.seed_source=source;
 else
  v.mask=B(y,x); v.threshold=dn;
 end

@@ -129,6 +129,11 @@ for j=find(ismember(A.method,["二值外圆","ESF","M0 原算法","M6c 独立半
 end
 if d.direct_esf
  fprintf(fid,'</table><p>%s。中值滤波窗口为 %d（1 表示关闭）。</p>',d.seed_label,d.config.denoise_median_size);
+ if isfield(d.config,'esf_passes')&&d.config.esf_passes>1
+  fprintf(fid,['<p>固定参考半径，每轮从同一灰度图重新采样。最多 %d 轮，圆心修正量 ≤ %.4g px 时收敛。' ...
+   '共 %d 个图案帧，首轮成功后淘汰 %d 个，其中达到上限未收敛 %d 个。明细见单场 Tables/SeedSummary.csv。</p>'], ...
+   d.config.esf_passes,d.config.esf_tol_px,S.frame_total,S.rejected_after_first,S.nonconverged);
+ end
  if isfield(d.config,'esf_seed_mode')&&strcmp(d.config.esf_seed_mode,'frame_outer')
   fprintf(fid,['<p>零位参考圆由 IsoData %+.0f DN 多帧投票确定。逐帧粗定位失败时，依次使用同一图案在该层的有效外圆圆心中位数和零位圆心。' ...
    '所有帧均使用灰度 ESF 拟合，粗定位圆心仅用于确定采样位置。</p>'],d.config.reference_offset_dn);
