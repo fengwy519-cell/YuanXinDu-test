@@ -10,7 +10,7 @@ c.crop_y_start_px=[]; c.field_bounds_mm=[]; c.output_root='';
 c.z_mm=-2.5:.5:2.5; c.nframe=20; c.min_frames=16; c.min_z=7;
 c.method='esf';
 c.R=diag([-1 1]); c.same_y_crop_confirmed=true;
-c.denoise_median_size=1; % off by default; 3 enables 3x3 median
+c.denoise_median_size=5; % Select 1 (off), 3 or 5 in the acquisition dialog.
 c.esf_passes=10; c.esf_tol_px=.001;
 c.threshold_method='isodata'; % automatic reference and frame detection
 c.reference_offset_dn=0;

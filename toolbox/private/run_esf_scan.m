@@ -1,11 +1,11 @@
-function q=run_esf_scan(folder,cfg)
+function q=run_esf_scan(folder,cfg,paths)
 % Discover reference circles once at Z=0. Fit the grayscale ESF on every
 % page, including the reference pages. No binary-frame QC or baseline run.
 options=cfg_single_fov();
-[paths,x,cfg]=scan_files(folder,cfg);
+x=cfg.x_mm;
 cfg.method='esf';
 cfg.esf_seed_mode='frame_outer';
-cfg.acquisition_toolbox_version='1.5.0';
+cfg.acquisition_toolbox_version='1.5.1';
 cfg.threshold_method='isodata';
 cfg.reference_offset_dn=0;
 cfg.threshold_offset_dn=0;

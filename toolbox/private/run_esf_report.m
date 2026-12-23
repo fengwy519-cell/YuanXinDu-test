@@ -22,7 +22,7 @@ if S.review_seams>0, S.result="单次扫描条件评定，接缝待复核"; end
 d.Summary=S; d.Points=P; d.Observations=T; d.Bias=r.bias;
 d.Quality=q.patterns; d.Zstats=q.zstats;
 d.Seams.max_support_shift_mrad=r.edges.max_support_shift_mrad;
-d.version='0.9.10'; d.toolbox_version='1.5.0'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
+d.version='0.9.10'; d.toolbox_version='1.5.1'; d.input=file; d.config=q.config; d.thresholds=q.refine_config;
 d.extent_z=q.config.z_mm(:);
 d.seed_label='迭代 · 逐帧外圆初值 (IsoData +0 DN)';
 d.Summary.seed_method=string(d.seed_label);
