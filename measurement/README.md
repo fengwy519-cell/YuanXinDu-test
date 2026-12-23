@@ -1,8 +1,10 @@
 # 相机法相对远心度实测
 
-**第二批实测报告**　[写作入口与审核结论](REPORT_HANDOFF.md) · [实测结果与图表](ESF_RESULTS.md) · [数据表](report_data/)。七视场 ESF 流程使用菜单 12、13。
+新实验从主菜单 14 进入[迭代 ESF](../esf/README.md)，参见[三档偏置验证](../esf/DEVELOPMENT_LOG.md)。以下为历史版本。
 
-**新实验从 [V0.9.6.1 使用指南](HOW_TO_USE.md) 开始。** 在仓库根目录运行 `session = run_telecentricity_measurement();`。当前主流程沿用 V0.8.5 解算方法，V0.9.2 输出目录及续算方式见指南第 7 节。下文按历史版本保留，早期默认值和入口仅供复现。算法决策及实测记录见 [开发日志](DEVELOPMENT_LOG.md)。
+**第二批历史报告**　[写作入口与审核结论](REPORT_HANDOFF.md) · [实测结果与图表](ESF_RESULTS.md) · [数据表](report_data/)。七视场 ESF 流程使用菜单 12、13。
+
+**历史流程从 [V0.9.6.1 使用指南](HOW_TO_USE.md) 开始。** 在仓库根目录运行 `session = run_telecentricity_measurement();`。当时沿用 V0.8.5 解算方法，V0.9.2 输出目录及续算方式见指南第 7 节。下文按历史版本保留，早期默认值和入口仅供复现。算法决策及实测记录见 [开发日志](DEVELOPMENT_LOG.md)。
 
 **菜单 10**　[利用既有扫描排查圆心轨迹弯曲](TRAJECTORY_AUDIT.md)。按原始帧号比较近邻图案，复核重合观测与阈值敏感性。
 

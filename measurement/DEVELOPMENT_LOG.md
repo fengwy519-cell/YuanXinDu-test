@@ -1,6 +1,8 @@
 # 相机法相对远心度测量：图像处理专项开发日志
 
-**最新进展**　2026-12-18，V0.9.10。[报告交接与数据表](REPORT_HANDOFF.md)。第 32–36 节记录 ESF 方法选择、报告导出与接缝评定。[本批测量报告](ESF_RESULTS.md) · [ESF 算法说明](ESF_METHOD.md)。下文按开发时间排列。
+**2026-12-23 · 迭代 ESF**　[后续开发日志与三档偏置验证](../esf/DEVELOPMENT_LOG.md)。第二批 0 DN 独立解算得到 T = 0.403750 mrad，U(k=2) = 0.122124 mrad，80 点、32 对。新实验从主菜单 14 进入。
+
+**历史版本**　2026-12-18，V0.9.10。[报告交接与数据表](REPORT_HANDOFF.md)。第 32–36 节记录 ESF 方法选择、报告导出与接缝评定。[本批测量报告](ESF_RESULTS.md) · [ESF 算法说明](ESF_METHOD.md)。下文按开发时间排列。
 
 **记录日期：2026-12-15｜初始基线：V0.6.10**  
 基线提交：[7007fa0](https://github.com/fengwy519-cell/YuanXinDu-test/commit/7007fa0d6f6988ec597f8ad9724bec126a21e5af)  
