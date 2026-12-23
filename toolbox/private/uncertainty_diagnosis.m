@@ -1,4 +1,4 @@
-function [d,winner,fixed]=uncertainty_diagnosis(r,q)
+function [d,winner]=uncertainty_diagnosis(r,q)
 % Replay the stored conditional simulation, then examine the raw seam errors.
 T=r.overlap_observations; a=r.report; P=a.points; M=a.sensitivity; S=a.summary;
 assert(r.summary.ready&&S.ready,'融合结果未通过核验');
@@ -7,12 +7,6 @@ raw=[T.tx T.ty]; raw(~T.ok,:)=0;
 assert(norm(C-a.L*raw,'fro')<1e-8&&abs(s.xy-S.relative_xy_mrad)<1e-8,'全场结果与单场输入不符');
 opt=struct('draws',numel(a.draws_mrad),'seed',a.seed);
 [~,~,draw,same,X,Y,winner]=field_simulation(q,T,a.L,C,s.pair,opt);
-if nargout>=3
- % Same realisations as the global search, anchored at the observed endpoints.
- dl=a.L(s.pair(1),:)-a.L(s.pair(2),:);
- delta=C(s.pair(1),:)-C(s.pair(2),:);
- fixed=hypot(delta(1)+dl*X,delta(2)+dl*Y)/2;
-end
 err=max(abs(draw-a.draws_mrad(:)'));
 assert(err<1e-8 && abs(std(draw)-S.u_cond_mrad)<1e-8 && ...
  abs(2*std(draw)-S.U_cond_k2_mrad)<1e-8,'无法复现保存的模拟，请核对版本和单场文件');
@@ -58,12 +52,8 @@ for f=1:height(r.bias)
  end
 end
 d.ZProfile=H;
-full=uncertainty_refit(r,q,Z,a.sensitivity.usable,false);
+full=uncertainty_refit(r,q,Z,a.sensitivity.usable);
 assert(full.valid&&abs(full.T_mrad-s.xy)<1e-8,'全窗固定点复算失败，请核对原始单场门限和数据');
-trim=uncertainty_refit(r,q,Z,a.sensitivity.usable,true);
-W=[full;trim]; W.window=["全窗";"两端各去一层"]; W.delta_T_mrad=W.T_mrad-s.xy;
-W.pair_changed=W.valid&(W.obs_a~=full.obs_a|W.obs_b~=full.obs_b);
-d.Window=W; S.trim_valid=trim.valid; S.delta_T_Z_mrad=W.delta_T_mrad(2);
 d.Summary=S;
 end
 

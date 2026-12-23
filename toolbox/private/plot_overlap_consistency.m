@@ -1,27 +1,6 @@
-function P=plot_overlap_consistency(source)
-% V0.8.5. Regenerate from saved fusion without rerunning measurement.
-P=table();
-if nargin<1||isempty(source)
- [file,path]=uigetfile('fusion.mat','Select fusion.mat');
- if isequal(file,0), return; end
- source=fullfile(path,file);
-end
-if isstruct(source)
- r=source; out=r.output;
-else
- a=load(source,'r'); r=a.r; out=fileparts(char(source));
- if isempty(out), out=pwd; end
-end
-E=r.edges; P=r.pairs; B=r.bias;
-if isfield(r,'overlap_observations')
- T=r.overlap_observations;
-else
- path=fullfile(out,'cross_fov.mat');
- if ~isfile(path), path=fullfile(out,'Matching','cross_fov.mat'); end
- assert(isfile(path),'V0.8.4 requires cross_fov.mat next to fusion.mat');
- old=load(path,'r'); T=old.r.observations;
- assert(isequaln(old.r.matches.dtx,P.dtx)&&isequaln(old.r.matches.dty,P.dty),'Different measurement runs');
-end
+function plot_overlap_consistency(r)
+out=r.output;
+E=r.edges; P=r.pairs; B=r.bias; T=r.overlap_observations;
 [ok,k]=ismember(T.fov,B.fov); assert(all(ok),'Missing FOV');
 C=[T.tx-B.bias_x(k) T.ty-B.bias_y(k)];
 [oa,a]=ismember(P.obs_a,T.obs); [ob,b]=ismember(P.obs_b,T.obs);

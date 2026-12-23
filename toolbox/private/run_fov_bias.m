@@ -1,13 +1,6 @@
-function r=run_fov_bias(source,c,stage_dir)
-% V0.5 postprocessing: use existing cross_fov.mat, no TIFF or centroid refit.
-if nargin<1 || isempty(source)
- [f,p]=uigetfile('*.mat','Select cross_fov.mat'); if isequal(f,0), r=[]; return; end
- source=fullfile(p,f);
-end
-if nargin<2, c=cfg_fov_bias(); end
-d=cfg_fov_bias(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
-if isstruct(source), q=source; root=q.output; else, a=load(source,'r'); q=a.r; root=fileparts(char(source)); end
-assert(all(isfield(q,{'observations','matches','edges','coverage','dedup'})),'Expected V0.4 cross_fov result');
+function r=run_fov_bias(q,c)
+% Estimate the common angular offset for each field.
+assert(all(isfield(q,{'observations','matches','edges','coverage','dedup'})),'Incomplete matching data');
 T=q.observations; M=q.matches; G=sortrows(q.coverage,'fov'); E=q.edges;
 ids=G.fov; n=height(G); ne=height(E); assert(n>=2,'Need multiple FOVs');
 assert(c.min_pairs_per_edge>=2 && c.max_shape_rel_mrad>=0,'Invalid diagnostic thresholds');
@@ -99,21 +92,9 @@ shape_ok=all(E.status=="shape_consistent_candidate"); low=~shape_ok||~connected|
 if ismember('group_conflict',T.Properties.VariableNames), low=low||any(T.group_conflict); end
 S=table(ref,connected,c.matches_confirmed,shape_ok,low,height(P),raw.x,raw.y,raw.xy,corr.x,corr.y,corr.xy, ...
  'VariableNames',{'reference_fov','connected','matches_confirmed','all_edges_shape_consistent','low_confidence','dedup_count','raw_rel_x','raw_rel_y','raw_rel_xy','corrected_rel_x','corrected_rel_y','corrected_rel_xy'});
-if nargin>=3&&~isempty(stage_dir)
- out=stage_dir; assert(~isfolder(out)&&~isfile(out),'Output already exists');
- [ok,msg]=mkdir(out); assert(ok,'%s',msg);
-else
-stem=fullfile(root,['BiasCorrection_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; k=1;
-while isfolder(out), out=sprintf('%s_%02d',stem,k); k=k+1; end; mkdir(out);
+r=struct('config',c,'summary',S,'edges',E,'bias',F,'matches',M,'observations',T,'dedup',P,'worst_pairs',W,'relative_raw',raw,'relative_corrected',corr,'edge_covariance',C,'bias_edge_map',H);
 end
-r=struct('output',out,'config',c,'summary',S,'edges',E,'bias',F,'matches',M,'observations',T,'dedup',P,'worst_pairs',W,'relative_raw',raw,'relative_corrected',corr,'edge_covariance',C,'bias_edge_map',H);
-save(fullfile(out,'bias_correction.mat'),'r');
-tables={S,E,F,M,T,P,W}; names={'Summary','Overlap','FOV_Bias','Matches','Observations','Deduplicated','WorstPairs'};
-for j=1:numel(names), writetable(tables{j},fullfile(out,[names{j} '.csv'])); end
-disp(S); disp(E(:,{'edge','n_fit','bias_x','bias_y','rel_A_xy','rel_B_xy','shape_rel_xy','status'})); disp(F);
-fprintf('Candidate correction only; no full uncertainty or acceptance. Output: %s\n',out);
-if low, warning('Correction has unverified or weak overlap constraints; do not use for formal acceptance.'); end
-end
+
 function S=path_cov(h,C)
 S=zeros(2);
 for j=find(abs(h)>1e-10)

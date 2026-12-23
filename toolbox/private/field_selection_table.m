@@ -11,11 +11,6 @@ for i=1:height(M)
  k=ismember(T.obs,[M.obs_a(i) M.obs_b(i)]);
  A.pair_ids(k)=strtrim(A.pair_ids(k)+" "+string(M.match_id(i)));
  if M.usable(i), A.bias_used(k)=true; end
- if M.exclude_point(i), A.status(k)="人工排除"; end
-end
-if isfield(r.config,'pattern_review')
- A.review_note=r.config.pattern_review.note;
- A.status(A.status=="重合去重"&~ismember(T.group,P.group))="人工排除";
 end
 assert(nnz(A.in_result)==height(P)&&nnz(A.max_pair)==2,'Observation IDs inconsistent');
 end

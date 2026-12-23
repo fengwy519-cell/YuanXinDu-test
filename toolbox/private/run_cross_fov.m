@@ -1,8 +1,5 @@
-function r=run_cross_fov(source,c,stage_dir)
-% Build the overlap graph from the saved single-field observations.
-if nargin<2, c=cfg_cross_fov(); end
-d=cfg_cross_fov(); for k=fieldnames(d)', if ~isfield(c,k{1}), c.(k{1})=d.(k{1}); end; end
-if isstruct(source), q=source; root=q.output; else, a=load(source,'results'); q=a.results; root=fileparts(char(source)); end
+function r=run_cross_fov(q,c)
+% Build the overlap graph from the measured observations.
 c.method=q.config.method;
 if isfield(q,'refine_config'), c.min_frames=max(c.min_frames,q.refine_config.min_frames); end
 assert(isfield(q,'detected')&&isfield(q,'zstats')&&isfield(q,'coverage'),'Missing single-field tables');
@@ -12,13 +9,7 @@ X=q.config.x_mm(:); n=numel(X); p=q.config.pixel_um/1000;
 assert(n>=2&&numel(unique(X))==n,'Need at least two distinct FOVs in one run');
 assert(numel(q.detected)==n,'Incomplete detection tables');
 C=sortrows(q.coverage,'fov'); assert(isequal(C.fov,(1:n)'),'Invalid FOV indices');
-if all(ismember({'width_px','height_px'},C.Properties.VariableNames))
- W=C.width_px; H=C.height_px;
-else
- A=abs(q.config.R); assert(rcond(A)>1e-8,'Cannot recover old image dimensions');
- wh=(A\[(C.xmax-C.xmin)';(C.ymax-C.ymin)'])'/p;
- assert(max(abs(wh(:)-round(wh(:))))<1e-4,'Invalid coverage dimensions'); W=round(wh(:,1)); H=round(wh(:,2));
-end
+W=C.width_px; H=C.height_px;
 assert(all(W==c.sensor_size_px(1))&&all(H>0&H<=c.sensor_size_px(2)),'Invalid full X width or Y height');
 rows=c.crop_y_start_px;
 if isempty(rows)&&ismember('crop_y_start_px',C.Properties.VariableNames)&&all(isfinite(C.crop_y_start_px)), rows=C.crop_y_start_px; end
@@ -111,18 +102,5 @@ s0=calc_relative_theta(V); s1=calc_relative_theta(D);
 coverage_connected=all(E.overlap_x_mm>0); match_connected=all(E.valid_pairs>=c.min_matches_per_edge);
 reviewed=c.accept_matches&&match_connected&&~any(T.group_conflict);
 S=table(string(c.method),height(V),height(D),height(M),coverage_connected,match_connected,reviewed,y_absolute,s0.x,s0.y,s0.xy,s1.x,s1.y,s1.xy,'VariableNames',{'method','raw_valid','unique_valid','matched_pairs','x_coverage_connected','match_chain_connected','matches_reviewed','absolute_y','raw_relative_x','raw_relative_y','raw_relative_xy','dedup_relative_x','dedup_relative_y','dedup_relative_xy'});
-if ~isfolder(root), mkdir(root); end
-if nargin>=3&&~isempty(stage_dir)
- out=stage_dir; assert(~isfolder(out)&&~isfile(out),'Output already exists');
- [ok,msg]=mkdir(out); assert(ok,'%s',msg);
-else
-stem=fullfile(root,['CrossFOV_' char(c.method) '_' datestr(now,'yyyymmdd_HHMMSS')]); out=stem; j=1;
-while isfolder(out), out=sprintf('%s_%02d',stem,j); j=j+1; end; mkdir(out);
-end
-r=struct('output',out,'config',c,'summary',S,'observations',T,'matches',M,'overlap_candidates',L,'edges',E,'coverage',G,'pair_zstats',Q,'raw_valid',V,'dedup',D,'relative_raw',s0,'relative_dedup',s1);
-save(fullfile(out,'cross_fov.mat'),'r');
-writetable(S,fullfile(out,'summary.csv')); writetable(T,fullfile(out,'observations.csv')); writetable(M,fullfile(out,'matches.csv')); writetable(E,fullfile(out,'edges.csv')); writetable(L,fullfile(out,'overlap_candidates.csv')); writetable(D,fullfile(out,'deduplicated.csv')); writetable(G,fullfile(out,'coverage.csv'));
-if ~isempty(Q), writetable(Q,fullfile(out,'pair_zstats.csv')); end
-disp(S); disp(E); fprintf('Cross-FOV output: %s\n',out);
-if ~reviewed, warning('Dedup is provisional: review match map and valid match chain before use.'); end
+r=struct('config',c,'summary',S,'observations',T,'matches',M,'overlap_candidates',L,'edges',E,'coverage',G,'pair_zstats',Q,'raw_valid',V,'dedup',D,'relative_raw',s0,'relative_dedup',s1);
 end

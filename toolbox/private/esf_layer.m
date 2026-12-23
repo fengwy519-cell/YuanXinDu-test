@@ -5,7 +5,6 @@ np=height(P); nf=c.nframe; n=np*nf;
 seeds=nan(n,2); source=repmat("frame",n,1);
 centers=nan(n,3); widths=nan(n,4);
 first=nan(n,3); passes=zeros(n,1); step=nan(n,1); rays=zeros(n,1); status=strings(n,1);
-trace=nan(n,c.esf_passes,4);
 reason=strings(n,1); threshold=nan(n,1);
 pages=(j-1)*nf+(1:nf);
 for k=1:nf
@@ -58,13 +57,10 @@ data=table(centers(:,1),centers(:,2),all(isfinite(centers),2),centers(:,3), ...
 data.first_u=first(:,1); data.first_v=first(:,2); data.first_rms_px=first(:,3);
 data.esf_passes=passes; data.last_step_px=step; data.valid_rays=rays; data.esf_status=status;
 
-data.pass_u=trace(:,:,1); data.pass_v=trace(:,:,2);
-data.pass_rms=trace(:,:,3); data.pass_step=trace(:,:,4);
 
     function measure(image,idx,pattern)
         [pos,wd,~,d]=esf_recenter(image,seeds(idx,:),P.r(pattern),c);
         centers(idx,:)=pos; widths(idx,:)=wd;
-        trace(idx,:,:)=reshape(d.trace,1,c.esf_passes,4);
         first(idx,:)=d.first; passes(idx)=d.passes; step(idx)=d.step;
         rays(idx)=d.rays; status(idx)=d.status;
     end

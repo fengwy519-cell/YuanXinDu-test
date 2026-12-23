@@ -1,7 +1,6 @@
 function validate_scan(q,r)
-% Reject stale or mismatched input pairs before opening the TIFF stacks.
-assert(r.summary.ready&&r.config.confirmed&&~isfield(r.config,'pattern_review')&&isempty(r.config.exclude_key), ...
- '请使用未人工取舍、通过核验的确认结果。');
+% Check identities, frame masks and angles before publishing the final report.
+assert(r.summary.ready&&r.config.confirmed,'需要通过核验的融合结果。');
 g=q.config; z=sort(g.z_mm(:)); nz=numel(z); nf=g.nframe;
 P=q.patterns(:,{'fov','id','type','x','y','ok','qc_reason'});
 n=height(P); fields=unique(P.fov); assert(~isempty(fields)&&numel(unique(z))==nz);

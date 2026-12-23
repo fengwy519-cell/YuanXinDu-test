@@ -1,16 +1,14 @@
-function q=run_esf_scan(folder,cfg,options)
+function q=run_esf_scan(folder,cfg)
 % Discover reference circles once at Z=0. Fit the grayscale ESF on every
 % page, including the reference pages. No binary-frame QC or baseline run.
-if nargin<3, options=cfg_single_fov(); end
+options=cfg_single_fov();
 [paths,x,cfg]=scan_files(folder,cfg);
 cfg.method='esf';
 cfg.esf_seed_mode='frame_outer';
-cfg.acquisition_toolbox_version='1.4.1';
+cfg.acquisition_toolbox_version='1.5.0';
 cfg.threshold_method='isodata';
 cfg.reference_offset_dn=0;
-if cfg.batch2_preset
-    cfg.threshold_offset_dn=-500; cfg.esf_passes=1; % V1.2 replay
-end
+cfg.threshold_offset_dn=0;
 z=cfg.z_mm(:); nz=numel(z); nf=cfg.nframe;
 options.min_frames=ceil(.8*nf);
 root=create_measurement_output(folder,cfg);
@@ -49,7 +47,7 @@ T.ok=false(height(T),1);
 q.config=cfg; q.frames=F; q.patterns=T; q.coverage=coverage; q.detected=D;
 q.output=root; q.raw_files=paths; q.single_fov_version='0.7.3';
 out=measurement_run_dir(root,'02_SingleFOV','Run');
-q=refine_measurement(q,options,[],out);
+q=refine_measurement(q,options,out);
 [group,fov,layer]=findgroups(F.fov,F.z);
 count=@(flag) splitapply(@sum,double(flag),group);
 stats=table(fov,layer,count(F.seed_source=="frame"),count(F.seed_source=="layer_median"), ...

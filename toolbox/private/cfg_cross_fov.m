@@ -1,5 +1,5 @@
 function c=cfg_cross_fov()
-c.method='outer';
+c.method='esf';
 c.R=diag([-1 1]); % U opposite stage X; Y positive along V by convention
 c.same_y_crop_confirmed=true;
 c.crop_y_start_px=[]; % optional original 1-based row
