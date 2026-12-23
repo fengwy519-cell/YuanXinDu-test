@@ -1,4 +1,5 @@
-function a=esf_stability(file)
+function a=esf_stability(file,study)
+if nargin<2, study=false; end
 % Diagnostic only. Reuse a confirmed geometry; never search for a best offset.
 a=[]; [ok,info]=fileattrib(char(file)); assert(ok,'找不到 fusion.mat');
 file=info.Name; b=load(file,'r'); r=b.r; c=r.acquisition;
@@ -12,6 +13,10 @@ assert(isfile(src),'请保留与 fusion.mat 对应的单场 results.mat');
 b=load(src,'results'); saved=b.results; validate_scan(saved,r);
 assert(all(ismember({'seed_u','seed_v'},saved.frames.Properties.VariableNames)), ...
  '单场记录缺少逐帧初值，请选择配套的 V1.2 或更新版本的确认记录');
+if study&&isfield(c,'esf_passes')&&c.esf_passes==10&&c.threshold_offset_dn==0&& ...
+  c.esf_tol_px==.001&&ismember('pass_step',saved.frames.Properties.VariableNames)
+ a=compare_limits(saved,r,file,root); return
+end
 paths=review_image_paths(saved,root);
 if all(cellfun(@isfile,paths))
  folder=fileparts(paths{1});
@@ -23,6 +28,16 @@ tmp=tempname; mkdir(tmp); guard=onCleanup(@()rmdir(tmp,'s'));
 c.output_root=tmp; c.batch2_preset=false;
 defaults=cfg_raw_measurement(); c.esf_passes=defaults.esf_passes; c.esf_tol_px=defaults.esf_tol_px;
 opt=r.single_config; opt.summary_plot=false; opt.export_plots=false; opt.export_excel=false;
+if study
+ c.threshold_offset_dn=0;
+ q=run_esf_scan(folder,c,opt);
+ assert(isequaln(q.detected,saved.detected)&&isequal(q.coverage,saved.coverage),'参考图案与存档不符');
+ A=saved.frames; B=q.frames;
+ expected=min(65535,max(0,B.coarse_dn+r.acquisition.threshold_offset_dn));
+ assert(isequaln(expected,A.coarse_dn)&&isequal(A(:,{'fov','id','z','frame'}),B(:,{'fov','id','z','frame'})), ...
+  '原图逐帧阈值或编号不匹配');
+ a=compare_limits(q,r,file,root); return
+end
 offsets=[0 -500 500]; original=r.acquisition.threshold_offset_dn;
 assert(ismember(original,offsets),'存档偏置不在对照范围');
 offsets=[original setdiff(offsets,original,'stable')];
@@ -36,7 +51,9 @@ for j=1:numel(offsets)
  first=first_pass(q,tmp);
  if j==1
   replay=first;
-  if isfield(saved.config,'esf_passes')&&saved.config.esf_passes>1, replay=q; end
+  if isfield(saved.config,'esf_passes')&&saved.config.esf_passes>1
+   replay=first_pass(q,tmp,saved.config.esf_passes,saved.config.esf_tol_px);
+  end
   A=saved.frames; B=replay.frames;
   assert(isequal(A(:,{'fov','id','z','frame','ok'}),B(:,{'fov','id','z','frame','ok'}))&& ...
    all(hypot(A.u(A.ok)-B.u(A.ok),A.v(A.ok)-B.v(A.ok))<1e-4)&& ...
@@ -114,7 +131,7 @@ function value=span(x)
 value=NaN; if all(isfinite(x)), value=max(x)-min(x); end
 end
 
-function m=first_pass(q,tmp)
+function m=first_pass(q,tmp,limit,tol)
 % Rebuild all QC decisions from the first fit, including later failures.
 m=struct('config',q.config,'coverage',q.coverage,'single_fov_version',q.single_fov_version);
 m.detected=q.detected; m.config.esf_passes=1; m.output=tempname(tmp); mkdir(m.output);
@@ -126,6 +143,14 @@ m.patterns.ok=false(height(m.patterns),1);
 % Both replay modes must retain the sampling origins for the raw-image check.
 F=q.frames; base=F(:,{'fov','id','z','frame','seed_u','seed_v'});
 base.u=F.first_u; base.v=F.first_v; base.circle_rms_px=F.first_rms_px;
+if nargin==4
+ m.config.esf_passes=limit; m.config.esf_tol_px=tol;
+ [hit,k]=max(F.pass_step(:,1:limit)<=tol,[],2);
+ idx=sub2ind(size(F.pass_step),(1:height(F))',k);
+ base.u=F.pass_u(idx); base.v=F.pass_v(idx); base.circle_rms_px=F.pass_rms(idx);
+ base.u(~hit)=NaN; base.v(~hit)=NaN; base.circle_rms_px(~hit)=NaN;
+ base.stop_pass=k; base.stop_pass(~hit)=0;
+end
 base.ok=all(isfinite([base.u base.v base.circle_rms_px]),2);
 m.frames=table(); c=m.config;
 for f=1:numel(c.x_mm)
@@ -136,7 +161,7 @@ m=refine_measurement(m,q.refine_config,[],m.output);
 end
 
 function [S,D]=fixed_support(S,models,r,q)
-% Intersect all six masks ONCE. Preserve confirmed representative identities.
+% Intersect all masks ONCE. Preserve confirmed representative identities.
 T=r.overlap_observations; M=r.report.sensitivity; F=models{1}.frames; Z=models{1}.zstats;
 keys={'fov','id','z','frame'}; keep=true(height(F),1); fit=true(height(Z),1);
 good=T.ok&T.infield; use=M.usable;
@@ -177,4 +202,93 @@ for j=1:n
  [~,~,draw]=field_simulation(q,T,aux.L,aux.corrected,aux.pair,r.config);
  S.common_U_k2(j)=2*std(draw,0);
 end
+end
+
+function a=compare_limits(q,r,file,root)
+% First crossing replay is exact for looser tolerances and shorter runs.
+tmp=tempname; mkdir(tmp); guard=onCleanup(@()rmdir(tmp,'s'));
+q.refine_config.summary_plot=false; q.refine_config.export_plots=false; q.refine_config.export_excel=false;
+limits=[3 5 10 10 10]; tolerances=[.001 .001 .001 .005 .010];
+F=q.frames; P=q.patterns;
+[ok,id]=ismember([F.fov F.id],[P.fov P.id],'rows'); assert(all(ok));
+[g,z_mm,pattern_type]=findgroups(F.z,string(P.type(id)));
+count=@(k) splitapply(@sum,double(k),g);
+S=table(); layers=table(); patterns=table(); models=cell(5,1);
+for j=1:5
+ limit=limits(j); tol=tolerances(j);
+ m=first_pass(q,tmp,limit,tol);
+ h=run_field_fusion(m,r.config,true);
+ keys={'fov_a','id_a','fov_b','id_b'};
+ assert(isequal(h.pairs(:,keys),r.pairs(:,keys)),'配对身份变化');
+ B=m.frames; p=m.patterns;
+ if j==1, initial=B.ok; end
+ if j==3
+  assert(isequaln(B.u,F.u)&&isequaln(B.v,F.v)&&isequal(B.stat_keep,F.stat_keep),'十轮重放不一致');
+ end
+ label=string(char(64+j));
+ stalled=~B.ok&isfinite(F.pass_step(:,limit));
+ row=table(label,limit,tol,height(B),nnz(B.ok),nnz(B.ok&~initial),nnz(stalled), ...
+  nnz(~B.ok&~stalled),nnz(p.ok),median(p.z_span_mm(p.ok),'omitnan'), ...
+  sum(h.edges.n_fit),height(h.candidate),h.summary.ready,string(h.summary.status),NaN,NaN, ...
+  'VariableNames',{'scheme','max_passes','tol_px','frames','located','recovered','nonconverged', ...
+  'fit_or_window_failed','qualified','median_span_mm','links','points','valid','status','T_mrad','U_k2_mrad'});
+ if row.valid
+  row.T_mrad=h.summary.relative_xy_mrad; row.U_k2_mrad=h.report.summary.U_cond_k2_mrad;
+ end
+ S=[S;row]; %#ok<AGROW>
+ L=table(z_mm,pattern_type,count(true(height(B),1)),count(B.ok),count(stalled),count(B.ok&~initial), ...
+  'VariableNames',{'z_mm','type','frames','located','nonconverged','recovered'});
+ L.scheme=repmat(label,height(L),1); layers=[layers;L]; %#ok<AGROW>
+ D=p(:,{'fov','id','type','ok','nz','z_span_mm','rms_u','rms_v','qc_reason'});
+ D.scheme=repmat(label,height(D),1); patterns=[patterns;D]; %#ok<AGROW>
+ models{j}=struct('frames',B,'zstats',m.zstats,'patterns',p,'support',h.pairs.sufficient);
+end
+[S,common]=fixed_support(S,models,r,q);
+% Compare each stopping rule to C on the same frames and Z coordinates.
+% Use a paired slope of the position differences, not independent fits.
+ref=models{3}; Z=ref.zstats;
+[ok,iz]=ismember([F.fov F.id F.z],[Z.fov Z.id Z.z],'rows'); assert(all(ok));
+[ok,ip]=ismember([Z.fov Z.id],[P.fov P.id],'rows'); assert(all(ok));
+S.paired_frames=zeros(5,1); S.frame_p95_px=nan(5,1);
+S.paired_patterns=zeros(5,1); S.angle_p95_mrad=nan(5,1); S.angle_max_mrad=nan(5,1);
+patterns.paired_angle_mrad=nan(height(patterns),1);
+for j=1:5
+ b=models{j}.frames; both=b.ok&F.ok;
+ delta=[b.u-F.u b.v-F.v];
+ dist=sort(hypot(delta(both,1),delta(both,2)));
+ S.paired_frames(j)=numel(dist);
+ if ~isempty(dist), S.frame_p95_px(j)=dist(ceil(.95*numel(dist))); end
+ keep=both&b.stat_keep&F.stat_keep;
+ n=accumarray(iz,double(keep),[height(Z) 1]);
+ valid=Z.fit_used&models{j}.zstats.fit_used&n>=q.refine_config.min_frames;
+ means=zeros(height(Z),2);
+ for ax=1:2
+  means(:,ax)=accumarray(iz(keep),delta(keep,ax),[height(Z) 1])./max(n,1);
+ end
+ change=nan(height(P),1);
+ for i=find(P.ok&models{j}.patterns.ok)'
+  k=valid&ip==i; if nnz(k)<q.refine_config.min_z, continue; end
+  dz=Z.z(k)-mean(Z.z(k));
+  change(i)=q.config.pixel_um*norm(dz'*means(k,:)/(dz'*dz));
+ end
+ patterns.paired_angle_mrad(patterns.scheme==S.scheme(j))=change;
+ v=sort(change(isfinite(change))); S.paired_patterns(j)=numel(v);
+ if ~isempty(v), S.angle_p95_mrad(j)=v(ceil(.95*numel(v))); S.angle_max_mrad(j)=v(end); end
+end
+passes=table();
+for k=1:10
+ v=sort(F.pass_step(isfinite(F.pass_step(:,k)),k));
+ p95=NaN; if ~isempty(v), p95=v(ceil(.95*numel(v))); end
+ passes=[passes;table(k,nnz(F.esf_passes>=k),numel(v),nnz(v<=.001),median(v),p95, ...
+  'VariableNames',{'pass','attempted','valid_updates','converged_here','median_step_px','p95_step_px'})]; %#ok<AGROW>
+end
+out=measurement_run_dir(root,'11_ESFConvergence','Run');
+a=struct('output',out,'source',file,'summary',S,'layers',layers,'patterns',patterns,'passes',passes,'common',common);
+trace=F(:,{'fov','id','z','frame','seed_u','seed_v','esf_status','pass_u','pass_v','pass_rms','pass_step'});
+save(fullfile(out,'convergence.mat'),'a','trace','-v7.3');
+for key={'summary','layers','patterns','passes','common'}
+ writetable(a.(key{1}),fullfile(out,[key{1} '.csv']),'Encoding','UTF-8');
+end
+disp(S); disp(passes);
+fprintf('IsoData +0 DN，10 轮比 3 轮多定位 %d 个图案帧。正式结果未改动。\n',S.recovered(3));
 end

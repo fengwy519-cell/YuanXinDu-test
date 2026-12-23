@@ -4,14 +4,15 @@ function session=telecentricity(input,fusionFile)
 %   s = telecentricity(folder)      从 X_*.tif 目录开始，交互设置采集参数。
 %   s = telecentricity(file)        传入 center_quality.mat、results.mat、
 %                                  fusion.mat、locator_cache.mat 或 locator.mat。
+%   a = telecentricity('convergence',s.fusion_file)  比较五种停止条件。
 %   a = telecentricity('audit',s.fusion_file)  比较三个粗定位偏置及两种 ESF 方案。
 %   telecentricity('selftest')      使用合成数据检查本工具箱。
 %   s.report 为最终 HTML 路径。取消、单场或未通过核验时此字段为空。
 session=struct('quality_file','','results_file','','preview_dir','', ...
     'fusion_file','','fusion_dir','','outer_dir','','locator_file','','report','','summary',table());
 if nargin==2
-    assert(isequal(string(input),"audit"),'第二个参数仅供阈值稳定性检查使用');
-    session=esf_stability(fusionFile);
+    assert(any(string(input)==["audit" "convergence"]),'第二个参数仅供专项检查使用');
+    session=esf_stability(fusionFile,string(input)=="convergence");
     if ~isempty(session), show_dir(session.output); end
     return
 end
@@ -19,9 +20,10 @@ if nargin==0
     options={'新实验  |  从原始 TIFF 解算至 ESF 报告', ...
         '继续解算  |  选择已保存的 MAT 文件', ...
         '图案复核  |  查看逐帧定位、轨迹与图案取舍', ...
-        '阈值稳定性检查  |  比较单次和迭代 ESF（需原图）'};
+        '阈值稳定性检查  |  比较单次和迭代 ESF（需原图）', ...
+        '迭代收敛检查  |  比较 3、5、10 轮与三档收敛限'};
     [mode,ok]=listdlg('Name','相对远心度测量','PromptString','选择操作', ...
-        'ListString',options,'SelectionMode','single','ListSize',[450 130], ...
+        'ListString',options,'SelectionMode','single','ListSize',[460 165], ...
         'OKString','开始','CancelString','取消');
     if ~ok, return; end
     switch mode
@@ -33,10 +35,10 @@ if nargin==0
                 '选择单场、确认融合、ESF 定位记录或旧版缓存');
             if isequal(name,0), return; end
             input=fullfile(folder,name);
-        case 4
+        case {4,5}
             [name,folder]=uigetfile('fusion.mat','选择 V1.2 或更新版本的 Confirm_*/fusion.mat');
             if isequal(name,0), return; end
-            session=esf_stability(fullfile(folder,name));
+            session=esf_stability(fullfile(folder,name),mode==5);
             if ~isempty(session), show_dir(session.output); end
             return
         case 3
